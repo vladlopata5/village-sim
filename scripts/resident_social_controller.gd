@@ -16,6 +16,7 @@ var clock: Node
 var rng := RandomNumberGenerator.new()
 var _active: Intent
 var _option: Dictionary = {}
+var _planning: Dictionary = {}
 var _started_at := 0
 var _next_conversation_recheck := 0
 func setup(owner_runtime: Node, game_clock: Node) -> void:
@@ -30,9 +31,9 @@ func position_in_conversation(position: Vector2) -> void:
 func has_caring_partner() -> bool:
 	return is_instance_valid(world) and world.has_caring_partner(runtime.data.id)
 func has_social_action() -> bool:
-	return is_instance_valid(world) and not world.options_for(runtime.data.id).is_empty()
+	return is_instance_valid(world) and world.get_runtime(runtime.data.id) == runtime and not world.options_for(runtime.data.id).is_empty()
 func try_social(priority: int) -> bool:
-	if world == null: return false
+	if not is_instance_valid(world) or world.get_runtime(runtime.data.id) != runtime: return false
 	var option = Choice.pick(world.options_for(runtime.data.id), rng)
 	if option == null: return false
 	return _start_social(option, priority)
@@ -43,18 +44,43 @@ func try_social_at(target_id: StringName, priority: int) -> bool:
 	return _start_social(world.target_option(runtime.data.id, String(target_id)), priority)
 func cancel_social() -> void:
 	_finish()
+func cancel_departed_contact(id: String) -> void:
+	var own_id: String = runtime.data.id
+	if not _planning.is_empty() and (own_id == id or _planning.target_id == id):
+		_planning.cancelled = true
+	if _active == null or _active.reason_id != &"social": return
+	var group = world.group_of(own_id)
+	var group_id: int = _option.get("group_id", 0)
+	var lost_group: bool = group_id != 0 and not world.groups.has(group_id)
+	if own_id == id or (group == null and (_option.get("target_id") == id or lost_group or runtime.data.activity == Activity.Type.TALKING or _option.is_empty())):
+		_finish()
+
 func _start_social(option: Dictionary, priority: int) -> bool:
-	if world.venues!=null:
-		option=world.venues.plan(runtime.data.id,option)
-		if option.is_empty():return false
+	if world.get_runtime(runtime.data.id) != runtime or not world.valid_option(option): return false
+	if world.venues != null:
+		if not _planning.is_empty(): return false
+		_planning = {"target_id": option.target_id, "cancelled": false}
+		option = world.venues.plan(runtime.data.id, option)
+		var cancelled: bool = _planning.cancelled
+		_planning = {}
+		if cancelled:
+			if option.has("venue_group"): world.leave(runtime.data.id)
+			return false
+		if option.is_empty(): return false
 	_option = option
-	_active = Intent.new(Intent.Type.MOVE_TO, &"social", world.option_position(option), priority, true)
-	social_started.emit(_active)
-	if not runtime.intents.submit(_active):
+	var intent := Intent.new(Intent.Type.MOVE_TO, &"social", world.option_position(option), priority, true)
+	_active = intent
+	social_started.emit(intent)
+	if _active != intent: return false
+	if world.get_runtime(runtime.data.id) != runtime or not world.valid_option(option):
+		_finish()
+		return false
+	if not runtime.intents.submit(intent):
 		_active = null
 		_option = {}
 		if option.has("venue_group"):world.leave(runtime.data.id)
 		return false
+	if _active != intent: return false
 	if option.has("venue_group") and runtime.intents.current_intent!=_active:
 		if runtime.intents.pending_intent==_active:runtime.intents.pending_intent=Intent.new()
 		_finish()
@@ -77,7 +103,8 @@ func begin_talking() -> void:
 	if _active == null:
 		_active = Intent.new(Intent.Type.NONE, &"social", Vector2.ZERO,
 			runtime.data.get_need(NeedType.Type.SOCIAL).get_priority(), false)
-		runtime.intents.submit(_active)
+		var intent := _active
+		if not runtime.intents.submit(intent) or _active != intent: return
 	_active.interruptible = false
 	_started_at = clock.total_minutes
 	_next_conversation_recheck = _started_at + Balance.MIN_CONVERSATION_MINUTES
@@ -88,7 +115,7 @@ func begin_talking() -> void:
 func _on_arrival(intent: Intent) -> void:
 	if intent != _active or intent.reason_id != &"social": return
 	if _option.has("venue_group"):intent.interruptible=false
-	if not world.arrive(runtime.data.id, _option): _finish()
+	if not world.arrive(runtime.data.id, _option) and _active == intent: _finish()
 func _on_minute(minute: int) -> void:
 	if _active == null: return
 	var activity = runtime.data.activity
@@ -106,10 +133,11 @@ func _on_intent_changed(intent: Intent) -> void:
 		if world != null: world.leave(runtime.data.id)
 		social_ended.emit()
 func _finish() -> void:
-	var previous = _active
+	var previous := _active
 	_log_relax_end(previous, false)
 	_active = null
 	_option = {}
+	if previous != null and runtime.intents.pending_intent == previous: runtime.intents.pending_intent = Intent.new()
 	if world != null: world.leave(runtime.data.id)
 	social_ended.emit()
 	if previous != null: runtime.intents.clear_completed(previous)

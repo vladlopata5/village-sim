@@ -260,20 +260,25 @@ func set_opinion(other_id: StringName, value: int) -> bool:
 	var bounds := _opinion_bounds(other_id, get_opinion(other_id))
 	return _write_opinion(other_id, clampi(value, bounds.x, bounds.y))
 
-func _write_opinion(other_id: StringName, bounded: int) -> bool:
+func _write_opinion(other_id: StringName, bounded: int, notify: bool = true) -> bool:
 	if get_opinion(other_id) == bounded: return false
 	var relation := get_relationship(other_id)
 	if relation == null:
 		relation = Relationship.new(other_id)
 		_relationships[other_id] = relation
 		relation.opinion_changed.connect(_on_relationship_opinion_changed.bind(other_id))
-	relation._commit_opinion(bounded)
+	relation._commit_opinion(bounded, notify)
 	return true
 func change_opinion(other_id: StringName, delta: int) -> bool:
 	var applied := apply_opinion_change(other_id, delta)
 	return applied.before != applied.after
 func apply_opinion_change(other_id: StringName, delta: int) -> Dictionary:
 	# Return this operation's facts, even if an emitted callback changes opinion again.
+	var applied := _prepare_opinion_change(other_id, delta)
+	_write_opinion(other_id, applied.after)
+	return applied
+
+func _prepare_opinion_change(other_id: StringName, delta: int) -> Dictionary:
 	var before := get_opinion(other_id)
 	var applied := {"before": before, "after": before}
 	if not _valid_opinion_target(other_id) or delta == 0: return applied
@@ -282,10 +287,9 @@ func apply_opinion_change(other_id: StringName, delta: int) -> Dictionary:
 	var magnitude := absf(Modifiers.opinion_delta(self, delta))
 	var whole := floori(minf(magnitude, Balance.OPINION_MAX - Balance.OPINION_MIN))
 	var fraction := magnitude - floorf(magnitude)
-	# Only a committed fractional change consumes one draw. Reads/set/previews do not.
+	# Rounding belongs to the delta operation. Reading or setting opinion does not roll.
 	if fraction > 0.0 and opinion_rng.randf() < fraction: whole += 1
 	applied.after = clampi(before + whole * signi(delta), bounds.x, bounds.y)
-	_write_opinion(other_id, applied.after)
 	return applied
 
 func _erase_opinion(other_id: StringName) -> bool:

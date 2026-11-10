@@ -7,6 +7,7 @@ const EffectExecutor = preload("res://scripts/event_effect_executor.gd")
 const Skill = preload("res://scripts/skill_type.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const ResidentFacts = preload("res://scripts/resident_event_facts.gd")
+const SocialResult = preload("res://scripts/social_event.gd")
 const CandidatePicker = preload("res://scripts/event_candidate_picker.gd")
 signal event_completed(result: Dictionary)
 signal resident_message(resident_id: String, resident_name: String, text: String)
@@ -32,6 +33,7 @@ var _completed: Dictionary = {}
 var _history: Dictionary = {}
 var _last_occurrence: Dictionary = {}
 var _social_source: Node
+var _processing_social: SocialResult
 var _construction_sources: Array = [] # Weak building refs; no worker history.
 var _meal_sources: Array = [] # Weak controllers; no separate meal history.
 
@@ -83,12 +85,20 @@ func attach_social(source: Node) -> void:
 	_social_source = source
 	if not source.interaction_committed.is_connected(_on_social_committed): source.interaction_committed.connect(_on_social_committed)
 
-func _on_social_committed(result: RefCounted) -> void:
+func cancel_social_contacts(id: String) -> void:
+	if _processing_social != null and _processing_social.involves_resident(id):
+		_processing_social.cancelled = true
+	for item in _queue:
+		if item.social != null and item.social.involves_resident(id):
+			item.social.cancelled = true
+
+func _on_social_committed(result: SocialResult) -> void:
+	if result.cancelled: return
 	var context: Dictionary = result.confirmed_context()
 	if context.is_empty(): return # Presenting a synthetic/legacy result is not a trigger.
 	var first: RefCounted = _control.get_resident(context.actor.id)
 	var second: RefCounted = _control.get_resident(context.other.id)
-	_enqueue(context, first if result.has_participants(first, second) else null, second)
+	_enqueue(context, first if result.has_participants(first, second) else null, second, null, result)
 
 func observe_construction(building: RefCounted) -> void:
 	# Starting built entities have no first-build fact to announce retroactively.
@@ -165,17 +175,19 @@ func _on_skill_raised(transition_id: int, skill: Skill.Type, previous_rank: int,
 	var context := {"occurrence_id": id, "trigger": "skill.raised", "minute": _clock.total_minutes, "actor": {"kind": "resident", "id": data.id}, "payload": {"skill": Skill.Type.keys()[skill].to_lower(), "skill_name": Skill.display_name(skill), "previous_rank": previous_rank, "new_rank": new_rank, "previous_rank_name": Skill.rank_name(previous_rank as Skill.Rank), "new_rank_name": Skill.rank_name(new_rank as Skill.Rank)}}
 	_enqueue(context, data)
 
-func _enqueue(context: Dictionary, source: RefCounted, other: RefCounted = null, candidates: Variant = null) -> void:
+func _enqueue(context: Dictionary, source: RefCounted, other: RefCounted = null, candidates: Variant = null, social: SocialResult = null) -> void:
 	var id: String = context.occurrence_id
 	if _outcomes.has(id) or _pending_ids.has(id): return
 	_last_occurrence = context.duplicate(true)
 	_pending_ids[id] = true
-	_queue.append({"context": context, "source": source, "other": other, "candidates": candidates})
+	_queue.append({"context": context, "source": source, "other": other, "candidates": candidates, "social": social})
 	if _draining: return
 	_draining = true
 	while not _queue.is_empty():
 		var item: Dictionary = _queue.pop_front()
+		_processing_social = item.social
 		var result := _process_occurrence(item.context, item.source, item.other, item.candidates)
+		_processing_social = null
 		var token: String = item.context.occurrence_id
 		_outcomes[token] = result.duplicate(true)
 		_pending_ids.erase(token)
@@ -195,6 +207,7 @@ func _process_occurrence(context: Dictionary, source: RefCounted, expected_other
 		context.payload["eligible_candidate_count"] = choice.candidate_count
 		required_main = choice.reference
 		_last_occurrence = context.duplicate(true)
+	if _processing_social != null and _processing_social.cancelled: return {"status": "inactive_social_pair"}
 	if not _active(source): return {"status": "inactive_source"}
 	facts.register_entity(context.actor, true)
 	var evaluation_facts: RefCounted
@@ -216,13 +229,19 @@ func _select_and_commit(context: Dictionary, source: RefCounted, required_main: 
 	var selection: Dictionary = selector.run(context, _history, true)
 	if selection.status != "selected": return {"status": selection.status}
 	if required_main != null and selection.main != required_main: return {"status": "invalid_candidate_main"}
-	if context.trigger == "social.resolved" and not _active(expected_other): return {"status": "inactive_social_pair"}
+	if context.trigger == "social.resolved" and not _social_pair_active(source, expected_other): return {"status": "inactive_social_pair"}
 	var minute: int = _clock.total_minutes
-	var result := executor.execute(selection, context, minute, source, _clock)
+	var commit_guard := Callable()
+	if context.trigger == "social.resolved":
+		commit_guard = func(): return _social_pair_active(source, expected_other)
+	var result := executor.execute(selection, context, minute, source, _clock, commit_guard)
 	if result.status != "completed": return result
 	_completed[context.occurrence_id] = result.duplicate(true)
 	for key in selection.cooldown_keys: _history[key] = minute
 	return result
+
+func _social_pair_active(source: RefCounted, other: RefCounted) -> bool:
+	return (_processing_social == null or not _processing_social.cancelled) and _active(source) and _active(other)
 
 func replay(occurrence_id: String) -> Dictionary:
 	if _outcomes.has(occurrence_id):

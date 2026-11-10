@@ -176,7 +176,7 @@ func _target_exists(assignment: Assignment) -> bool:
 		if not error.is_empty() and capture_refused.is_valid(): capture_refused.call(error)
 		return error.is_empty()
 	if assignment.type == Assignment.EAT_AT_TARGET: return _needs.get_food_target(assignment.target) != null
-	return is_instance_valid(_social) and is_instance_valid(_social.world) and String(assignment.target) != _data.id and _social.world.get_runtime(String(assignment.target)) != null
+	return is_instance_valid(_social) and is_instance_valid(_social.world) and _social.world.get_runtime(_data.id) != null and String(assignment.target) != _data.id and _social.world.get_runtime(String(assignment.target)) != null
 
 func _available(assignment: Assignment) -> bool:
 	if assignment.type==Assignment.CAPTURE_SHEEP:

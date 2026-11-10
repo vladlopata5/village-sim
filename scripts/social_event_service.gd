@@ -15,12 +15,15 @@ var buildings: Array = []
 var _attempt_sequence := 0
 var _resolve_depth := 0
 var _publishing_commits := false
-var _committed: Array = []
+var _committed: Array[Event] = []
+var _resolving: Array[Event] = []
+var _resident_active: Callable
 func _init() -> void:
 	rng.randomize()
 func set_seed(value: int) -> void:
 	rng.seed = value
-func setup(social_world: Node, game_clock: Node, locations: Array) -> void:
+func setup(social_world: Node, game_clock: Node, locations: Array, resident_active: Callable = Callable()) -> void:
+	_resident_active = resident_active
 	world = social_world
 	clock = game_clock
 	buildings = locations
@@ -79,7 +82,7 @@ func participant_pool(runtime: Node, context: Event.Context, location_id: String
 	var pool: Array = []
 	var group = world.group_of(runtime.data.id) if context == Event.Context.CONVERSATION else null
 	for other in world.residents.values():
-		if other == runtime or not is_instance_valid(other) or other.is_queued_for_deletion(): continue
+		if other == runtime or not is_instance_valid(other) or world.get_runtime(other.data.id) != other: continue
 		if context == Event.Context.CONVERSATION:
 			if group != null and other.data.activity == Activity.Type.TALKING and other.data.id in group.participants: pool.append(other)
 		else:
@@ -87,7 +90,7 @@ func participant_pool(runtime: Node, context: Event.Context, location_id: String
 			if not location_id.is_empty() and state.get("building_id", &"") == location_id: pool.append(other)
 	return pool
 func trigger(runtime: Node, context: Event.Context, location_id: StringName = &"") -> Event:
-	if not enabled: return null
+	if not enabled or not is_instance_valid(runtime) or world.get_runtime(runtime.data.id) != runtime: return null
 	var chance := chance_for(context)
 	var roll: float = rng.randf() # Keep the existing draw even at 100%.
 	if chance < 1.0 and roll >= chance: return null
@@ -98,8 +101,7 @@ func trigger(runtime: Node, context: Event.Context, location_id: StringName = &"
 	var second := presence(other)
 	return resolve(runtime.data, other.data, context, first.get("tags", []), second.get("tags", []), location_id if not location_id.is_empty() else first.get("building_id", &""))
 func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array = [], tags_b: Array = [], location_id: StringName = &"") -> Event:
-	if a == null or b == null or a.id == b.id: return null
-	if not a.is_current_opinion_partner(b) or not b.is_current_opinion_partner(a): return null
+	if not _active_pair(a, b): return null
 	_attempt_sequence += 1
 	var attempt := _attempt_sequence
 	var minute: int = clock.total_minutes if is_instance_valid(clock) else 0
@@ -108,6 +110,8 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	result.context = context
 	result.resident_1_id = a.id
 	result.resident_2_id = b.id
+	result._participant_sources = [weakref(a), weakref(b)]
+	_resolving.append(result)
 	# Snapshot BOTH attitudes before either direction is mutated.
 	result.attitude_1_to_2 = attitude(a, b)
 	result.attitude_2_to_1 = attitude(b, a)
@@ -117,15 +121,23 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	result.reaction_2 = reaction(result.attitude_2_to_1, result.roll_2)
 	result.opinion_delta_1 = delta(result.reaction_1)
 	result.opinion_delta_2 = delta(result.reaction_2)
-	var applied_1: Dictionary = a.apply_opinion_change(b.id, result.opinion_delta_1)
-	var applied_2: Dictionary
-	if b.is_current_opinion_partner(a):
-		applied_2 = b.apply_opinion_change(a.id, result.opinion_delta_2)
-	else:
-		# The first opinion notification can remove or replace either identity.
-		var current: int = b.get_opinion(a.id)
-		applied_2 = {"before": current, "after": current}
-	result._participant_sources = [weakref(a), weakref(b)]
+	if result.cancelled or not _active_pair(a, b):
+		_finish_resolution(result)
+		return null
+	var applied_1: Dictionary = a._prepare_opinion_change(b.id, result.opinion_delta_1)
+	var applied_2: Dictionary = b._prepare_opinion_change(a.id, result.opinion_delta_2)
+	if result.cancelled or not _active_pair(a, b) or a.get_opinion(b.id) != applied_1.before or b.get_opinion(a.id) != applied_2.before:
+		_finish_resolution(result)
+		return null
+	# Install both directions before allowing relationship listeners to run.
+	var first_change = a.get_relationship(b.id) if a._write_opinion(b.id, applied_1.after, false) else null
+	var second_change = b.get_relationship(a.id) if b._write_opinion(a.id, applied_2.after, false) else null
+	if first_change != null: first_change.opinion_changed.emit()
+	if second_change != null and b.get_relationship(a.id) == second_change and second_change.opinion == applied_2.after:
+		second_change.opinion_changed.emit()
+	if result.cancelled or not _active_pair(a, b):
+		_finish_resolution(result)
+		return null
 	# Owned operation values are historical facts, not later callback-edited state.
 	result._confirmed_context = {
 		"occurrence_id": JSON.stringify(["social.resolved", attempt]),
@@ -153,10 +165,27 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 		var description := "context=%s A=%s B=%s" % [Event.Context.keys()[context], a.resident_name, b.resident_name]
 		logger.info(EventLog.SOCIAL_EVENT, "%s | %s | %s" % [description, first_log, second_log])
 		logger.debug(EventLog.SOCIAL, "%s | A %s | B %s" % [description, first_log, second_log])
+	if result.cancelled or not _active_pair(a, b):
+		_finish_resolution(result)
+		return null
 	event_resolved.emit(result)
+	_finish_resolution(result)
+	return result
+
+func cancel_resident(id: String) -> void:
+	for result in _resolving + _committed:
+		if result.involves_resident(id):
+			result.cancelled = true
+
+func _active_pair(a: RefCounted, b: RefCounted) -> bool:
+	if a == null or b == null or a.id == b.id: return false
+	if _resident_active.is_valid() and (not _resident_active.call(a) or not _resident_active.call(b)): return false
+	return a.is_current_opinion_partner(b) and b.is_current_opinion_partner(a)
+
+func _finish_resolution(result: Event) -> void:
+	_resolving.erase(result)
 	_resolve_depth -= 1
 	_publish_commits()
-	return result
 
 static func _reaction_log(value: float, roll: float, outcome: Event.Reaction, requested: int, applied: int) -> String:
 	var chances := reaction_probabilities(value)
@@ -164,7 +193,11 @@ static func _reaction_log(value: float, roll: float, outcome: Event.Reaction, re
 func _publish_commits() -> void:
 	if _resolve_depth > 0 or _publishing_commits: return
 	_publishing_commits = true
-	while not _committed.is_empty(): interaction_committed.emit(_committed.pop_front())
+	while not _committed.is_empty():
+		var result: Event = _committed.front()
+		if not result.cancelled and _active_pair(result._participant_sources[0].get_ref(), result._participant_sources[1].get_ref()):
+			interaction_committed.emit(result)
+		_committed.pop_front()
 	_publishing_commits = false
 func _on_conversation_joined(id: String) -> void:
 	var runtime = world.get_runtime(id)

@@ -13,8 +13,12 @@ var reaction_1: Reaction
 var reaction_2: Reaction
 var opinion_delta_1: int
 var opinion_delta_2: int
+var cancelled := false
 var _confirmed_context: Dictionary = {}
 var _participant_sources: Array = [] # Weak data identities, never retained runtimes.
+
+func involves_resident(id: String) -> bool:
+	return resident_1_id == id or resident_2_id == id
 
 func confirmed_context() -> Dictionary:
 	return _confirmed_context.duplicate(true)

@@ -26,7 +26,7 @@ func setup(control: RefCounted, facts: RefCounted, active_guard: Callable) -> vo
 	_facts = facts
 	_active_guard = active_guard
 
-func execute(selection: Dictionary, context: Dictionary, minute: int, source: RefCounted, clock: Node = null) -> Dictionary:
+func execute(selection: Dictionary, context: Dictionary, minute: int, source: RefCounted, clock: Node = null, commit_guard: Callable = Callable()) -> Dictionary:
 	var token: String = context.get("occurrence_id", "")
 	if token.is_empty(): return _error("invalid_context", "missing occurrence_id")
 	if _outcomes.has(token):
@@ -35,7 +35,7 @@ func execute(selection: Dictionary, context: Dictionary, minute: int, source: Re
 		return previous
 	if _pending.has(token): return {"status": "pending", "occurrence_id": token}
 	_pending[token] = true
-	var result := _prepare_commit(selection.duplicate(true), context.duplicate(true), minute, source, clock)
+	var result := _prepare_commit(selection.duplicate(true), context.duplicate(true), minute, source, clock, commit_guard)
 	result.occurrence_id = token
 	_outcomes[token] = result.duplicate(true)
 	_pending.erase(token)
@@ -51,7 +51,7 @@ func publish(occurrence_id: String) -> void:
 	for write: Dictionary in notices:
 		if write.kind == "chat.say": resident_message.emit(write.person.id, write.name, write.text)
 
-func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, source: RefCounted, clock: Node) -> Dictionary:
+func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, source: RefCounted, clock: Node, commit_guard: Callable) -> Dictionary:
 	if selection.get("status") != "selected" or minute < 0: return _error("invalid_selection", "selection/minute")
 	if not Facts.plain(context) or not selection.get("selected") is Dictionary or not selection.get("roles") is Dictionary or not selection.get("bindings") is Dictionary: return _error("invalid_selection", "expected resolved JSON selection")
 	if not _active(source): return _error("inactive_source", "source no longer active")
@@ -119,6 +119,7 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			if write.kind == "memory.reinforce": prepared = write.store.prepare_reinforce(write.raw.entry_id,write.raw.amount,minute,context.occurrence_id,write.raw.expected_version)
 			else: prepared = write.store.prepare_add(write.raw)
 			if current_store != write.store or prepared != write.prepared: return _error("prepare_failed", "stale store: " + write.person.id)
+	if commit_guard.is_valid() and not commit_guard.call(): return _error("prepare_failed", "contact no longer active")
 	# The pair transition can reject, so it must be the first write. All other
 	# writes have already passed validation and use the silent commit primitives.
 	if not link.is_empty() and not _commit_link(link, definition, env, minute, clock):

@@ -95,7 +95,8 @@ func plan(id: String,option: Dictionary) -> Dictionary:
 			_planning.erase(building.id)
 			continue
 		var second:=_claim(building.id,option.target_id)
-		if second==null:
+		if second == null or _world.social_world.get_runtime(id) == null:
+			if second != null: _world.building_uses.release(building.id, second, option.target_id)
 			_world.building_uses.release(building.id,first,id)
 			_planning.erase(building.id)
 			continue
@@ -113,6 +114,7 @@ func plan(id: String,option: Dictionary) -> Dictionary:
 func valid_option(option: Dictionary) -> bool:
 	var group: RefCounted=_world.social_world.groups.get(option.get("venue_group",0))
 	if group==null or not _valid(group):return false
+	if _world.social_world.get_runtime(option.target_id) == null: return false
 	if group.venue_started and option.get("exact_target",false):
 		var target: Node=_world.social_world.get_runtime(option.target_id)
 		if target==null or option.target_id not in group.participants or target.data.activity!=Activity.TALKING:return false
@@ -129,7 +131,7 @@ func arrive(id: String,option: Dictionary) -> bool:
 		_world.social_world.get_runtime(id).data.activity=Activity.IDLE
 		return true
 	_world.social_world.membership_changing.emit()
-	if not _valid(group):return false
+	if not valid_option(option) or not group.pending.has(id): return false
 	var joining: Array=[id] if group.venue_started else group.pending.keys()
 	group.venue_started=true
 	for member in joining:
@@ -141,8 +143,8 @@ func arrive(id: String,option: Dictionary) -> bool:
 		if actor!=null:actor.social.begin_talking()
 	_world.social_world.membership_changed.emit()
 	for member in joining:
-		if _valid(group) and member in group.participants:_world.social_world.conversation_joined.emit(member)
-	return _valid(group)
+		if _world.social_world._has_member(group, member): _world.social_world.conversation_joined.emit(member)
+	return _world.social_world._has_member(group, id)
 func leave(id: String) -> bool:
 	var group=_for(id)
 	if group==null:return false

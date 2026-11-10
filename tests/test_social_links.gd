@@ -166,5 +166,5 @@ func reactions() -> void:
 	a.relationship_changed.disconnect(mutate)
 	var payload: Dictionary = result.confirmed_context().payload
 	check(rng.draws == 2 and payload.reaction_1 == "POSITIVE" and payload.reaction_2 == "NEGATIVE", "Independent rolls preserve confirmed payload")
-	check(payload.attitude_2_to_1 == 0 and payload.opinion_before_2 == 20 and payload.opinion_after_2 == 19, "Reaction uses pre-mutation snapshot and delta uses current opinion")
+	check(payload.attitude_2_to_1 == 0 and payload.opinion_before_2 == 0 and payload.opinion_after_2 == -1 and b.get_opinion("a") == 20, "Both directions commit before the first opinion notification can edit current state")
 	service.free()

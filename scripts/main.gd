@@ -73,10 +73,11 @@ func _ready() -> void:
 	for runtime in resident_runtimes: _bind_resident_control(runtime)
 	add_child(social_world)
 	social_world.position_provider = _resident_position_2d
+	social_world.resident_active = player_control.is_resident_active
 	for runtime in resident_runtimes: _bind_resident_social(runtime)
 	add_child(social_events)
 	social_events.logger = game_logger
-	social_events.setup(social_world, game_time, buildings)
+	social_events.setup(social_world, game_time, buildings, _event_resident_active)
 	add_child(game_events)
 	game_events.setup(player_control, game_time, _event_resident_active)
 	game_events.attach_social(social_events)
@@ -207,9 +208,9 @@ func get_resident_runtime(data: ResidentData) -> ResidentRuntime:
 	return null
 
 func _event_resident_active(data: RefCounted) -> bool:
-	if player_control.get_resident(data.id) != data: return false
+	if data == null: return false
 	var runtime: Node = social_world.get_runtime(data.id)
-	return runtime != null and runtime.data == data and runtime.is_inside_tree() and not runtime.is_queued_for_deletion()
+	return runtime != null and runtime.data == data
 
 func _update_selection() -> void:
 	if is_instance_valid(interaction_menu): interaction_menu.hide()
@@ -263,6 +264,9 @@ func _configure_logistics() -> void:
 	logistics.recalculate()
 
 func _on_resident_unregistered(resident_id: String) -> void:
+	social_events.cancel_resident(resident_id)
+	game_events.cancel_social_contacts(resident_id)
+	social_world.cancel_contacts(resident_id)
 	if is_instance_valid(decision_dispatcher): decision_dispatcher.cancel(resident_id)
 	logistics.unregister_resident(resident_id)
 

@@ -1285,7 +1285,7 @@ func register_spawned_resident(data: ResidentData, point: Vector3) -> ResidentRu
 	_bind_lumberjack(runtime)
 	_bind_miner(runtime)
 	social_events.register(runtime)
-	player_control.setup(residents,buildings)
+	player_control.register_resident(data)
 	_update_population()
 	return runtime
 

@@ -122,6 +122,8 @@ func register_commands(resident_id: String, controller: Node) -> void:
 	_commands[resident_id] = controller
 
 func get_resident(resident_id: String): return _residents.get(resident_id)
+func is_resident_active(resident: RefCounted) -> bool:
+	return resident != null and not _unregistering_residents.has(resident.id) and get_resident(resident.id) == resident
 func get_residents() -> Array: return _residents.values()
 
 func move_to(resident_id: String, destination: Vector2) -> bool:
@@ -347,7 +349,7 @@ func normalize_porter_assignments() -> Array[String]:
 	return unassigned
 
 func register_resident(resident: RefCounted) -> void:
-	if _residents.has(resident.id): return
+	if _residents.has(resident.id) or _unregistering_residents.has(resident.id): return
 	var removed_opinions := _track_relationship_identity(resident)
 	_residents[resident.id] = resident
 	normalize_porter_assignments()
@@ -368,8 +370,8 @@ func unregister_resident(resident_id: String, permanent: bool = false) -> void:
 	_residents.erase(resident_id)
 	for registry in [_intents,_commands,_assignments]: registry.erase(resident_id)
 	var removed_opinions := _forget_relationship_identity(resident_id) if permanent else []
-	_unregistering_residents.erase(resident_id)
 	resident_unregistered.emit(resident_id)
+	_unregistering_residents.erase(resident_id)
 	residents_changed.emit()
 	_publish_removed_opinions(removed_opinions)
 
