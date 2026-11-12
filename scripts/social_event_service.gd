@@ -41,12 +41,12 @@ func chance_for(context: Event.Context) -> float:
 		_: return Balance.SOCIAL_EVENT_CHANCE_WORK
 static func attitude(a: RefCounted, b: RefCounted) -> float:
 	var mood_bonus := clampf(a.mood - 50.0, -25.0, 25.0)
-	return clampf(a.get_opinion(b.id) + a.get_trait_preference_score(b) + mood_bonus, Balance.SOCIAL_ATTITUDE_MIN, Balance.SOCIAL_ATTITUDE_MAX)
+	return 1.5 * a.get_opinion(b.id) + a.get_trait_preference_score(b) + mood_bonus
 
 ## Negative, neutral and positive, in percent.
 static func reaction_probabilities(value: float) -> Array[float]:
-	var positive := maxf(10.0, 25.0 + value / 4.0)
-	var negative := maxf(10.0, 25.0 - value / 4.0)
+	var positive := clampf(35.0 + value, 10.0, 80.0)
+	var negative := clampf(35.0 - value, 10.0, 80.0)
 	return [negative, 100.0 - positive - negative, positive]
 
 static func reaction(value: float, roll: float) -> Event.Reaction:

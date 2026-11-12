@@ -307,7 +307,7 @@
               "role": "other"
             }
           },
-          "chance": 0.5
+          "chance": 0.75
         },
         {
           "op": "memory.add",
@@ -339,7 +339,29 @@
               "role": "actor"
             }
           },
-          "chance": 0.5
+          "chance": 0.75
+        },
+        {
+          "op": "opinion.add",
+          "owner": {
+            "role": "actor"
+          },
+          "target": {
+            "role": "other"
+          },
+          "amount": 1,
+          "chance": 1.0
+        },
+        {
+          "op": "opinion.add",
+          "owner": {
+            "role": "other"
+          },
+          "target": {
+            "role": "actor"
+          },
+          "amount": 1,
+          "chance": 1.0
         }
       ],
       "text": {
@@ -1558,12 +1580,34 @@
             }
           },
           "chance": 0.5
+        },
+        {
+          "op": "opinion.add",
+          "owner": {
+            "role": "actor"
+          },
+          "target": {
+            "role": "other"
+          },
+          "amount": -1,
+          "chance": 1.0
+        },
+        {
+          "op": "opinion.add",
+          "owner": {
+            "role": "other"
+          },
+          "target": {
+            "role": "actor"
+          },
+          "amount": -1,
+          "chance": 1.0
         }
       ],
       "effect_groups": [
         {
           "id": "actor_experience",
-          "chance": 0.3,
+          "chance": 0.75,
           "effects": [
             {
               "op": "memory.add",
@@ -1625,7 +1669,7 @@
         },
         {
           "id": "other_experience",
-          "chance": 0.3,
+          "chance": 0.75,
           "effects": [
             {
               "op": "memory.add",
@@ -2909,7 +2953,7 @@
                   }
                 ]
               },
-              20
+              10
             ]
           },
           {
@@ -2925,7 +2969,7 @@
                   }
                 ]
               },
-              20
+              10
             ]
           },
           {
@@ -4879,7 +4923,7 @@
                   }
                 ]
               },
-              -20
+              -10
             ]
           },
           {
@@ -4895,7 +4939,7 @@
                   }
                 ]
               },
-              -20
+              -10
             ]
           },
           {

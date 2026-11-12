@@ -92,6 +92,7 @@ func _run() -> void:
 	# Random nearby candidate is reachable on the open prototype field.
 	scene = Setup.make_scene(self)
 	resident = scene.resident_runtimes[0]
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	enable_wander(scene, resident)
 	var random := RandomNumberGenerator.new()
 	for origin in [Vector2.ZERO, Vector2(-1599, -999), Vector2(1599, 999)]:
@@ -118,6 +119,7 @@ func _run() -> void:
 	# Fallback must not prevent daytime work or manual control.
 	scene = Setup.make_scene(self)
 	resident = scene.resident_runtimes[2]
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	enable_wander(scene, resident)
 	resident.decision.request_decision()
 	check(resident.schedule.request_manual_move(Vector2.ZERO), "Manual command can replace fallback in morning")
@@ -132,6 +134,7 @@ func _run() -> void:
 	scene.free()
 	# Group center and slots are stable, including zero-social invited participants.
 	scene = Setup.make_scene(self)
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	var residents: Array = scene.resident_runtimes
 	enable_wander(scene, residents[1])
 	residents[1].decision.request_decision()
@@ -163,6 +166,7 @@ func _run() -> void:
 	check(Utility.eat(100) == Balance.EAT_MAX_UTILITY, "Critical threshold reaches maximum utility")
 	scene = Setup.make_scene(self)
 	resident = scene.resident_runtimes[0]
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	enable_wander(scene, resident)
 	scene.kitchen_data.resources.add(FOOD, 2)
 	resident.data.hunger = 29
@@ -189,6 +193,7 @@ func _run() -> void:
 	# Real DEBUG report includes both ordinary WANDER and nonlinear EAT.
 	scene = Setup.make_scene(self)
 	resident = scene.resident_runtimes[0]
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	enable_wander(scene, resident)
 	scene.kitchen_data.resources.add(FOOD, 1)
 	resident.data.hunger = 45

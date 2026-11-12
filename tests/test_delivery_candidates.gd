@@ -54,6 +54,7 @@ func simulation():
 		for need in runtime.data.needs.values():
 			need.value = 0
 			need.base_weight = 0
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	return scene
 func _run() -> void:
 	var f = fixture()

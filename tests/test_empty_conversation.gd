@@ -28,14 +28,14 @@ func conditions_and_competition() -> void:
 	for mood in [0,19,20,21,50,100]:
 		var f:=empty_fixture();MoodSetup.set_value(f.a,mood)
 		check(fire(f).status=="completed","No additional mood threshold");cleanup(f)
-	for roll in [.299999,.3,1.0]:
+	for roll in [.499999,.5,1.0]:
 		var f:=empty_fixture();f.service.selector.set_chance("social.resolved",Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE);f.rng.value=roll
-		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.3 and (fire(f).status=="completed")==(roll<.3),"Existing 30 percent gate and exact boundary preserved");cleanup(f)
+		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.5 and (fire(f).status=="completed")==(roll<.5),"Existing 50 percent gate and exact boundary preserved");cleanup(f)
 	for context in SocialResult.Context.values():
 		for roll in [0.0,.499999,.5,1.0]:
 			var f:=empty_fixture();f.service._load_catalogs();f.a.add_trait(Traits.Type.SOCIABLE);f.b.add_trait(Traits.Type.INTROVERTED);f.rng.value=roll
 			var result:=fire(f,context);var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
-			if context==SocialResult.Context.WORK:check(selection.eligible.is_empty() and result.status=="no_match","Both neutral conversation stories exclude WORK")
+			if context==SocialResult.Context.WORK:check(selection.eligible==["social.work_business_chat"] and result.definition_id=="social.work_business_chat","Original neutral conversation stories still exclude WORK; its new story can be selected")
 			elif context==SocialResult.Context.MEAL:check(selection.eligible==[ID] and result.definition_id==ID,"Existing character contrast remains CONVERSATION-only")
 			else:
 				check(selection.eligible==["social.character_contrast",ID] and result.definition_id==selection.eligible[0 if roll<.5 else 1],"Equal-weight competition with existing character contrast, including exact0.5")

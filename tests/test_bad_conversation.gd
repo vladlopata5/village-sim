@@ -27,9 +27,9 @@ func conditions_and_competition() -> void:
 	for mood in [0,19,20,21,50,100]:
 		var f:=bad_fixture();MoodSetup.set_value(f.a,mood)
 		check(fire(f).status=="completed","Bad conversation has no mood threshold: "+str(mood));cleanup(f)
-	for roll in [.299999,.3,1.0]:
+	for roll in [.499999,.5,1.0]:
 		var f:=bad_fixture();f.service.selector.set_chance("social.resolved",Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE);f.rng.value=roll
-		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.3 and (fire(f).status=="completed")==(roll<.3),"Existing 30 percent gate and exact boundary preserved");cleanup(f)
+		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.5 and (fire(f).status=="completed")==(roll<.5),"Existing 50 percent gate and exact boundary preserved");cleanup(f)
 	for mood in [19,20,21]:
 		for context in SocialResult.Context.values():
 			for roll in [0.0,.499999,.5,1.0]:
@@ -37,10 +37,12 @@ func conditions_and_competition() -> void:
 				var result:=fire(f,context);var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
 				var expected: Array=[]
 				if context!=SocialResult.Context.WORK:expected.append(ID)
+				else:expected.append("social.work_argument")
 				if mood<=20:expected.append("social.rough_conversation")
+				expected.sort()
 				check(selection.eligible==expected,"Exact full-catalog competition preserves quarrel mood and WORK rules")
-				if not expected.is_empty():check(result.definition_id==expected[0 if roll<.5 else -1] and f.service.completed_events().size()==1,"One equal-weight selection, never two events for one fact")
-				else:check(result.status=="no_match","No story for WORK above quarrel mood threshold")
+				check(context!=SocialResult.Context.WORK or ID not in selection.eligible,"The original bad conversation remains unavailable in WORK")
+				check(result.definition_id==expected[mini(int(roll*expected.size()),expected.size()-1)] and f.service.completed_events().size()==1,"One equal-weight selection, never two events for one fact")
 				cleanup(f)
 
 func outcomes() -> void:
@@ -49,7 +51,7 @@ func outcomes() -> void:
 			for bits in 16:
 				var f:=bad_fixture(reverse);var messages: Array=[]
 				f.service.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
-				f.service.executor.rng.values=[0.0 if bits&1 else 1.0,0.0 if bits&2 else 1.0,0.0 if bits&4 else 1.0,0.0 if bits&8 else 1.0]
+				f.service.executor.rng.values=[0.0 if bits&1 else 1.0,0.0 if bits&2 else 1.0,0,0,0.0 if bits&4 else 1.0,0.0 if bits&8 else 1.0]
 				var result:=fire(f,context)
 				check(result.status=="completed" and result.main.id==f.a.id and f.service.chronicle.size()==1,"One mandatory chronicle, even without private consequences")
 				var expected_senders: Array=[]
@@ -64,13 +66,13 @@ func outcomes() -> void:
 						var memory: Dictionary=records[0];var moodlet: Dictionary=person.moodlets.get_entry("irritation")
 						check(memory.type=="unpleasant_interaction" and memory.strength==30 and memory.tags==["social","negative"] and memory.target.id==partner.id and memory.provenance.kind=="experienced" and not memory.permanent,"Exact structured personal memory contract")
 						check(moodlet.expires_at_minute==755 and moodlet.target.id==partner.id and person.mood==40 and person.moodlets.get_entry("angry").is_empty(),"Irritation is signed ten for 120 minutes, not angry")
-				check(f.a.get_opinion(f.b.id)==-1 and f.b.get_opinion(f.a.id)==-1,"Only original social deltas in both directions")
+				check(f.a.get_opinion(f.b.id)==-2 and f.b.get_opinion(f.a.id)==-2,"Ordinary reactions plus the approved event deltas in both directions")
 				var token: String=f.service.last_occurrence().occurrence_id;var draws: int=f.service.executor.rng.draws
 				var before: Array=[f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()];f.clock.total_minutes+=10
 				f.service.replay(token);f.service.executor.publish(token)
 				check(f.service.executor.rng.draws==draws and [f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Duplicate occurrence never refreshes, rerolls, writes or speaks")
 				cleanup(f)
-	var boundary:=bad_fixture();boundary.service.executor.rng.values=[.5,.5,.3,.3]
+	var boundary:=bad_fixture();boundary.service.executor.rng.values=[.5,.5,0,0,.75,.75]
 	check(fire(boundary).status=="completed" and boundary.a.memories.size()+boundary.b.memories.size()+boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact optional chance boundaries fail, mandatory chronicle succeeds");cleanup(boundary)
 
 func formulations() -> void:
@@ -82,7 +84,7 @@ func formulations() -> void:
 					var person: RefCounted=f.a if side==0 else f.b
 					person.grammatical_gender=Traits.GrammaticalGender.FEMININE if genders&(1<<side) else Traits.GrammaticalGender.MASCULINE
 					person.resident_name="Анна" if genders&(1<<side) else "Степан"
-				var choices: Array=[index,(index+1)%10,(index+3)%10,(index+7)%10,(index+9)%10];var draws: Array=[0,0,0,0]
+				var choices: Array=[index,(index+1)%10,(index+3)%10,(index+7)%10,(index+9)%10];var draws: Array=[0,0,0,0,0,0]
 				for choice in choices:draws.append((choice+.1)/10.0)
 				f.service.executor.rng.values=draws;var messages: Array=[]
 				f.service.resident_message.connect(func(id,_name,text):messages.append([id,text]))
@@ -148,8 +150,8 @@ func statistics() -> void:
 				if effect.op=="moodlet.add":check(selected.items.any(func(other):return other.description.op=="memory.add" and other.description.owner==effect.owner),"Statistics never split a paired experience")
 			for bit in 4:marginal[bit]+=int(bool(bits&(1<<bit)))
 			joint[bits]+=1;chats[int(bool(bits&1))+int(bool(bits&2))]+=1
-		for bit in 4:check(absf(float(marginal[bit])/n-[.5,.5,.3,.3][bit])<.02,"Independent marginal probability")
-		for bits in 16:check(absf(float(joint[bits])/n-.25*(.3 if bits&4 else .7)*(.3 if bits&8 else .7))<.012,"All sixteen combinations have product probabilities")
+		for bit in 4:check(absf(float(marginal[bit])/n-[.5,.5,.75,.75][bit])<.02,"Independent marginal probability")
+		for bits in 16:check(absf(float(joint[bits])/n-.25*(.75 if bits&4 else .25)*(.75 if bits&8 else .25))<.012,"All sixteen combinations have product probabilities")
 		for count in 3:check(absf(float(chats[count])/n-[.25,.5,.25][count])<.02,"Zero/one/two messages near25/50/25 percent")
 		print("Bad conversation sample seed=",seed_value," N=",n," marginal=",marginal," chats=",chats," joint=",joint)
 	cleanup(f)

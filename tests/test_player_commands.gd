@@ -46,7 +46,7 @@ func work_api(scene: Node, runtime: Node) -> void:
 	runtime.decision.work_request = scene._request_work.bind(runtime)
 	runtime.schedule.work_decision = runtime.decision.request_decision
 func _run() -> void:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	await process_frame
 	await process_frame
 	var resident = scene.resident_runtimes[1]
@@ -81,7 +81,7 @@ func _run() -> void:
 	scene.free()
 	# All committed actions share cleanup, not bespoke manual logic.
 	for action in ["wander", "relax", "talk", "sleep", "eat_reserved", "eating", "work"]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[2]
 		match action:
 			"wander":
@@ -127,7 +127,7 @@ func _run() -> void:
 		check(resident.commands.active_command != null and resident.intents.current_intent.reason_id == &"player_move", "Ordinary simulation does not steal command " + action)
 		scene.free()
 	# Same-point cleanup precedes the next ordinary decision; fallback FOOD is now valid.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[1]
 	scene.kitchen_data.resources.add(FOOD, 1)
 	resident.data.hunger = 75
@@ -139,7 +139,7 @@ func _run() -> void:
 	check(resident.decision.decision_count == count + 1 and not resident.intents.player_controlled, "Synchronous arrival produces one decision and releases player lock")
 	scene.free()
 	# Two-person group dissolution wakes the remaining participant correctly.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[0]
 	scene.social_world.arrive(resident.data.id, {"target_id": scene.residents[1].id, "group_id": 0})
 	scene.player_control.move_to(resident.data.id, Vector2(-500, 300))
@@ -148,7 +148,7 @@ func _run() -> void:
 	scene.free()
 	# Critical AI can be replaced and cannot steal control back until arrival.
 	for critical in ["hunger", "fatigue"]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[0]
 		scene.kitchen_data.resources.add(FOOD, 2)
 		if critical == "hunger": resident.data.hunger = 100
@@ -163,7 +163,7 @@ func _run() -> void:
 		check(command.state == Command.State.COMPLETED and resident.commands.active_command == null and resident.intents.forced_priority > 0, "Critical AI resumes after command completes " + critical)
 		scene.free()
 	# Phase boundaries never cancel ACTIVE player ownership; they update future AI context.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[1]
 	scene.player_control.move_to(resident.data.id, Vector2(-500, 300))
 	var across_phases = resident.commands.active_command
@@ -175,7 +175,7 @@ func _run() -> void:
 	scene.free()
 	# Source/destination reservations and cargo use existing forced-interrupt cleanup.
 	for picked_up in [false, true]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[0]
 		work_api(scene, resident)
 		scene.player_control.assign_profession(resident.data.id, Profession.PORTER)
@@ -191,7 +191,7 @@ func _run() -> void:
 		check(resident.intents.current_intent.reason_id == &"player_move", "Haul cleanup does not overwrite player command")
 		scene.free()
 	# Object RMB is only an interaction query; execution is delegated and revalidated.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	await process_frame
 	await process_frame
 	resident = scene.resident_runtimes[0]

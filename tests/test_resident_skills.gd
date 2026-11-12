@@ -20,7 +20,7 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 func scenario() -> Node:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	scene.game_time.debug_next_phase()
 	scene.resident_runtimes[0].data.work_location_id = scene.warehouse_data.id
 	return scene

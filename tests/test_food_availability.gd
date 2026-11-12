@@ -83,7 +83,7 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 func starvation_scene() -> Node:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	for building in scene.buildings:
 		if building.type != preload("res://scripts/building_type.gd").Type.FOOD:
 			building.resources.try_take(FOOD,building.resources.get_available_amount(FOOD))

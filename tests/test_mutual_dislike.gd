@@ -6,8 +6,8 @@ const DRIFT_APART := "social.acquaintances_drift_apart"
 func dislike(isolated: bool = true) -> Dictionary:
 	var f := acquaintances(false)
 	if isolated: only(f, DISLIKE)
-	f.a.set_opinion("b", -19)
-	f.b.set_opinion("a", -19)
+	f.a.set_opinion("b", -9)
+	f.b.set_opinion("a", -9)
 	f.social.rng.rolls = [0, 0]
 	return f
 
@@ -35,7 +35,7 @@ func dislike_eligibility() -> void:
 			if mask & 1: dislike_memory(f)
 			if mask & 2: dislike_memory(f, true)
 			check(fire(f, context).status == "completed" and f.control.social_links.get_level(f.a, f.b) == -1, "Either or both prior memories qualify in every context, including the same minute")
-			check(f.a.get_opinion("b") == -20 and f.b.get_opinion("a") == -20, "Both post-reaction opinions exactly on the boundary")
+			check(f.a.get_opinion("b") == -10 and f.b.get_opinion("a") == -10, "Both post-reaction opinions exactly on the boundary")
 			cleanup(f)
 
 	for side in [false, true]:
@@ -50,7 +50,7 @@ func dislike_eligibility() -> void:
 				"target": changes.target = {"kind": "resident", "id": person.id}
 				"future": changes.created_minute = f.clock.total_minutes + 1
 				"same occurrence": changes.source_occurrence_id = JSON.stringify(["social.resolved", 1])
-				"opinion": person.set_opinion(partner_id, -18)
+				"opinion": person.set_opinion(partner_id, -8)
 				"neutral": f.social.rng.rolls[int(side)] = 50
 				"positive": f.social.rng.rolls[int(side)] = 100
 			if scenario != "missing": dislike_memory(f, side, changes)
@@ -62,8 +62,8 @@ func dislike_eligibility() -> void:
 	for level in [-3, -2, -1, 1, 2, 3]:
 		var f := dislike()
 		f.clock.total_minutes = COOLDOWN
-		f.a.set_opinion("b", -20)
-		f.b.set_opinion("a", -20)
+		f.a.set_opinion("b", -10)
+		f.b.set_opinion("a", -10)
 		check(transition(f, level, 0), "Seed another level with an expired cooldown")
 		dislike_memory(f)
 		check(fire(f).status == "no_match" and f.control.social_links.get_level(f.a, f.b) == level, "Only level zero qualifies, not " + str(level))
@@ -73,7 +73,7 @@ func dislike_eligibility() -> void:
 	outside.clock.total_minutes = COOLDOWN
 	check(transition(outside, -2, 0) and outside.a.set_opinion("b", -60) and transition(outside, 0, 0), "Seed an existing opinion below the new link's range")
 	dislike_memory(outside)
-	check(fire(outside).status == "completed" and outside.a.get_opinion("b") == -60 and outside.b.get_opinion("a") == -20, "Commit preserves actual opinions, including an existing out-of-range value")
+	check(fire(outside).status == "completed" and outside.a.get_opinion("b") == -60 and outside.b.get_opinion("a") == -10, "Commit preserves actual opinions, including an existing out-of-range value")
 	check(not outside.a.set_opinion("b", -61) and outside.a.set_opinion("b", -59), "Subsequent opinion changes follow the existing new-tier bounds")
 	cleanup(outside)
 
@@ -103,8 +103,8 @@ func dislike_cooldown() -> void:
 		check(zero.link_level == 0 and zero.normal_transition_available_at == 2 * COOLDOWN, "Zero stores the deadline from the prior transition")
 		f.service._load_catalogs()
 		only(f, DISLIKE)
-		f.a.set_opinion("b", -19)
-		f.b.set_opinion("a", -19)
+		f.a.set_opinion("b", -9)
+		f.b.set_opinion("a", -9)
 		f.clock.total_minutes = COOLDOWN + elapsed
 		dislike_memory(f, true, {"id": "late-memory"})
 		var source: RefCounted = f.social.resolve(f.b, f.a, SocialResult.Context.MEAL)
@@ -123,8 +123,8 @@ func dislike_cooldown() -> void:
 	var d := Data.new("d", "Денис", 25)
 	independent.control.register_resident(c)
 	independent.control.register_resident(d)
-	c.set_opinion("d", 19)
-	d.set_opinion("c", 19)
+	c.set_opinion("d", 9)
+	d.set_opinion("c", 9)
 	var other_pair := {"a": c, "b": d, "clock": independent.clock}
 	prior(other_pair)
 	independent.social.rng.rolls = [100, 100]
@@ -134,14 +134,15 @@ func dislike_cooldown() -> void:
 	cleanup(independent)
 
 func dislike_competition() -> void:
-	for draw in [0.0, 0.499999, 0.5, 1.0]:
+	var tickets := [DISLIKE, GRUDGE, "social.work_argument"]
+	for draw in [0.0, 1.0/3.0-0.000001, 1.0/3.0, 2.0/3.0-0.000001, 2.0/3.0, 1.0]:
 		var f := dislike(false)
 		dislike_memory(f, false, {"created_minute": f.clock.total_minutes - 1})
 		f.rng.value = draw
 		var result := fire(f, SocialResult.Context.WORK)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == [DISLIKE, GRUDGE] and result.definition_id == (DISLIKE if draw < 0.5 else GRUDGE), "Equal tickets for both qualified production definitions")
-		check(f.control.social_links.get_level(f.a, f.b) == (-1 if draw < 0.5 else 0), "Only the chosen event affects the link")
+		check(selection.eligible == tickets and result.definition_id == tickets[mini(int(draw*3),2)], "Equal tickets for the transition, grudge and new WORK incident")
+		check(f.control.social_links.get_level(f.a, f.b) == (-1 if result.definition_id == DISLIKE else 0), "Only the chosen event affects the link")
 		cleanup(f)
 
 	for draw in [0.299999, 0.3]:
@@ -174,7 +175,7 @@ func dislike_outcomes() -> void:
 				var entry: Dictionary = records[0]
 				check(entry.owner.id == person.id and entry.target.id == partner.id and entry.strength == 25 and entry.topic == "social" and entry.tags == ["social", "negative", "relationship"] and entry.provenance.kind == "experienced" and not entry.permanent, "Exact diary metadata")
 				check(entry.created_minute == f.clock.total_minutes and entry.source_occurrence_id == result.occurrence_id, "Diary identifies the occurrence")
-			check(person.memories.size() == int(side == 0) + records.size() and person.moodlets.size() == 0 and person.get_opinion(partner.id) == -20, "No extra memories, moodlets or opinion changes")
+			check(person.memories.size() == int(side == 0) + records.size() and person.moodlets.size() == 0 and person.get_opinion(partner.id) == -10, "No extra memories, moodlets or opinion changes")
 		check(f.a.memories.find({"type": "unpleasant_interaction"}) == prior_record, "Qualifying memory is read-only")
 		cleanup(f)
 
@@ -227,7 +228,7 @@ func dislike_atomicity() -> void:
 			match scenario:
 				"memory": f.a.memories.remove("prior")
 				"capacity": add_tier_links(f, f.b, [-1, -1, -2, -3, -3])
-				"opinion": f.a.set_opinion("b", -19)
+				"opinion": f.a.set_opinion("b", -9)
 				"recipient": f.control.unregister_resident("b")
 				"clock": f.clock.total_minutes += 1
 				"revision": check(transition(f, 1, 0) and transition(f, 0, 0), "Change and restore the level after preparation")
@@ -273,7 +274,7 @@ func dislike_atomicity() -> void:
 func dislike_statistics() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12112026
-	var counts := {"chance_failed": 0, DISLIKE: 0, GRUDGE: 0}
+	var counts := {"chance_failed": 0, DISLIKE: 0, GRUDGE: 0, "social.work_argument":0}
 	for index in 600:
 		var f := dislike(false)
 		dislike_memory(f, false, {"created_minute": f.clock.total_minutes - 1})
@@ -283,5 +284,5 @@ func dislike_statistics() -> void:
 		var key: String = result.get("definition_id", result.status)
 		counts[key] = counts.get(key, 0) + 1
 		cleanup(f)
-	check(counts.chance_failed + counts[DISLIKE] + counts[GRUDGE] == 600 and absf(counts[DISLIKE] / 600.0 - 0.15) < 0.06, "Seeded shared gate and equal-weight competition")
+	check(counts.chance_failed + counts[DISLIKE] + counts[GRUDGE] + counts["social.work_argument"] == 600 and absf(counts[DISLIKE] / 600.0 - 0.10) < 0.06, "Seeded shared gate and equal-weight competition")
 	print("Mutual dislike sample seed=12112026 N=600 ", JSON.stringify(counts))

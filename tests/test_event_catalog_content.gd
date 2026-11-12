@@ -4,6 +4,7 @@ const NEW_IDS := ["social.success_admiration", "social.warm_sympathy", "social.r
 
 func fixture(people: Array = []) -> Dictionary:
 	var f := super.fixture(people)
+	f.social.rng.neutral_participants = [f.a, f.b] # Semantic neutral fixture rolls, not a fixed probability.
 	f.service._load_catalogs() # Production catalog, not the controlled historical fixture.
 	return f
 
@@ -190,7 +191,11 @@ func matrix() -> void:
 				var before: int = f.service.completed_events().size()
 				var result: RefCounted = f.social.resolve(f.a, f.b, context)
 				var after: int = f.service.completed_events().size()
-				check(after - before in [0, 1] and f.a.get_opinion("b") == result.opinion_delta_1 and f.b.get_opinion("a") == result.opinion_delta_2, "Full catalog matrix keeps at most one event and exactly the legacy relations")
+				var completed: Array = f.service.completed_events().values()
+				var story_delta := 0
+				if not completed.is_empty():
+					story_delta = 1 if completed.back().definition_id == "social.warm_sympathy" else -1 if completed.back().definition_id == "social.bad_conversation" else 0
+				check(after - before in [0, 1] and f.a.get_opinion("b") == result.opinion_delta_1 + story_delta and f.b.get_opinion("a") == result.opinion_delta_2 + story_delta, "One selected event adds only its approved directed bonuses, independently of the ordinary reactions")
 				var draws: int = f.rng.draws; var effect_draws: int = f.service.executor.rng.draws
 				f.social.interaction_committed.emit(result)
 				check(f.rng.draws == draws and f.service.executor.rng.draws == effect_draws and f.service.completed_events().size() == after, "Full catalog matrix deduplicates an actual confirmed result")
@@ -223,16 +228,16 @@ func mechanical_catalog_parity() -> void:
 		traces.append([events, diaries, f.social.rng.state, f.a.get_opinion("b"), f.b.get_opinion("a")])
 		check(not enabled_followup or f.service.completed_events().size() > 1, "Parity scenario actually executes new content")
 		cleanup(f)
-	check(traces[0] == traces[1], "With equal mood, the full catalog preserves exact reactions, confirmed facts, lack of direct diary writes, relations and RNG state")
+	check(traces[0][0].map(func(row):return row.slice(0,2)) == traces[1][0].map(func(row):return row.slice(0,2)) and traces[0][2] == traces[1][2], "Story effects change later opinions and reactions but never consume ordinary contact RNG draws")
 
 	var feedback := fixture()
 	only(feedback, "social.warm_sympathy")
 	feedback.social.rng.rolls = [100, 100]
 	feedback.social.resolve(feedback.a, feedback.b, SocialResult.Context.CONVERSATION)
-	check(feedback.a.mood == 60.0 and feedback.a.get_opinion("b") == 1, "Existing story supplies mood independently of directed opinion")
-	feedback.social.rng.rolls = [73, 50]
+	check(feedback.a.mood == 60.0 and feedback.a.get_opinion("b") == 2, "Approved story supplies mood and one additional directed opinion change")
+	feedback.social.rng.rolls = [57, 50]
 	var next: RefCounted = feedback.social.resolve(feedback.a, feedback.b, SocialResult.Context.CONVERSATION)
-	check(next.attitude_1_to_2 == 11.0 and next.reaction_1 == SocialResult.Reaction.POSITIVE and SocialService.reaction(1.0, 73.0) == SocialResult.Reaction.NEUTRAL, "Same roll can change reaction through mood from an existing story")
+	check(next.attitude_1_to_2 == 13.0 and next.reaction_1 == SocialResult.Reaction.POSITIVE and SocialService.reaction(3.0, 57.0) == SocialResult.Reaction.NEUTRAL, "Same roll can change reaction through mood from an existing story")
 	cleanup(feedback)
 
 func actual_conversation() -> void:

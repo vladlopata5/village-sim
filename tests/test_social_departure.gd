@@ -71,9 +71,11 @@ func reproduce() -> void:
 	control.register_resident(b)
 	check(world.social_world.get_runtime(b.id) == target and not world.social_world.target_option(a.id, b.id).is_empty()
 		and snapshot(world, a, b) == before, "Same identity returns with its existing social data")
+	world.game_events.selector.set_chance("social.resolved", 0) # This fixture checks ordinary contact commits, not optional story bonuses.
+	world.social_events.rng = CallbackRolls.new() # Explicit two negative reactions, independent of balance-specific seed outcomes.
 	var active = world.social_events.resolve(a, b, Social.Context.CONVERSATION)
 	check(active != null and notifications.size() == 2 and a.get_opinion(b.id) == 19 and b.get_opinion(a.id) == 20,
-		"With both registered, seed 777 still commits both negative reactions")
+		"With both registered, explicit rolls commit both negative reactions")
 	control.unregister_resident(b.id, true)
 	var replacement := Data.new(b.id, "Новая жительница", 25)
 	control.register_resident(replacement)

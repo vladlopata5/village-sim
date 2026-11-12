@@ -58,26 +58,26 @@ func _run() -> void:
 	a.add_liked_trait(Trait.Type.FOOLISH)
 	a.set_opinion(b.id, 5)
 	b.set_opinion(a.id, -15)
-	check(Service.attitude(a,b) == 15 and Service.attitude(b,a) == -15, "Attitude is directed opinion plus preference")
+	check(Service.attitude(a,b) == 17.5 and Service.attitude(b,a) == -22.5, "Attitude is directed opinion plus preference")
 	a.set_opinion(b.id, 25)
-	check(Service.attitude(a,b) == 35, "Positive attitude uses the bounded opinion")
+	check(Service.attitude(a,b) == 47.5, "Positive attitude uses the bounded opinion")
 	a.remove_liked_trait(Trait.Type.FOOLISH)
 	a.add_disliked_trait(Trait.Type.FOOLISH)
 	a.set_opinion(b.id, -25)
-	check(Service.attitude(a,b) == -35, "Negative attitude uses the bounded opinion")
+	check(Service.attitude(a,b) == -47.5, "Negative attitude uses the bounded opinion")
 	a.set_opinion(b.id, 5)
-	check(Service.attitude(a,b) == -5, "Opinion change affects derived attitude")
+	check(Service.attitude(a,b) == -2.5, "Opinion change affects derived attitude")
 	a.remove_disliked_trait(Trait.Type.FOOLISH)
 	a.add_liked_trait(Trait.Type.FOOLISH)
-	check(Service.attitude(a,b) == 15, "Preference change affects attitude")
-	for roll in [0.0, 24.999, 25.0, 74.999, 75.0, 100.0]:
-		var expected := Event.Reaction.NEGATIVE if roll < 25.0 else Event.Reaction.POSITIVE if roll >= 75.0 else Event.Reaction.NEUTRAL
+	check(Service.attitude(a,b) == 17.5, "Preference change affects attitude")
+	for roll in [0.0, 34.999, 35.0, 64.999, 65.0, 100.0]:
+		var expected := Event.Reaction.NEGATIVE if roll < 35.0 else Event.Reaction.POSITIVE if roll >= 65.0 else Event.Reaction.NEUTRAL
 		check(Service.reaction(0.0, roll) == expected, "Exact probability boundaries at neutral attitude")
-	fixed(service,[80,50])
+	fixed(service,[80,70])
 	var event := service.resolve(a,b,Event.Context.CONVERSATION)
-	check(event.attitude_1_to_2 == 15 and event.attitude_2_to_1 == -15, "Both attitudes snapshotted")
-	check(event.roll_1 == 80 and event.roll_2 == 50, "Independent reaction rolls")
-	check(debug_lines[0].contains("attitude=15.000 roll=80.000 P(-/0/+)=21.250/50.000/28.750 reaction=POSITIVE delta=+1"),"Structured DEBUG result logged after mechanics/text")
+	check(event.attitude_1_to_2 == 17.5 and event.attitude_2_to_1 == -22.5, "Both attitudes snapshotted")
+	check(event.roll_1 == 80 and event.roll_2 == 70, "Independent reaction rolls")
+	check(debug_lines[0].contains("attitude=17.500 roll=80.000 P(-/0/+)=17.500/30.000/52.500 reaction=POSITIVE delta=+1"),"Structured DEBUG result logged after mechanics/text")
 	print(debug_lines[0])
 	check(event.reaction_1 == Event.Reaction.POSITIVE and event.reaction_2 == Event.Reaction.NEUTRAL, "Positive/neutral outcomes independent")
 	check(a.get_opinion(b.id) == 6 and b.get_opinion(a.id) == -15, "Only directed positive delta applied")
@@ -110,7 +110,7 @@ func _run() -> void:
 	print("Social event checks: %d, failures: %d" % [checks,failures])
 	quit(0 if failures==0 else 1)
 func _runtime_tests() -> void:
-	var scene=Setup.make_scene(self)
+	var scene=Setup.make_scene(self, false)
 	var service: Node=scene.social_events
 	service.enabled=true
 	service.event_resolved.connect(func(_value): event_count+=1)
@@ -141,7 +141,7 @@ func _runtime_tests() -> void:
 	check(target in service.participant_pool(actor,Event.Context.WORK,scene.kitchen_data.id),"Worker plus visitor eligible regardless of same activity")
 	# MEAL emits only after paid eating begins, not reservation/travel.
 	scene.free()
-	scene=Setup.make_scene(self); service=scene.social_events; service.enabled=true
+	scene=Setup.make_scene(self, false); service=scene.social_events; service.enabled=true
 	actor=scene.resident_runtimes[1]; target=scene.resident_runtimes[3]
 	random=fixed(service)
 	scene.kitchen_data.resources.add(ResourceType.Type.FOOD,5)
@@ -229,7 +229,7 @@ func _runtime_tests() -> void:
 	check(actor.data.memories.find().size()==1 and actor.data.memories.find()[0].text=="key","Morning tolerates stale runtime reference and retains key history")
 	scene.free()
 	# Real gatherer and builder hooks each fire once per started cycle.
-	scene=Setup.make_scene(self); service=scene.social_events; service.enabled=true
+	scene=Setup.make_scene(self, false); service=scene.social_events; service.enabled=true
 	random=fixed(service)
 	actor=scene.resident_runtimes[2]
 	actor.data.work_location_id=scene.gatherer_hut_data.id
@@ -249,7 +249,7 @@ func _runtime_tests() -> void:
 	actor.schedule.request_work(); actor.view._process(100)
 	check(random.draws==starting_draws+1,"Next gatherer work cycle rolls again")
 	scene.free()
-	scene=Setup.make_scene(self); service=scene.social_events; service.enabled=true
+	scene=Setup.make_scene(self, false); service=scene.social_events; service.enabled=true
 	random=fixed(service)
 	actor=scene.resident_runtimes[1]
 	scene.game_time.debug_next_phase()

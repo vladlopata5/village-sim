@@ -92,7 +92,9 @@ const EAT_MIN_HUNGER := 30
 const EAT_MAX_UTILITY := 10000
 const EAT_UTILITY_EXPONENT := 2.0
 const WANDER_PRIORITY := 500
-const OVERTIME_WORK_PRIORITY := 450 # Comparable to WANDER; no quota or retry delay.
+const OVERTIME_WORK_PRIORITY := 750 # Competes with free-time SOCIAL; no quota or retry delay.
+const SOCIAL_DAY_BASE_UTILITY := 600.0
+const SOCIAL_FREE_TIME_BASE_UTILITY := 750.0
 const VENT_ANGER_PRIORITY := 600 # Ordinary optional action, between WANDER500 and need threshold1000.
 const VENT_ANGER_MINUTES := 10
 const ANGRY_MOODLET_MINUTES := 120
@@ -136,7 +138,7 @@ const SKILL_RANK_XP := [0, 400, 1000, 1800, 3000]
 # First universal trigger: separate from the existing social chance/RNG.
 const SKILL_RAISED_EVENT_CHANCE := 1.0
 const CONSTRUCTION_COMPLETED_EVENT_CHANCE := 1.0 # Technical test balance.
-const SOCIAL_FOLLOWUP_EVENT_CHANCE := 0.30 # Independent test balance, not legacy reaction chances.
+const SOCIAL_FOLLOWUP_EVENT_CHANCE := 0.50 # Independent test balance, not legacy reaction chances.
 
 # First behavior modifier source: permanent traits. Base constants stay unchanged.
 const SOCIABLE_SOCIAL_UTILITY_MULTIPLIER = 1.25

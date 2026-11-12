@@ -13,8 +13,8 @@ func acquaintances(isolated: bool = true) -> Dictionary:
 	a.grammatical_gender = Traits.GrammaticalGender.FEMININE
 	var f := fixture([a, Data.new("b", "Степан", 25)])
 	if isolated: only(f, ID)
-	f.a.set_opinion("b", 19)
-	f.b.set_opinion("a", 19)
+	f.a.set_opinion("b", 9)
+	f.b.set_opinion("a", 9)
 	f.social.rng.rolls = [100, 100]
 	return f
 
@@ -53,7 +53,7 @@ func eligibility() -> void:
 			if mask & 1: prior(f)
 			if mask & 2: prior(f, true)
 			check(fire(f, interaction).status == "completed", "Prior memory on either side at the same minute, all contexts")
-			check(f.a.get_opinion("b") == 20 and f.b.get_opinion("a") == 20, "Exact boundary after the ordinary reactions; event adds no opinion")
+			check(f.a.get_opinion("b") == 10 and f.b.get_opinion("a") == 10, "Exact boundary after the ordinary reactions; event adds no opinion")
 			cleanup(f)
 	for scenario in ["no memory", "tag", "target", "zero", "future", "same occurrence", "actor opinion", "other opinion", "actor reaction", "other reaction", "positive link", "negative link"]:
 		var f := acquaintances()
@@ -64,13 +64,13 @@ func eligibility() -> void:
 			"zero": changes.strength = 0
 			"future": changes.created_minute = 636
 			"same occurrence": changes.source_occurrence_id = JSON.stringify(["social.resolved", 1])
-			"actor opinion": f.a.set_opinion("b", 18)
-			"other opinion": f.b.set_opinion("a", 18)
+			"actor opinion": f.a.set_opinion("b", 8)
+			"other opinion": f.b.set_opinion("a", 8)
 			"actor reaction": f.social.rng.rolls = [50, 100]
 			"other reaction": f.social.rng.rolls = [100, 0]
 			"positive link", "negative link":
-				f.a.set_opinion("b", 20)
-				f.b.set_opinion("a", 20)
+				f.a.set_opinion("b", 10)
+				f.b.set_opinion("a", 10)
 				f.clock.total_minutes = 10080
 				check(transition(f, 1 if scenario == "positive link" else -1, 0), "Seed nonzero level with expired cooldown and sufficient opinions")
 		if scenario != "no memory": prior(f, false, changes)
@@ -176,7 +176,7 @@ func atomicity() -> void:
 				"recipient", "required recipient": f.control.unregister_resident("b")
 				"replacement": f.control.setup([Data.new("b", "Другой", 25)], [])
 				"version": check(transition(f, -1, 0) and transition(f, 0, 0), "Inject version change with same level and expired cooldown")
-				"opinion": f.b.set_opinion("a", 19)
+				"opinion": f.b.set_opinion("a", 9)
 				"memory": f.a.memories.remove("prior")
 				"capacity": add_links(f, f.b, 5)
 				"clock": f.clock.total_minutes += 1

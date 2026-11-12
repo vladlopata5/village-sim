@@ -16,7 +16,7 @@ func exit_seed() -> int:
 		if random.randf() < 0.2: return candidate
 	return -1
 func _run() -> void:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	var resident = scene.resident_runtimes[0]
 	scene.kitchen_data.resources.add(FOOD, 1)
 	resident.data.hunger = 29
@@ -30,7 +30,7 @@ func _run() -> void:
 	check(resident.intents.current_intent.reason_id == &"eat", "Minimum hunger starts normal reserved meal")
 	scene.free()
 	for speed in [10, 20]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[0]
 		scene.game_time.set_speed(speed)
 		resident.data.get_need(Type.LEISURE).value = 100

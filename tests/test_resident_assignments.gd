@@ -249,7 +249,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func assignment_scene() -> Node:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	# Assignment-only fixtures isolate an empty target from autonomous fallback meals.
 	for building in scene.buildings:
 		if building.type != BuildingType.FOOD: building.resources.try_take(FOOD,building.resources.get_available_amount(FOOD))

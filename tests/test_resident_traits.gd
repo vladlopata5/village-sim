@@ -145,7 +145,7 @@ func _run() -> void:
 	check(actor.intents.player_controlled and actor.intents.current_intent.reason_id == &"player_move", "PlayerCommand bypass still absolute")
 	scene.free()
 	for route in ["porter", "builder", "wander", "work", "eat", "sleep", "social"]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		scene.game_time.debug_next_phase()
 		actor = scene.resident_runtimes[1]
 		actor.data.add_trait(Trait.Type.RESTLESS)

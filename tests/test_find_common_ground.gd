@@ -83,15 +83,16 @@ func ground_eligibility() -> void:
 		cleanup(f)
 
 func ground_competition() -> void:
-	for draw in [0.0, 0.499999, 0.5, 1.0]:
+	var tickets := [COMMON_GROUND, WARM, "social.work_pleasant_encounter"]
+	for draw in [0.0, 1.0/3.0-0.000001, 1.0/3.0, 2.0/3.0-0.000001, 2.0/3.0, 1.0]:
 		var f := common_ground(false)
 		f.social.rng.rolls = [100, 100]
 		ground_memory(f, false, {"created_minute": COOLDOWN - 1})
 		f.rng.value = draw
 		var result := fire(f, SocialResult.Context.WORK)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == [COMMON_GROUND, WARM] and result.definition_id == (COMMON_GROUND if draw < 0.5 else WARM), "Two equal-weight candidates in the production catalog")
-		check(f.control.social_links.get_level(f.a, f.b) == (0 if draw < 0.5 else -1), "Only the selected event affects the shared link")
+		check(selection.eligible == tickets and result.definition_id == tickets[mini(int(draw*3),2)], "Three equal-weight candidates in the production catalog")
+		check(f.control.social_links.get_level(f.a, f.b) == (0 if result.definition_id == COMMON_GROUND else -1), "Only the selected event affects the shared link")
 		cleanup(f)
 
 	for draw in [0.299999, 0.3]:
@@ -267,7 +268,7 @@ func zero_level_cooldown() -> void:
 func ground_statistics() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13112026
-	var counts := {"chance_failed": 0, COMMON_GROUND: 0, WARM: 0}
+	var counts := {"chance_failed": 0, COMMON_GROUND: 0, WARM: 0, "social.work_pleasant_encounter":0}
 	for index in 600:
 		var f := common_ground(false)
 		f.social.rng.rolls = [100, 100]
@@ -278,5 +279,5 @@ func ground_statistics() -> void:
 		var key: String = result.get("definition_id", result.status)
 		counts[key] = counts.get(key, 0) + 1
 		cleanup(f)
-	check(counts.chance_failed + counts[COMMON_GROUND] + counts[WARM] == 600 and absf(counts[COMMON_GROUND] / 600.0 - 0.15) < 0.06, "Seeded shared gate and equal-weight competition")
+	check(counts.chance_failed + counts[COMMON_GROUND] + counts[WARM] + counts["social.work_pleasant_encounter"] == 600 and absf(counts[COMMON_GROUND] / 600.0 - 0.10) < 0.06, "Seeded shared gate and equal-weight competition")
 	print("Common ground sample seed=13112026 N=600 ", JSON.stringify(counts))

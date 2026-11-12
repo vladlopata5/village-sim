@@ -206,7 +206,7 @@ func all_skills_and_rank_payloads() -> void:
 	cleanup(f)
 
 func live_builder_cycle() -> void:
-	var scene := Setup.make_scene(self)
+	var scene := Setup.make_scene(self, false)
 	scene.game_time.debug_next_phase()
 	var actor: Node = scene.resident_runtimes[1]
 	scene.player_control.assign_profession(actor.data.id, Profession.Type.BUILDER)

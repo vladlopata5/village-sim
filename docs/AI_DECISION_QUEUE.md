@@ -4,7 +4,7 @@
 
 OVERTIME_WORK is an ordinary action candidate, not another queue or scheduler.
 Only INDUSTRIOUS residents can offer it in Morning/Evening, after the normal
-profession provider confirms available work. Priority450 competes through the
+profession provider confirms available work. Priority 750 competes through the
 unchanged UtilitySelector; no per-day counter, cooldown or extra probability.
 
 ResidentIntentController.overtime_admission is a synchronous check/start scope,
@@ -14,6 +14,25 @@ priority; completion, cancellation, critical/player replacement do not pass it
 to the next independently chosen task. Schedule phase changes retain that owned
 action, including night, while forced needs and ordinary cleanup remain active.
 All new work must obtain a fresh selection. No global shift or queue budget changes.
+
+## Free-time conversations — accepted balance, 2026-11-12
+
+SOCIAL no longer requires deficit 13. A real available partner is still required;
+the usual current-action, forced ownership and schedule gates remain in force.
+New ordinary SOCIAL is offered only in Morning (06–07), Day (07–17) and Evening
+(17–23). Its utility is `action_utility(SOCIAL, max(80 * deficit, phase_base))`:
+the base is 600 in Day and 750 in Morning/Evening. The existing trait multiplier
+is applied once, including SOCIABLE / INTROVERTED. High-need utility is preserved.
+
+At zero SOCIAL, INDUSTRIOUS has SOCIAL 750 versus OVERTIME_WORK 750 in free time.
+With just those candidates the ordinary selector gives each probability 50%.
+SOCIABLE + INDUSTRIOUS has SOCIAL 937.5, so its overtime chance is lower; the
+cutoff and nonlinear weighting are unchanged. No daily quota, cooldown or extra
+overtime roll was added. Real work, high needs and forced night retain their gates.
+An accepted conversation still finishes under its existing noninterruptible rules.
+
+WANDER remains an optional fallback. These 600/750 and 750 values are accepted
+current balance, not a universally optimal result for every population/economy.
 
 Canonical Main3D binds every resident DecisionController to the existing
 AiDecisionDispatcher. There is one ordinary queue, including the former Porter

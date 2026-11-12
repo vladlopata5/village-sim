@@ -26,6 +26,7 @@ func setup(count: int=4) -> Node:
 		for need in actor.data.needs.values():need.value=0;need.base_weight=0
 	world.game_time.total_minutes=600
 	for actor in world.resident_runtimes:actor.schedule._phase="День"
+	preload("res://tests/autonomous_social_fixture.gd").disable(world)
 	Fixture.one_per_slice(world)
 	world.decision_dispatcher.clear()
 	return world

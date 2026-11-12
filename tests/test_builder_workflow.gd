@@ -21,7 +21,7 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 func scenario() -> Node:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	scene.game_time.total_minutes = 420
 	for runtime in scene.resident_runtimes: runtime.schedule._phase = "День"
 	scene.game_logger.line_logged.connect(func(line, _level): lines.append(line))

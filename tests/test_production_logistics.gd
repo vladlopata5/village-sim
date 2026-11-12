@@ -34,6 +34,7 @@ func make_scene():
 	for job in scene.logistics.jobs.duplicate(): scene.logistics.cancel_job(job)
 	scene.warehouse_data.resources.try_take(preload("res://scripts/resource_type.gd").Type.FOOD, 10)
 	scene.warehouse_data.resources.set_capacity(MUSHROOM,20) # Explicit raw storage for this two-leg logistics fixture.
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	return scene
 func _run():
 	var kitchen = building(&"communal_kitchen_01", BT.FOOD, 5)

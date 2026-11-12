@@ -18,6 +18,7 @@ func phase(world: Node, minute: int) -> void:
 	for actor in world.resident_runtimes:
 		actor.schedule._on_phase_changed(world.game_time.get_phase())
 func prepare(world: Node) -> Node:
+	preload("res://tests/autonomous_social_fixture.gd").disable(world)
 	var actor: Node=world.resident_runtimes[0]
 	actor.data.set_traits([]);actor.data.add_trait(Trait.INDUSTRIOUS)
 	actor.wander.target_available=func():return false
@@ -223,7 +224,7 @@ func stale_admission() -> void:
 			elif interruption=="phase":phase(world,1380)
 			else:
 				actor.decision.collect_actions(false)
-				check(not actor.decision._start_overtime(450),"Nested callbacks cannot start a second overtime request"),CONNECT_ONE_SHOT)
+				check(not actor.decision._start_overtime(750),"Nested callbacks cannot start a second overtime request"),CONNECT_ONE_SHOT)
 		choose(actor)
 		if interruption=="probe":
 			check(starts==before+1 and actor.intents.current_intent.overtime_work and not actor.intents.overtime_admission,"Nested read-only availability preserves the enclosing admission")

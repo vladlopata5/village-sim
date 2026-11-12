@@ -64,7 +64,7 @@ func complete_cycle() -> void:
 	grant(world,actor);var xp: Dictionary=actor.data._skill_xp.duplicate(true)
 	var trees_before: Array=world.trees.map(func(t):return [t.id,t.state,t.work_done,t.reservation_owner_id])
 	var resources: int=world.ground_resources.drops.reduce(func(sum,drop):return sum+drop.amount,0)
-	actor.decision._deciding=false;actor.decision.wander=null;actor.decision.rng.seed=0
+	actor.decision._deciding=false;actor.decision.wander=null;actor.decision.rng.seed=preload("res://tests/utility_test_seed.gd").for_action(actor.decision.collect_actions(false),"VENT_ANGER")
 	check(actor.decision._choose_need(false) and actor.intents.current_intent.reason_id==&"vent_anger","Existing UtilitySelector chooses and starts actual VENT_ANGER")
 	actor.decision._deciding=true;walk_to_tree(actor)
 	var controller: Node=actor.get_node("VentAnger")

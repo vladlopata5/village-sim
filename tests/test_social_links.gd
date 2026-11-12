@@ -143,9 +143,9 @@ func lifecycle_and_facts() -> void:
 	check(a.get_opinion("b") == 0, "Registration of different object after absence clears opinion")
 
 func reactions() -> void:
-	for example in [[-100, 50.0, 40.0, 10.0], [-50, 37.5, 50.0, 12.5], [0, 25.0, 50.0, 25.0], [50, 12.5, 50.0, 37.5], [100, 10.0, 40.0, 50.0]]:
+	for example in [[-100, 80.0, 10.0, 10.0], [-50, 80.0, 10.0, 10.0], [0, 35.0, 30.0, 35.0], [50, 10.0, 10.0, 80.0], [100, 10.0, 10.0, 80.0]]:
 		var probabilities := Social.reaction_probabilities(example[0])
-		check(probabilities == example.slice(1), "Control distribution %d" % example[0])
+		check(probabilities == example.slice(1), "Approved B distribution %d" % example[0])
 		check(Social.reaction(example[0], probabilities[0] - 0.001) == Event.Reaction.NEGATIVE and Social.reaction(example[0], probabilities[0]) == Event.Reaction.NEUTRAL, "Exact negative cutoff")
 		check(Social.reaction(example[0], 100.0 - probabilities[2]) == Event.Reaction.POSITIVE and Social.reaction(example[0], 0.0) == Event.Reaction.NEGATIVE, "Exact positive cutoff and opposite reaction")
 	var a := Data.new("a", "A", 25)
@@ -156,7 +156,7 @@ func reactions() -> void:
 	Mood.set_value(a, 50.125)
 	b.set_traits([Trait.Type.FOOLISH, Trait.Type.CARING, Trait.Type.RESTLESS])
 	for type in b.traits: a.add_liked_trait(type)
-	check(Social.attitude(a, b) == 30.125 and Social.reaction_probabilities(30.125)[2] == 32.53125, "Existing tastes have no new cap and fractional mood reaches probability")
+	check(Social.attitude(a, b) == 30.125 and Social.reaction_probabilities(30.125)[2] == 65.125, "Existing tastes have no new cap and fractional mood reaches probability")
 	var service := Social.new()
 	var rng := Rolls.new()
 	service.rng = rng

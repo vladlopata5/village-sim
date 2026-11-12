@@ -19,14 +19,14 @@ func outcomes() -> void:
 		for sender in [0.0,1.0]:
 			var f:=sympathy_fixture();var messages: Array=[]
 			f.service.resident_message.connect(func(id,_name,text):messages.append([id,text]))
-			var values: Array=[0.0 if bits&1 else 1.0,0.0 if bits&2 else 1.0,0.0 if bits&4 else 1.0]
+			var values: Array=[0.0 if bits&1 else 1.0,0.0 if bits&2 else 1.0,0,0,0.0 if bits&4 else 1.0]
 			if bits&4:values.append(sender)
 			values.append(0.0 if bits&8 else 1.0);f.service.executor.rng.values=values
 			check(fire(f).status=="completed" and f.service.chronicle.size()==1,"Every new outcome has exactly one chronicle")
 			for side in 2:
 				var person: RefCounted=f.a if side==0 else f.b;var partner: RefCounted=f.b if side==0 else f.a
 				var records: Array=person.memories.find()
-				check(records.size()==int(bool(bits&(1<<side))),"Independent 50-percent canonical record per participant")
+				check(records.size()==int(bool(bits&(1<<side))),"Independent 75-percent canonical record per participant")
 				if not records.is_empty():check(records[0].strength==30 and records[0].target.id==partner.id and records[0].type=="pleasant_interaction" and not records[0].permanent,"One structured personal record replaces the old two rolls")
 				check(person.mood==(60 if bits&8 else 50) and person.moodlets.size()==int(bool(bits&8)),"Shared company effect remains unchanged")
 			check(messages.size()==int(bool(bits&4)),"One optional chat message")
@@ -36,8 +36,8 @@ func outcomes() -> void:
 			f.service.replay(token);f.service.executor.execute({},f.service.last_occurrence(),645,f.a);f.service.executor.publish(token)
 			check(f.service.executor.rng.draws==draws and f.a.memories.find()==memories and messages.size()==int(bool(bits&4)),"Replay cannot change entries or repeat consequences")
 			cleanup(f)
-	var exact:=sympathy_fixture();exact.service.executor.rng.values=[.5,.5,.25,.5]
-	check(fire(exact).status=="completed" and exact.a.memories.size()==0 and exact.b.memories.size()==0 and exact.a.mood==50,"Exact 50/25-percent boundaries fail")
+	var exact:=sympathy_fixture();exact.service.executor.rng.values=[.75,.75,0,0,.25,.5]
+	check(fire(exact).status=="completed" and exact.a.memories.size()==0 and exact.b.memories.size()==0 and exact.a.mood==50,"Exact 75/25/50-percent boundaries fail")
 	cleanup(exact)
 
 func formulations() -> void:
@@ -47,7 +47,7 @@ func formulations() -> void:
 			if gender:
 				f.a.resident_name="Иван";f.a.grammatical_gender=Traits.GrammaticalGender.MASCULINE;f.b.resident_name="Анна";f.b.grammatical_gender=Traits.GrammaticalGender.FEMININE
 			var definition:=definition_for(f,"social.warm_sympathy");var draw: float=(index+.2)/12.0
-			f.service.executor.rng.values=[0,0,0,0,0,draw,draw,draw,0]
+			f.service.executor.rng.values=[0,0,0,0,0,0,0,draw,draw,draw,0]
 			var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
 			check(fire(f).status=="completed","Variant event commits")
 			for pair in [[f.a,f.b],[f.b,f.a]]:
@@ -66,8 +66,8 @@ func probability_sample() -> void:
 		var b: bool=result.items.any(func(item):return item.description.op=="memory.add" and item.description.owner.role=="other")
 		counts[0]+=int(a);counts[1]+=int(b);counts[2]+=int(result.items.any(func(item):return item.description.op=="chat.say"));counts[3]+=int(result.items.any(func(item):return item.description.op=="moodlet.add"))
 		joint[int(a)+2*int(b)]+=1
-	for i in 4:check(absf(float(counts[i])/12000-[.5,.5,.25,.5][i])<.025,"Seeded marginal probabilities unchanged except approved personal records")
-	for value in joint:check(absf(float(value)/12000-.25)<.025,"Four independent personal-record combinations near 25 percent")
+	for i in 4:check(absf(float(counts[i])/12000-[.75,.75,.25,.5][i])<.025,"Seeded marginal probabilities unchanged except approved personal records")
+	for i in 4:check(absf(float(joint[i])/12000-[.0625,.1875,.1875,.5625][i])<.025,"Four independent 75-percent personal-record combinations")
 	print("Unified sympathy N=12000 counts=",counts," joint=",joint);cleanup(f)
 
 func symmetric_cooldown() -> void:

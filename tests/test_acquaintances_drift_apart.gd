@@ -83,14 +83,15 @@ func drift_eligibility() -> void:
 		cleanup(f)
 
 func drift_competition() -> void:
-	for draw in [0.0, 0.499999, 0.5, 1.0]:
+	var tickets := [DRIFT, GRUDGE, "social.work_ill_timed_joke"]
+	for draw in [0.0, 1.0/3.0-0.000001, 1.0/3.0, 2.0/3.0-0.000001, 2.0/3.0, 1.0]:
 		var f := drift(false)
 		drift_memory(f, false, {"created_minute": COOLDOWN - 1})
 		f.rng.value = draw
 		var result := fire(f, SocialResult.Context.WORK)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == [DRIFT, GRUDGE] and result.definition_id == (DRIFT if draw < 0.5 else GRUDGE), "Two equal-weight candidates in the production catalog")
-		check(f.control.social_links.get_level(f.a, f.b) == (0 if draw < 0.5 else 1), "Only the selected event affects the shared link")
+		check(selection.eligible == tickets and result.definition_id == tickets[mini(int(draw*3),2)], "Three equal-weight candidates include the new WORK incident")
+		check(f.control.social_links.get_level(f.a, f.b) == (0 if result.definition_id == DRIFT else 1), "Only the selected transition event affects the shared link")
 		cleanup(f)
 
 	for draw in [0.299999, 0.3]:
@@ -262,7 +263,7 @@ func zero_level_cooldown() -> void:
 func drift_statistics() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11112026
-	var counts := {"chance_failed": 0, DRIFT: 0, GRUDGE: 0}
+	var counts := {"chance_failed": 0, DRIFT: 0, GRUDGE: 0, "social.work_ill_timed_joke":0}
 	for index in 600:
 		var f := drift(false)
 		drift_memory(f, false, {"created_minute": COOLDOWN - 1})
@@ -272,5 +273,5 @@ func drift_statistics() -> void:
 		var key: String = result.get("definition_id", result.status)
 		counts[key] = counts.get(key, 0) + 1
 		cleanup(f)
-	check(counts.chance_failed + counts[DRIFT] + counts[GRUDGE] == 600 and absf(counts[DRIFT] / 600.0 - 0.15) < 0.06, "Seeded shared gate and equal-weight competition")
+	check(counts.chance_failed + counts[DRIFT] + counts[GRUDGE] + counts["social.work_ill_timed_joke"] == 600 and absf(counts[DRIFT] / 600.0 - 0.10) < 0.06, "Controlled 30-percent gate splits over three equal-weight tickets")
 	print("Drift apart sample seed=11112026 N=600 ", JSON.stringify(counts))

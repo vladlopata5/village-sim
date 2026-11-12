@@ -50,7 +50,7 @@ func listen(scene: Node) -> void:
 	lines.clear()
 	scene.game_logger.line_logged.connect(func(line: String, _level: int): lines.append(line))
 func _run() -> void:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	await process_frame
 	await process_frame
 	var card = scene.resident_card_view()
@@ -85,7 +85,7 @@ func _run() -> void:
 	scene.free()
 	# Each personal committed action survives management, including its movement stage.
 	for action in ["eat", "leisure", "wander", "social", "sleep", "personal_route"]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[1]
 		match action:
 			"eat":
@@ -111,7 +111,7 @@ func _run() -> void:
 		scene.free()
 	# Natural gathering has no indoor 60-minute production cycle. Its cancellation
 	# with source/inbound claims and cargo is covered by test_gatherer_physical.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[2]
 	work_api(scene,resident)
 	assign_job(scene,resident.data.id,Profession.GATHERER)
@@ -124,7 +124,7 @@ func _run() -> void:
 	scene.free()
 	# Both haul stages complete safely, then eligibility uses the new assignment.
 	for picked_up in [false, true]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[0]
 		work_api(scene, resident)
 		assign_job(scene,resident.data.id,Profession.PORTER)
@@ -140,7 +140,7 @@ func _run() -> void:
 		check(scene.logistics.jobs.is_empty() and job.state == Job.State.COMPLETED and not scene._work_available(resident), "No next haul from old profession")
 		scene.free()
 	# Executor ownership follows an actual requester, not a startup singleton.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[1]
 	work_api(scene, resident)
 	scene.player_control.assign_profession(scene.residents[0].id, Profession.NONE)
@@ -155,7 +155,7 @@ func _run() -> void:
 	print("Haul proof: new PORTER Anna -> pickup -> assign NONE -> deliver -> no next claim")
 	scene.free()
 	# A newly assigned executor retains the correct forced-drop owner.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[1]
 	work_api(scene, resident)
 	assign_job(scene,resident.data.id,Profession.PORTER)
@@ -169,7 +169,7 @@ func _run() -> void:
 	scene.free()
 	# Management never bypasses critical/forced survival.
 	for critical in ["hunger", "fatigue"]:
-		scene = Setup.make_scene(self)
+		scene = Setup.make_scene(self, false)
 		resident = scene.resident_runtimes[1]
 		scene.kitchen_data.resources.add(FOOD, 1)
 		resident.social.try_leisure(5000)
@@ -186,7 +186,7 @@ func _run() -> void:
 	check(scene.resident_runtimes[0].intents.current_intent.reason_id == &"haul_source" and scene.logistics.current_job.assigned_resident_id == scene.residents[0].id, "Daytime startup uses actual profession work source")
 	scene.free()
 	# WANDER start/end INFO belongs to the action, including natural completion.
-	scene = Setup.make_scene(self)
+	scene = Setup.make_scene(self, false)
 	resident = scene.resident_runtimes[1]
 	resident.wander.target_provider = scene._wander_target_2d.bind(resident.data.id)
 	listen(scene)

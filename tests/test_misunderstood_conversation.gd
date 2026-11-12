@@ -28,9 +28,9 @@ func conditions_and_chance() -> void:
 				check((result.status=="completed")==valid,"Only negative/neutral reactions in conversation/meal qualify")
 				check(f.service.chronicle.size()==int(valid),"Rejected facts create no chronicle")
 				cleanup(f)
-	for roll in [.299999,.3,1.0]:
+	for roll in [.499999,.5,1.0]:
 		var f:=misunderstood_fixture();f.service.selector.set_chance("social.resolved",Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE);f.rng.value=roll
-		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.3 and (fire(f).status=="completed")== (roll<.3),"Existing 30 percent followup gate, including exact boundary")
+		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.5 and (fire(f).status=="completed")== (roll<.5),"Existing 50 percent followup gate, including exact boundary")
 		cleanup(f)
 	var service:=Service.new();var raw:=service.catalog.definitions_for("social.resolved").filter(func(d):return d.id==ID)
 	check(raw.size()==1 and raw[0].weight==1,"Single definition with one weighted ticket for both orientations")
@@ -49,6 +49,8 @@ func competition() -> void:
 				if reverse and context==SocialResult.Context.CONVERSATION:expected.append("social.character_contrast")
 				if context!=SocialResult.Context.WORK:expected.append(ID)
 				if not reverse:expected.append_array(["social.old_grudge","social.success_envy"])
+				if context==SocialResult.Context.WORK:expected.append("social.work_extra_questions" if reverse else "social.work_in_the_way")
+				expected.sort()
 				check(selection.eligible==expected,"Production candidates keep envy, grudge and contrast conditions; one ticket for new definition")
 				if expected.is_empty():check(result.status=="no_match","Reverse WORK has no eligible story")
 				else:check(result.definition_id==expected[mini(int(roll*expected.size()),expected.size()-1)] and f.service.completed_events().size()==before+1,"Exactly one weighted event, including competing old stories")
@@ -85,7 +87,7 @@ func outcomes() -> void:
 				check(f.service.executor.rng.draws==draws and [f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Replay neither rerolls nor appends, refreshes or speaks")
 				cleanup(f)
 	var boundary:=misunderstood_fixture();boundary.service.executor.rng.values=[.5,.5,.3,.3]
-	check(fire(boundary).status=="completed" and boundary.a.memories.size()+boundary.b.memories.size()+boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact 50/30 percent thresholds fail, chronicle still commits")
+	check(fire(boundary).status=="completed" and boundary.a.memories.size()+boundary.b.memories.size()+boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact 50/50 percent thresholds fail, chronicle still commits")
 	cleanup(boundary)
 
 func formulations() -> void:

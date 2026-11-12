@@ -29,7 +29,7 @@ func night(scene: Node) -> void:
 	scene.game_time.total_minutes = 1379
 	scene.game_time.advance(1.0)
 func _run() -> void:
-	var scene = Setup.make_scene(self)
+	var scene = Setup.make_scene(self, false)
 	await process_frame
 	await process_frame
 	var card = scene.building_card_view()

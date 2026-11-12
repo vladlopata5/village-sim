@@ -45,7 +45,10 @@ func publish(occurrence_id: String) -> void:
 	var notices: Array = _notices.get(occurrence_id, [])
 	_notices.erase(occurrence_id) # Reentrant publish cannot emit twice.
 	for write: Dictionary in notices:
-		if write.kind == "chronicle": write.store.changed.emit(write.prepared.id)
+		if write.kind == "opinion.add":
+			if write.changed and _opinion_current(write, false) and write.person.get_opinion(write.target.id) == write.prepared.after:
+				write.relation.opinion_changed.emit()
+		elif write.kind == "chronicle": write.store.changed.emit(write.prepared.id)
 		elif write.kind != "chat.say": write.store.changed.emit(write.prepared.id)
 	# Presentation happens only after the whole transaction and its store notices.
 	for write: Dictionary in notices:
@@ -69,13 +72,13 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			if not link.ok: return link
 			link.slot = "effect/%d" % index
 			continue
-		if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce"]: return _error("unsupported_effect", str(effect.get("op")))
+		if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
 	for group in definition.get("exclusive_groups", []):
 		for option in group.options:
-			if option.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "none"]: return _error("unsupported_effect", str(option.get("op")))
+			if option.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add", "none"]: return _error("unsupported_effect", str(option.get("op")))
 	for group in definition.get("effect_groups", []):
 		for effect in group.effects:
-			if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce"]: return _error("unsupported_effect", str(effect.get("op")))
+			if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
 	var chosen := _choose(definition)
 	if not chosen.ok: return _error("invalid_rng", chosen.error)
 	var main := _person(selection.get("main"))
@@ -89,7 +92,9 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 		var prepared := _effect(item, env, definition, context, minute, rendered.values)
 		if not prepared.ok: return prepared
 		writes.append(prepared.write)
-		applied.append({"slot": item.slot, "op": item.description.op, "owner": prepared.write.person.id, "id": prepared.write.get("prepared", {}).get("id", item.slot)})
+		var fact := {"slot": item.slot, "op": item.description.op, "owner": prepared.write.person.id, "id": prepared.write.get("prepared", {}).get("id", item.slot)}
+		if prepared.write.kind == "opinion.add": prepared.write.fact = fact
+		applied.append(fact)
 	# The mandatory world record is prepared after the previous presentation draws.
 	# Single chronicle strings consume no RNG and preserve existing event streams.
 	var history_text := TextRenderer.render_choice(definition.get("text", {}).get("chronicle"), rendered.values, rng)
@@ -101,6 +106,20 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 	var history_record: Dictionary = chronicle.prepare_add(raw)
 	if history_record.is_empty(): return _error("chronicle_failed", "history rejected record")
 	writes.append({"kind": "chronicle", "store": chronicle, "raw": raw, "prepared": history_record})
+	# Opinion rounding uses the resident's existing personal stream. It prepares
+	# values only; even a late refusal still leaves both directed opinions intact.
+	var opinions: Array = writes.filter(func(write): return write.kind == "opinion.add")
+	if not opinions.is_empty() and not link.is_empty(): return _error("prepare_failed", "opinion and link effects cannot share a transaction")
+	var opinion_destinations := {}
+	for write in opinions:
+		var key: String = write.person.id + "/" + write.target.id
+		if opinion_destinations.has(key): return _error("prepare_failed", "duplicate opinion direction")
+		opinion_destinations[key] = true
+		if not _opinion_current(write): return _error("prepare_failed", "stale opinion before rounding")
+		var delta: Dictionary = write.person._prepare_opinion_change(write.target.id, write.amount)
+		write.prepared.after = delta.after
+		write.fact.merge({"target": write.target.id, "requested": write.amount, "before": delta.before,
+			"after": delta.after, "applied_delta": delta.after - delta.before})
 	# Pure validation hooks only. No await, RNG, signals or gameplay calls between
 	# this last check and ALL writes. Internal apply primitives cannot reject.
 	if not _active(source): return _error("inactive_source", "source changed during preparation")
@@ -110,6 +129,9 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			if write.store != chronicle or chronicle.prepare_add(write.raw) != write.prepared: return _error("chronicle_failed", "stale history")
 			continue
 		if not _active(write.person): return _error("inactive_recipient", write.person.id)
+		if write.kind == "opinion.add":
+			if not _opinion_current(write): return _error("prepare_failed", "stale directed opinion")
+			continue
 		if write.kind != "chat.say":
 			var current_store: RefCounted = write.person.memories if write.kind.begins_with("memory.") else write.person.moodlets
 			var destination := "%s:%s" % [write.store.get_instance_id(), write.prepared.id]
@@ -120,13 +142,19 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			else: prepared = write.store.prepare_add(write.raw)
 			if current_store != write.store or prepared != write.prepared: return _error("prepare_failed", "stale store: " + write.person.id)
 	if commit_guard.is_valid() and not commit_guard.call(): return _error("prepare_failed", "contact no longer active")
+	for write in opinions:
+		if not _opinion_current(write): return _error("prepare_failed", "opinion changed during validation")
+	if not opinions.is_empty() and clock != null and clock.total_minutes != minute: return _error("prepare_failed", "opinion clock changed")
 	# The pair transition can reject, so it must be the first write. All other
 	# writes have already passed validation and use the silent commit primitives.
 	if not link.is_empty() and not _commit_link(link, definition, env, minute, clock):
 		return _error("prepare_failed", "stale link or transition conditions")
 	var result := {"status": "completed", "event_id": "event:" + context.occurrence_id, "definition_id": definition.id, "main": selection.main, "minute": minute, "effects": applied, "exclusive_groups": chosen.groups}
 	for write: Dictionary in writes:
-		if write.kind == "memory.reinforce": write.store._apply_event_update(write.prepared)
+		if write.kind == "opinion.add":
+			write.changed = write.person._write_opinion(write.target.id, write.prepared.after, false)
+			write.relation = write.person.get_relationship(write.target.id)
+		elif write.kind == "memory.reinforce": write.store._apply_event_update(write.prepared)
 		elif write.kind != "chat.say": write.store._apply_event_add(write.prepared)
 	_notices[context.occurrence_id] = writes
 	return result
@@ -231,6 +259,19 @@ func _effect(item: Dictionary, env: Dictionary, definition: Dictionary, context:
 	var effect: Dictionary = resolved.value
 	var values := _effect_values(effect, text_values)
 	if not values.known: return _error("text_failed", item.slot + ": " + values.reason)
+	if effect.op == "opinion.add":
+		if not Data.only_keys(effect, ["op", "owner", "target", "amount", "chance", "weight"]): return _error("prepare_failed", "invalid opinion arguments")
+		var opinion_owner := _person(effect.get("owner"))
+		var target := _person(effect.get("target"))
+		if opinion_owner == null or target == null or opinion_owner == target or not opinion_owner.is_current_opinion_partner(target):
+			return _error("inactive_recipient", "opinion participants")
+		if not Data.number(effect.get("amount")) or floorf(effect.amount) != effect.amount or absf(effect.amount) > 200:
+			return _error("prepare_failed", "invalid opinion amount")
+		var link: Dictionary = _control.social_links.get_link(opinion_owner, target)
+		if link.is_empty(): return _error("prepare_failed", "unknown opinion pair")
+		return {"ok": true, "write": {"kind": effect.op, "person": opinion_owner, "target": target,
+			"amount": int(effect.amount), "links": _control.social_links, "revision": link.revision,
+			"traits": opinion_owner.traits.duplicate(), "prepared": {"id": item.slot, "before": opinion_owner.get_opinion(target.id)}}}
 	if effect.op == "memory.reinforce":
 		if not Data.only_keys(effect,["op","owner","entry_id","amount","expected_version","chance","weight"]): return _error("prepare_failed",item.slot+": invalid reinforcement arguments")
 		var recipient := _person(effect.get("owner"))
@@ -281,6 +322,14 @@ func _effect(item: Dictionary, env: Dictionary, definition: Dictionary, context:
 	var prepared: Dictionary = store.prepare_add(record)
 	if prepared.is_empty(): return _error("prepare_failed", item.slot + ": store rejected record")
 	return {"ok": true, "write": {"kind": effect.op, "person": person, "store": store, "raw": record, "prepared": prepared}}
+
+func _opinion_current(write: Dictionary, check_before: bool = true) -> bool:
+	if not _active(write.person) or not _active(write.target): return false
+	if write.links != _control.social_links or not write.person.is_current_opinion_partner(write.target): return false
+	var link: Dictionary = write.links.get_link(write.person, write.target)
+	if link.get("revision") != write.revision or write.person.traits != write.traits: return false
+	if not check_before: return write.person.get_relationship(write.target.id) == write.relation
+	return write.person.get_opinion(write.target.id) == write.prepared.before
 
 func _effect_values(effect: Dictionary, values: Dictionary) -> Dictionary:
 	if not effect.has("text_bindings"): return Facts.known(values)

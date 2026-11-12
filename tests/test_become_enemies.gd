@@ -104,15 +104,16 @@ func enemy_eligibility() -> void:
 		cleanup(f)
 
 func enemy_competition() -> void:
-	for draw in [0.0, 0.499999, 0.5, 1.0]:
+	var tickets := [ENEMIES, GRUDGE, "social.work_argument"]
+	for draw in [0.0, 1.0/3.0-0.000001, 1.0/3.0, 2.0/3.0-0.000001, 2.0/3.0, 1.0]:
 		var f := enemies(false)
 		dislike_memory(f, false, {"created_minute": f.clock.total_minutes - 1})
 		dislike_memory(f, true)
 		f.rng.value = draw
 		var result := fire(f, SocialResult.Context.WORK)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == [ENEMIES, GRUDGE] and result.definition_id == (ENEMIES if draw < 0.5 else GRUDGE), "Equal weights in the production catalog")
-		check(f.control.social_links.get_level(f.a, f.b) == (-2 if draw < 0.5 else -1), "Competition applies only the selected event")
+		check(selection.eligible == tickets and result.definition_id == tickets[mini(int(draw*3),2)], "Equal weights include the new WORK incident")
+		check(f.control.social_links.get_level(f.a, f.b) == (-2 if result.definition_id == ENEMIES else -1), "Competition applies only the selected event")
 		cleanup(f)
 
 	for draw in [0.299999, 0.3]:
@@ -260,7 +261,7 @@ func enemy_atomicity() -> void:
 func enemy_statistics() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 14112026
-	var counts := {"chance_failed": 0, ENEMIES: 0, GRUDGE: 0}
+	var counts := {"chance_failed": 0, ENEMIES: 0, GRUDGE: 0, "social.work_argument":0}
 	for index in 600:
 		var f := enemies(false)
 		dislike_memory(f, false, {"created_minute": f.clock.total_minutes - 1})
@@ -271,5 +272,5 @@ func enemy_statistics() -> void:
 		var key: String = result.get("definition_id", result.status)
 		counts[key] = counts.get(key, 0) + 1
 		cleanup(f)
-	check(counts.chance_failed + counts[ENEMIES] + counts[GRUDGE] == 600 and absf(counts[ENEMIES] / 600.0 - 0.15) < 0.06, "Seeded gate and equal-weight competition")
+	check(counts.chance_failed + counts[ENEMIES] + counts[GRUDGE] + counts["social.work_argument"] == 600 and absf(counts[ENEMIES] / 600.0 - 0.10) < 0.06, "Controlled 30-percent gate splits over three equal-weight tickets")
 	print("Enmity sample seed=14112026 N=600 ", JSON.stringify(counts))

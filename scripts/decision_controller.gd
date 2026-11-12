@@ -123,7 +123,7 @@ func collect_actions(has_available_work: bool) -> Array:
 	if _overtime_available(): actions.append({"id":"OVERTIME_WORK","priority":Balance.OVERTIME_WORK_PRIORITY})
 	for type in [NeedType.Type.HUNGER, NeedType.Type.FATIGUE, NeedType.Type.SOCIAL, NeedType.Type.LEISURE]:
 		var priority: int = _data.get_need(type).get_priority()
-		if priority < NEED_ACTION_THRESHOLD: continue
+		if type != NeedType.Type.SOCIAL and priority < NEED_ACTION_THRESHOLD: continue
 		var id := ""
 		match type:
 			NeedType.Type.HUNGER:
@@ -131,12 +131,14 @@ func collect_actions(has_available_work: bool) -> Array:
 					id = "EAT"
 			NeedType.Type.FATIGUE: id = "REST"
 			NeedType.Type.SOCIAL:
-				if is_instance_valid(social) and social.has_social_action(): id = "SOCIAL"
+				if _clock.get_phase() in ["Утро", "День", "Вечер"] and is_instance_valid(social) and social.has_social_action(): id = "SOCIAL"
 			NeedType.Type.LEISURE:
 				if is_instance_valid(social): id = "LEISURE"
 		if not id.is_empty():
 			var effective: float = Modifiers.eat_utility(_data) if id == "EAT" else float(priority)
-			if id == "SOCIAL": effective = Modifiers.action_utility(_data, Modifiers.Action.SOCIAL, effective)
+			if id == "SOCIAL":
+				var social_base: float = Balance.SOCIAL_DAY_BASE_UTILITY if _clock.get_phase() == "День" else Balance.SOCIAL_FREE_TIME_BASE_UTILITY
+				effective = Modifiers.action_utility(_data, Modifiers.Action.SOCIAL, maxf(effective, social_base))
 			if id == "LEISURE": effective = Modifiers.action_utility(_data, Modifiers.Action.LEISURE, effective)
 			if id == "REST": effective = Modifiers.action_utility(_data, Modifiers.Action.REST, effective)
 			actions.append({"id": id, "priority": effective})

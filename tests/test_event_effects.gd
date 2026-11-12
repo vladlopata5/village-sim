@@ -80,7 +80,7 @@ func atomic_failures() -> void:
 		definition.cooldown={"minutes":60,"scope":[{"role":"actor"}]}
 		if scenario=="strength":definition.effects[0].strength=-1
 		if scenario=="duration":definition.effects[1].duration_minutes=-1
-		if scenario=="unsupported":definition.effects.append({"op":"opinion.add","owner":{"role":"actor"},"target":{"role":"actor"},"amount":1,"chance":0})
+		if scenario=="unsupported":definition.effects.append({"op":"skill.add_xp","owner":{"role":"actor"},"skill":"gathering","amount":1,"chance":0})
 		if scenario=="rng":f.service.executor.rng.values=[0,NAN]
 		if scenario in ["reject_store","late_reject"]:
 			f.a.moodlets=RejectingStore.new("a");f.a.moodlets.reject_after=0 if scenario=="reject_store" else 1

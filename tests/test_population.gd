@@ -18,6 +18,7 @@ func click(point: Vector2):
 func _run():
 	var scene = preload("res://tests/domain_world.gd").instantiate()
 	root.add_child(scene)
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	# Isolate the population/selection/logistics scenario from ordinary need choice.
 	# Critical events still bypass weights; full weights are tested separately.
 	for data in scene.residents:

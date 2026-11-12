@@ -10,6 +10,7 @@ class SocialRng extends RefCounted:
 	var rolls: Array = [0, 100]
 	var cursor := 0
 	var chances := 0
+	var neutral_participants: Array = []
 	func randf() -> float:
 		chances += 1
 		return probability
@@ -17,6 +18,11 @@ class SocialRng extends RefCounted:
 	func randf_range(_low: float, _high: float) -> float:
 		var roll: float = rolls[cursor % rolls.size()]
 		cursor += 1
+		if roll == 50 and not neutral_participants.is_empty():
+			var owner: RefCounted = neutral_participants[(cursor - 1) % 2]
+			var partner: RefCounted = neutral_participants[cursor % 2]
+			var probabilities: Array = SocialService.reaction_probabilities(SocialService.attitude(owner, partner))
+			return probabilities[0] + probabilities[1] / 2.0
 		return roll
 class PairRegistry extends PlayerRegistry:
 	var population_reads := 0

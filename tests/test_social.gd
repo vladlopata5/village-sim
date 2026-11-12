@@ -169,6 +169,7 @@ func _extra_cases():
 	scene.free()
 	# Leisure also finishes normally and triggers a new decision, with no travel.
 	scene = make_scene()
+	preload("res://tests/autonomous_social_fixture.gd").disable(scene)
 	r = scene.resident_runtimes
 	r[0].data.get_need(Type.LEISURE).value = 40
 	r[0].decision.request_decision()
@@ -179,6 +180,7 @@ func _extra_cases():
 	scene.game_time.debug_skip_minutes(20)
 	check(r[0].data.activity == Activity.Type.IDLE, "Leisure completes after 30 minutes")
 	# The seeded selector can choose WORK among near-equal ordinary needs.
+	r[0].decision.social = r[0].social
 	r[0].data.work_location_id = scene.warehouse_data.id
 	r[0].decision.work_available = func(): return true
 	r[0].data.get_need(Type.SOCIAL).value = 87
