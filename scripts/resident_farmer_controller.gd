@@ -54,6 +54,7 @@ func setup(actor: Node, owner_world: Node) -> void:
 	world.player_control.building_work_area_changed.connect(_area_changed)
 	world.work_areas.changed.connect(_check)
 	world.farm_fields.operation_invalidated.connect(_invalidated)
+	if world.has_method("_grass_cell_allowed"): world.natural_grass.changed.connect(_grass_changed)
 	runtime.intents.intent_changed.disconnect(runtime.view.apply_intent)
 	runtime.intents.intent_changed.connect(runtime.view.apply_intent)
 func workplace() -> RefCounted:
@@ -65,9 +66,35 @@ func _identity(place: RefCounted) -> Array:
 	return [place.get_instance_id(),runtime.data.work_assignment_revision,area.id,area.revision,area.center,area.radius]
 func _point(cell: Vector2i) -> Vector2:return C.to_sim(world.build_grid.cell_to_world(cell))
 func _origin() -> Vector2:return world._food_position_2d(runtime.data.id)
+func _grass_area() -> RefCounted:
+	if not _alive or world==null or not world.has_method("_grass_cell_allowed") or runtime.data.profession!=Profession.FARMER or not runtime.data.work_location_id.is_empty(): return null
+	return world.work_areas.get_area(runtime.data.work_area_id)
+func _grass_identity() -> Array:
+	var area:=_grass_area()
+	return [] if area==null else [runtime.data.work_assignment_revision,area.id,area.revision,area.center,area.radius]
+func _straw_cell(cell: Vector2i) -> Variant:
+	return world.ground_resources.find_placement(R.STRAW,cell,Balance.GROUND_WORKER_PLACEMENT_RADIUS,world._ground_cell_allowed,world._ground_cell_reachable.bind(_point(cell)))
+func _grass_task() -> Dictionary:
+	var area:=_grass_area()
+	if area==null: return {}
+	var center:=C.to_world(area.center); var radius: float=C.length_to_world(area.radius)
+	var low: Vector2i=world.build_grid.world_to_cell(center-Vector3(radius,0,radius))
+	var high: Vector2i=world.build_grid.world_to_cell(center+Vector3(radius,0,radius))
+	var size: Vector2i=world.build_grid.grid_size(); var cells: Array=[]
+	for y in range(maxi(0,low.y),mini(size.y,high.y+1)):
+		for x in range(maxi(0,low.x),mini(size.x,high.x+1)):
+			var cell:=Vector2i(x,y)
+			if world.natural_grass.available(cell) and area.contains(_point(cell)): cells.append(cell)
+	cells.assign(TargetScore.ordered(cells,_origin(),area.center,_point,func(cell): return cell))
+	for cell in cells:
+		if _straw_cell(cell)!=null and _reachable(cell): return {"kind":&"MOW_GRASS","cells":[cell]}
+	return {}
+func _place_straw(cell: Vector2i) -> bool:
+	var destination: Variant=_straw_cell(cell)
+	return destination!=null and world.ground_resources.try_place(R.STRAW,1,destination).placed==1
 func _reachable(cell: Vector2i) -> bool:return world.logistics.sources.reachable(_origin(),_point(cell))
 func _in_area(cell: Vector2i, place: RefCounted) -> bool:return Area.resolve(place,world.work_areas).contains(_point(cell))
-func _eligible() -> bool:return not _ending and workplace()!=null and phase==Phase.NONE and runtime.data.inventory.amount==0 and world.logistics.get_job(runtime.data.id)==null and not runtime.intents.player_controlled and runtime.intents.forced_priority==0 and not runtime.intents.has_current_action() and runtime.intents.work_start_allowed(world.game_time)
+func _eligible() -> bool:return not _ending and (workplace()!=null or _grass_area()!=null) and phase==Phase.NONE and runtime.data.inventory.amount==0 and world.logistics.get_job(runtime.data.id)==null and not runtime.intents.player_controlled and runtime.intents.forced_priority==0 and not runtime.intents.has_current_action() and runtime.intents.work_start_allowed(world.game_time)
 func _rank(cells: Array, mature: bool=false) -> void:
 	var priority: Callable=func(cell):return -world.farm_fields.maturity(cell) if mature else 0
 	cells.assign(TargetScore.ordered(cells,_origin(),workplace().position,_point,func(cell):return cell,priority))
@@ -96,6 +123,8 @@ func _collect(place: RefCounted) -> Dictionary:
 	return {}
 func task() -> Dictionary:
 	var place:=workplace()
+	if _grass_area()!=null:
+		return _grass_task() if phase==Phase.NONE and runtime.data.inventory.amount==0 and world.logistics.get_job(runtime.data.id)==null else {}
 	if place==null or phase!=Phase.NONE or runtime.data.inventory.amount>0 or world.logistics.get_job(runtime.data.id)!=null:return {}
 	var stamp: Array=_identity(place)+[place.position,Engine.get_process_frames(),world.farm_fields.revision,world.logistics.availability_revision(),world.logistics.sources.revision,world.navigation.revision,_origin(),world.game_time.get_season()]
 	if stamp==_stamp and not _offer.is_empty():return _offer.duplicate()
@@ -146,6 +175,12 @@ func request_work() -> bool:
 	var candidate:=task();_stamp=[]
 	if candidate.is_empty():return false
 	var place:=workplace()
+	if candidate.kind==&"MOW_GRASS":
+		_serial+=1; _owner=StringName("%s:farming:%d"%[runtime.data.id,_serial])
+		_kind=candidate.kind; _building=null; _context=_grass_identity(); _cells=candidate.cells.duplicate(); _cancel_pending=false
+		phase=Phase.TO_FIELD
+		if not world.natural_grass.reserve(_cells[0],_owner) or not _valid(): cancel(); return false
+		return _next_cell()
 	if candidate.kind==&"IMPORT":return runtime.self_logistics.request_stock_supply(place,candidate)
 	if candidate.kind==&"THRESH":return runtime.recipe_work.request_work()
 	if candidate.kind==&"EXPORT":return runtime.self_logistics._start_export(place,candidate)
@@ -171,6 +206,11 @@ func request_work() -> bool:
 	if _kind==&"SOW":return _move(true)
 	return _next_cell()
 func _valid() -> bool:
+	if _kind==&"MOW_GRASS":
+		if phase==Phase.NONE or _grass_area()==null or _grass_identity()!=_context: return false
+		for cell in _cells:
+			if not world.natural_grass.owned(cell,_owner) or not world.natural_grass.suitable(cell) or not _grass_area().contains(_point(cell)): return false
+		return true
 	if phase==Phase.NONE or workplace()!=_building or _identity(_building)!=_context:return false
 	var season: int=world.game_time.get_season()
 	if (_kind==&"MOW" and season!=Season.Type.AUTUMN) or (_kind!=&"MOW" and season not in [Season.Type.SPRING,Season.Type.SUMMER]):return false
@@ -215,12 +255,15 @@ func _minute(now: int) -> void:
 	if phase==Phase.NONE or _mutating:return
 	if not _valid():cancel();return
 	if phase!=Phase.WORKING:return
-	if runtime.data.activity==Activity.WORKING and runtime.view.get_sim_position().distance_to(_point(_target))<=8.0:_progress=Work.advance(_progress,maxi(0,now-_last_minute)*_work_rate,Balance.FARM_FIELD_WORK_MINUTES)
+	var duration: int=Balance.GRASS_MOW_MINUTES if _kind==&"MOW_GRASS" else Balance.FARM_FIELD_WORK_MINUTES
+	if runtime.data.activity==Activity.WORKING and runtime.view.get_sim_position().distance_to(_point(_target))<=8.0:_progress=Work.advance(_progress,maxi(0,now-_last_minute)*_work_rate,duration)
 	_last_minute=now
-	if not Work.reached(_progress,Balance.FARM_FIELD_WORK_MINUTES):return
+	if not Work.reached(_progress,duration):return
 	_mutating=true
 	var cell:=_target;var result:=0;var done:=false
 	match _kind:
+		&"MOW_GRASS":
+			done=world.natural_grass.harvest(cell,_owner,_place_straw.bind(cell)); result=1 if done else 0
 		&"PLOW":done=world.farm_fields.plow(cell,_owner)
 		&"SOW":done=world.farm_fields.sow(cell,_owner,world.game_time.get_day(),_pay_seed)
 		&"MOW":
@@ -239,6 +282,7 @@ func _finish(success: bool) -> void:
 	_ending=true;phase=Phase.NONE
 	var previous:=_intent;_intent=null
 	if _building!=null and _building.construction_changed.is_connected(_check):_building.construction_changed.disconnect(_check)
+	if _kind==&"MOW_GRASS": world.natural_grass.release(_owner)
 	world.farm_fields.release(_owner)
 	if _seed_reserved:
 		_seed_reserved=false;_building.resources.release_out(R.WHEAT,1)
@@ -251,6 +295,7 @@ func _changed(next: RefCounted) -> void:
 	if phase!=Phase.NONE and _intent!=null and next!=_intent:cancel()
 func _check() -> void:
 	if phase!=Phase.NONE and not _mutating and not _valid():cancel()
+func _grass_changed(_cells_changed: Array) -> void: _check()
 func _assignment(id: String) -> void:
 	if id==runtime.data.id:_check()
 func _area_changed(id: StringName) -> void:

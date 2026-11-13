@@ -13,6 +13,7 @@ const OPERATIONS := {
 	&"plow": [Skill.Type.FARMING, 1],
 	&"sow": [Skill.Type.FARMING, 1],
 	&"mow": [Skill.Type.FARMING, 1],
+	&"mow_grass": [Skill.Type.FARMING, 1],
 	&"capture_sheep": [Skill.Type.ANIMAL_HUSBANDRY, 8],
 	&"shearing": [Skill.Type.ANIMAL_HUSBANDRY, 16],
 	&"delivery": [Skill.Type.LOGISTICS, 3],

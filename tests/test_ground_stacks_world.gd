@@ -72,7 +72,7 @@ func run() -> void:
 	# Two real HaulExecutors pick from the same stack into ordinary container deliveries.
 	var food_result: Dictionary=world.place_ground_resources(R.FOOD,3,C.to_sim(Vector3(8,0,-12)))
 	var food=world.ground_resources.get_by_id(food_result.stack_ids[0])
-	var spawned: Dictionary=world.debug_spawn.spawn_building(Vector3(20,0,-20),D.for_type(T.FOOD))
+	var spawned: Dictionary=world.debug_spawn.spawn_building(Vector3(20,0,20),D.for_type(T.FOOD))
 	check(spawned.ok,"Ordinary food destination exists")
 	var dest=spawned.objects[0]
 	var ref=Source.new(Source.Kind.GROUND,food.id)

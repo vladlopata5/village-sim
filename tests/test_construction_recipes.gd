@@ -52,10 +52,11 @@ func run() -> void:
 		var cost: Dictionary = Expected.COSTS[category]
 		check(definition.construction_requirements == cost,"Exact agreed recipe: " + definition.display_name)
 		check(definition.construction_requirements.values().all(func(amount): return amount > 0),"No zero material requirements")
-		check(definition.construction_requirements.has(R.PLANK) == (category in [T.STORAGE,T.SHEPHERD_HUT]),"Only approved Storage and Shepherd Hut recipes request PLANK")
+		check(definition.construction_requirements.has(R.PLANK) == cost.has(R.PLANK),"PLANK is requested only by the current approved recipe")
 		var world = fixture()
 		# Controlled supply for integration of each recipe, not a new-game economic fixture.
 		var source = world.warehouse_data
+		check(Expected.prepare_source(source.resources),"Controlled category quotas include the newly approved building materials")
 		for resource in R.values():
 			var missing: int = source.resources.get_available_free_capacity(resource)
 			if missing>0: check(source.resources.add(resource,missing),"Controlled recipe supply fits the approved warehouse quota")
@@ -85,10 +86,15 @@ func run() -> void:
 		world.player_control.assign_profession(actor.data.id,P.BUILDER)
 		check(world._request_work(actor),"Normal WORK selects site and first required material")
 		var first: int = actor.builder._resource
-		check(cost.has(first) and source.resources.get_reserved_out(first) == 1 and site.get_construction_reserved_in(first) == 1,"Actual outbound/inbound reserve required resource only")
-		walk(actor,Phase.GOING_TO_SOURCE)
-		walk(actor,Phase.CARRYING_TO_SITE)
-		check(site.get_delivered_amount(first) == 1 and not site.are_construction_materials_complete() and site.construction_progress == 0 and not site.complete_construction(),"Partial physical delivery cannot complete construction")
+		if site.current_construction_stage().materials.is_empty():
+			walk(actor,Phase.GOING_TO_SITE)
+			world.game_time.advance(1)
+			check(site.construction_progress==1 and site.construction_delivered.values().all(func(q):return q==0) and not site.complete_construction(),"Empty material stage requires work without creating a delivery")
+		else:
+			check(cost.has(first) and source.resources.get_reserved_out(first) == 1 and site.get_construction_reserved_in(first) == 1,"Actual outbound/inbound reserve required resource only")
+			walk(actor,Phase.GOING_TO_SOURCE)
+			walk(actor,Phase.CARRYING_TO_SITE)
+			check(site.get_delivered_amount(first) == 1 and not site.are_construction_materials_complete() and site.construction_progress == 0 and not site.complete_construction(),"Partial physical delivery cannot complete construction")
 		await capture("recipe_%s_partial" % definition.id)
 		# Cancellation releases the already-started next trip before pickup.
 		check(world.cancel_construction(site.id),"Normal cancel removes mixed-resource site")
@@ -99,6 +105,7 @@ func run() -> void:
 
 		world = fixture()
 		source = world.warehouse_data
+		check(Expected.prepare_source(source.resources),"Controlled completion source includes approved new categories")
 		for resource in R.values():
 			var missing: int = source.resources.get_available_free_capacity(resource)
 			if missing>0: check(source.resources.add(resource,missing),"Controlled recipe supply fits the approved warehouse quota")

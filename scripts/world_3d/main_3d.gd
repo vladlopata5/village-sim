@@ -9,6 +9,8 @@ var navigation = preload("res://scripts/navigation_grid.gd").new()
 var navigation_debug = preload("res://scripts/world_3d/navigation_grid_debug.gd").new()
 var build_grid = preload("res://scripts/build_grid.gd").new()
 var farm_fields = preload("res://scripts/farm_fields.gd").new(build_grid)
+var natural_grass = preload("res://scripts/natural_grass.gd").new(build_grid)
+var grass_view = preload("res://scripts/world_3d/natural_grass_view_3d.gd").new()
 var water_sources = preload("res://scripts/water_sources.gd").new()
 var farm_layer = preload("res://scripts/world_3d/farm_layer_3d.gd").new()
 var runtime_placement_blockers = preload("res://scripts/runtime_placement_blockers.gd").new()
@@ -170,6 +172,8 @@ func _ready() -> void:
 	_setup_roads()
 	_setup_mycelium()
 	_setup_fields()
+	_setup_test_river()
+	_setup_grass()
 	water_sources.setup(farm_fields,navigation,world_locations)
 	logistics.sources.bind_water(water_sources)
 	build_grid.terrain_allowed=func(cell):return farm_fields.in_bounds(cell) and farm_fields.terrain(cell)!=farm_fields.Terrain.WATER
@@ -266,6 +270,7 @@ func _create_building_presentation(building: BuildingInstance) -> Node:
 	var registered: bool = build_grid.occupy(building.id, cells)
 	assert(registered, "Building registration must own a free footprint")
 	mycelium.clear_cells(cells) # Only after successful footprint ownership.
+	natural_grass.clear_cells(cells)
 	# The gazebo is an open walkable pavilion; its footprint still prevents placement.
 	if building.type!=BuildingType.Type.GAZEBO:navigation.add_blocker(building.id, Geometry.footprint(building))
 	social_venues.register(building)
@@ -882,6 +887,7 @@ func _refresh_tree_blocker(tree: RefCounted) -> void:
 	navigation.set_traversal_modifier(tree.id,tree_footprint(tree),preload("res://scripts/balance_config.gd").TREE_TRAVERSAL_SPEED_MULTIPLIER)
 	runtime_placement_blockers.unregister(tree.id)
 	runtime_placement_blockers.register_circle(tree.id,_tree_world_position.bind(tree),tree.physical_radius,true,true)
+	_clear_grass_around(_tree_world_position(tree),tree.physical_radius)
 func spawn_sapling(position: Vector2) -> RefCounted:
 	var tree = preload("res://scripts/tree_data.gd").new(StringName("tree_%02d" % _next_tree_id),position)
 	_next_tree_id += 1
@@ -1224,6 +1230,9 @@ func _setup_rocks() -> void:
 	var points := [Vector3(22.25,0,-6.25),Vector3(26.25,0,-6.25),Vector3(30.25,0,-6.25),Vector3(34.25,0,-6.25),Vector3(38.25,0,-6.25),Vector3(22.25,0,-11.25),Vector3(26.25,0,-11.25),Vector3(30.25,0,-11.25),Vector3(34.25,0,-11.25),Vector3(38.25,0,-11.25)]
 	for index in points.size():
 		_register_rock(preload("res://scripts/rock_data.gd").new(StringName("rock_%02d" % (index+1)),Coordinates.to_sim(points[index])))
+	# Authored test-map clay patch; ordinary finite deposits, available in release too.
+	for index in 3:
+		_register_rock(preload("res://scripts/clay_deposit_data.gd").new(StringName("starter_clay_%02d"%(index+1)),Coordinates.to_sim(Vector3(10.25+index*4.0,0,-14.25))))
 	for runtime in resident_runtimes: _bind_miner(runtime)
 func _rock_world_position(rock: RefCounted) -> Vector3:
 	return Coordinates.to_world(rock.position)
@@ -1236,6 +1245,7 @@ func _register_rock(rock: RefCounted) -> void:
 	var center := Coordinates.world_plane(_rock_world_position(rock))
 	navigation.add_blocker(rock.id,Rect2(center-Vector2.ONE*rock.physical_radius,Vector2.ONE*rock.physical_radius*2.0))
 	runtime_placement_blockers.register_circle(rock.id,_rock_world_position.bind(rock),rock.physical_radius,true,true)
+	_clear_grass_around(_rock_world_position(rock),rock.physical_radius)
 func _complete_rock_cycle(rock: RefCounted, receipt: int, worker_position: Vector2) -> void:
 	var key := "%s:%d" % [rock.id,receipt]
 	if receipt <= 0 or receipt > rock.completed_cycles or _rock_receipts.has(key): return
@@ -1347,6 +1357,36 @@ func _ui_natural_progress(building_id: StringName) -> PackedStringArray:
 			lines.append("%s • добыча: %s / %d ст. мин" % [runtime.data.resident_name,preload("res://scripts/work_progress.gd").display_minutes(miner.rock.work_done),miner.rock.work_required])
 	return lines
 
+func _setup_grass() -> void:
+	natural_grass.allowed=_grass_cell_allowed
+	natural_grass.populate(); natural_grass.setup(game_time)
+	$World.add_child(grass_view); grass_view.setup(natural_grass)
+	roads.levels_changed.connect(_grass_surface_changed)
+	roads.changed.connect(_grass_roads_changed)
+	mycelium.mushrooms_changed.connect(_grass_mushrooms_changed)
+	ground_resources.added.connect(_grass_drop_added)
+func _grass_cell_allowed(cell: Vector2i) -> bool:
+	return farm_fields.in_bounds(cell) and farm_fields.terrain(cell)==farm_fields.Terrain.GRASS and farm_fields.state(cell)==farm_fields.State.BARE and not farm_fields.claimed(cell) and build_grid.occupant(cell).is_empty() and not roads.contains(cell) and roads.trample_level(cell)==0 and not mycelium.has_mycelium(cell) and mycelium.amount(cell)==0 and ground_resources.get_at(cell)==null and not runtime_placement_blockers.static_cell_occupied(cell,build_grid)
+func _grass_surface_changed(cells: Array[Vector2i]) -> void: natural_grass.revalidate(cells)
+func _grass_roads_changed() -> void: natural_grass.clear_cells(roads.cells())
+func _grass_mushrooms_changed(cell: Vector2i, amount: int) -> void:
+	if amount>0: natural_grass.clear_cells([cell])
+func _grass_drop_added(drop: RefCounted) -> void:
+	natural_grass.clear_cells([ground_resources.cell_from_position(drop.world_position)])
+func _clear_grass_around(point: Vector3, radius: float) -> void:
+	var extent:=Vector2i.ONE*ceili(radius*4.0+2.0)
+	natural_grass.revalidate(build_grid.footprint_cells(point,extent))
+func test_river_cells() -> Array:
+	# Fixed brush strokes on this test map, not a river-generation mechanic.
+	var strokes: Array[Rect2i]=[Rect2i(140,39,8,3),Rect2i(145,41,8,3),Rect2i(150,42,8,3),Rect2i(156,41,8,3),Rect2i(162,42,8,3),Rect2i(168,44,8,3),Rect2i(174,45,8,3),Rect2i(180,44,8,3),Rect2i(186,45,8,3)]
+	var cells: Dictionary={}
+	for stroke in strokes:
+		for y in range(stroke.position.y,stroke.end.y):
+			for x in range(stroke.position.x,stroke.end.x): cells[Vector2i(x,y)]=true
+	return cells.keys()
+func _setup_test_river() -> void:
+	var created: bool=farm_fields.set_terrain(test_river_cells(),farm_fields.Terrain.WATER,_farm_cell_allowed)
+	assert(created,"Authored test river must fit free cells without blocking existing objects")
 func _setup_fields() -> void:
 	farm_fields.changed.connect(_farm_cells_changed)
 	farm_fields.setup(game_time)
@@ -1356,6 +1396,7 @@ func _farm_cell_allowed(cell: Vector2i) -> bool:
 	var point: Vector3=build_grid.cell_to_world(cell)
 	return navigation.is_world_walkable(point) and not runtime_placement_blockers.static_cell_occupied(cell,build_grid)
 func _farm_cells_changed(cells: Array) -> void:
+	natural_grass.revalidate(cells)
 	var water_edits: Dictionary={}
 	for cell in cells:water_edits[cell]=farm_fields.terrain(cell)==farm_fields.Terrain.WATER
 	navigation.edit_terrain_cells(water_edits)

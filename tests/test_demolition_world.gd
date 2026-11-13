@@ -62,7 +62,7 @@ func finish_work(site: RefCounted, actor: Node) -> void:
 func run() -> void:
 	start_world();await physics_frame
 	# No refund from undelivered recipes; full delivered refund at zero progress.
-	for quantity in [0,3,8]:
+	for quantity in [0,3,6]:
 		var cancel_site=site_at(Vector3(5+quantity*2,0,22))
 		if quantity>0:check(cancel_site.add_delivered_material(R.LOG,quantity),"Partial actual delivery")
 		var before:=ground_amount(R.LOG)
@@ -112,8 +112,8 @@ func run() -> void:
 	await capture("restored_house",site)
 	check(world.change_construction_direction(site.id,true),"Demolish again")
 	finish_work(site,actor)
-	check(site.state==B.State.REMOVED and ground_amount(R.LOG)==4 and ground_amount(R.STONE)==1,"Ready house returns half recipe, no delivered double refund")
-	check(world.demolition_results[site.id].planned_loss[R.LOG]==4,"Planned loss tracked separately")
+	check(site.state==B.State.REMOVED and ground_amount(R.LOG)==3 and ground_amount(R.STONE)==1 and ground_amount(R.STRAW)==2,"Ready house returns half recipe, no delivered double refund")
+	check(world.demolition_results[site.id].planned_loss[R.LOG]==3,"Planned loss tracked separately")
 	await capture("house_removed",site)
 	world.free();await process_frame
 	start_world();await physics_frame

@@ -3,10 +3,10 @@ func run() -> void:
 	var definition=D.for_type(T.STONEMASON_WORKSHOP);var pottery=D.for_type(T.POTTERY_WORKSHOP)
 	check(definition.id==&"stonemason_workshop" and definition.display_name=="Каменотёсная мастерская" and definition.worker_profession==P.STONEMASON,"Independent type/profession registration")
 	check(definition.worker_capacity==1 and definition.porter_capacity==1 and definition.upgrades.is_empty(),"One worker/courier, only base level")
-	check(definition.construction_requirements==pottery.construction_requirements and definition.construction_work_required==180 and definition.max_builders==2,"Exact current pottery B1 cost/work/builders")
+	check(definition.construction_requirements==preload("res://tests/construction_recipe_expectations.gd").COSTS[T.STONEMASON_WORKSHOP] and definition.construction_work_required==180 and definition.max_builders==2,"Exact current pottery B1 cost/work/builders")
 	for index in pottery.construction_stages.size():
 		var stage=definition.construction_stages[index];var original=pottery.construction_stages[index]
-		check(stage.materials==original.materials and stage.work_minutes==original.work_minutes and stage.visual_id==original.visual_id,"Same three physical construction stages")
+		check(stage.work_minutes==original.work_minutes and stage.visual_id==original.visual_id,"Three physical stages retain shared timing and lifecycle")
 	var layouts=preload("res://scripts/world_3d/building_layouts_3d.gd");var layout=layouts.create(definition)
 	check(layouts.validate(layout,definition),"Authored entrance, WORKER, COURIER and construction points validate")
 	layout.free()
@@ -19,7 +19,7 @@ func run() -> void:
 	check(world._request_work(actors[0]) and world._request_work(actors[1]) and not site.claim_builder_slot("third"),"Physical construction admits two builders only")
 	world.game_time.set_speed(20)
 	await drive(world,site,actors)
-	check(site.is_built() and site.construction_progress==180 and site.construction_delivered=={R.STONE:4,R.LOG:4,R.PLANK:6},"Real logistics and builders finish exact three-stage workshop")
+	check(site.is_built() and site.construction_progress==180 and site.construction_delivered=={R.STONE:4,R.LOG:4,R.PLANK:4,R.STRAW:8},"Real logistics and builders finish exact three-stage workshop")
 	check(world._activated_buildings.has(site.id) and world.logistics._buildings.has(site.id) and site.resources.get_capacity(R.STONE)==10 and site.consumable_stocks.is_empty(),"Final activation registers normal buffers/logistics without fuel")
 	await observe(world,site,"built")
 	check(world.player_control.assign_workplace(world.residents[2].id,site.id) and world.residents[2].profession==P.STONEMASON,"Newly built shop accepts default mason profession")

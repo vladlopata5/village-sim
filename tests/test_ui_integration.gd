@@ -63,8 +63,9 @@ func run() -> void:
 		world.construction_panel.set_collapsed(true)
 		world.resident_selection.select_building(saw);world.game_ui.info_panel.set_expanded(true)
 		await capture("e6_%d_construction"%resolution.x)
-		world.debug_spawn.spawn_resources(Vector3(-15,0,8),7,R.LOG)
-		world.debug_spawn.spawn_resources(Vector3(-15,0,4),6,R.STONE)
+		world.debug_spawn.spawn_resources(Vector3(-15,0,8),9,R.LOG)
+		world.debug_spawn.spawn_resources(Vector3(-15,0,4),4,R.STONE)
+		world.debug_spawn.spawn_resources(Vector3(-18,0,4),4,R.STRAW)
 		var builder=world.resident_runtimes[3]
 		check(world.player_control.assign_profession(builder.data.id,P.BUILDER),"Existing Builder profession")
 		for cycle in range(8):
@@ -77,7 +78,7 @@ func run() -> void:
 			F.walk(world,builder)
 			check(builder.builder.phase==B.Phase.BUILDING,"Physical construction materials and access")
 			world.game_time.debug_skip_minutes(60)
-		check(saw.is_built() and saw.construction_delivered=={R.LOG:6,R.STONE:6},"Authoritative construction completes exact recipe")
+		check(saw.is_built() and saw.construction_delivered=={R.LOG:8,R.STONE:4,R.STRAW:4},"Authoritative construction completes exact recipe")
 		check(&"production" in world.game_ui.info_panel._tabs,"Same BuildingInstance unlocks real production tab")
 		var producer=world.resident_runtimes[1]
 		var porter=world.resident_runtimes[0]

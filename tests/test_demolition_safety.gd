@@ -12,9 +12,9 @@ func run() -> void:
 	check(world.cancel_construction(site.id) and world.game_time._fractional_minutes==fraction and fraction>0,"Direction changes preserve fractional game time")
 	begin_work(first);begin_work(second);world.game_time.debug_skip_minutes(1);world._poll_building_work()
 	check(site.state==B.State.REMOVED and site.construction_progress==0,"Simultaneous terminal workers clamp once")
-	check(ground_amount(R.LOG)==8 and ground_amount(R.STONE)==2 and site.active_builder_ids.is_empty(),"One exact refund and released builder claims")
+	check(ground_amount(R.LOG)==6 and ground_amount(R.STONE)==2 and ground_amount(R.STRAW)==4 and site.active_builder_ids.is_empty(),"One exact refund and released builder claims")
 	world._finish_building_removal(site)
-	check(ground_amount(R.LOG)==8 and not world.change_construction_direction(site.id,false),"Terminal removal cannot be replayed or reversed")
+	check(ground_amount(R.LOG)==6 and not world.change_construction_direction(site.id,false),"Terminal removal cannot be replayed or reversed")
 	world.free();await process_frame
 	start_world();await physics_frame
 	var house=built_at(Vector3(5,0,22),T.HOME)
@@ -34,7 +34,7 @@ func run() -> void:
 	check(world.change_construction_direction(house.id,true),"Constrained house begins demolition")
 	house.construction_progress=0;world._poll_building_work()
 	check(house.state==B.State.REMOVED and ground_amount(R.FOOD)==10 and ground_amount(R.LOG)==0,"Contents take the only cell before structural materials")
-	check(world.demolition_results[house.id].discarded[R.FOOD]==0 and world.demolition_results[house.id].discarded[R.LOG]==4 and world.demolition_results[house.id].discarded[R.STONE]==1,"Approved overflow distinct from planned half loss")
+	check(world.demolition_results[house.id].discarded[R.FOOD]==0 and world.demolition_results[house.id].discarded[R.LOG]==3 and world.demolition_results[house.id].discarded[R.STONE]==1 and world.demolition_results[house.id].discarded[R.STRAW]==2,"Approved overflow distinct from planned half loss")
 	check(observations==[true],"Hidden view, collision and released footprint precede first refund signal")
 	world.ground_resources.added.disconnect(watch)
 	world.free();await process_frame
@@ -58,7 +58,7 @@ func run() -> void:
 	check(not warehouse.is_built() and porter.data.inventory.amount==0 and world.logistics.get_job(porter.data.id)==null,"Reentrant demolition settles cargo through existing cancel")
 	check(warehouse.resources.get_amount(R.LOG)==1 and ground_amount(R.LOG)==1 and destination.resources.get_reserved_in(R.LOG)==0,"Picked unit belongs only to worker drop, not source snapshot")
 	warehouse.construction_progress=0;world._poll_building_work()
-	check(ground_amount(R.LOG)==3 and world.demolition_results[warehouse.id].placed[R.LOG]==2,"One cargo plus one stock plus one material refund, no duplication")
+	check(ground_amount(R.LOG)==6 and world.demolition_results[warehouse.id].placed[R.LOG]==5,"One cargo plus one stock plus four material refund, no duplication")
 	world.free();await process_frame
 	# Real rotated footprint at the map edge; refund may only use in-bounds allowed cells.
 	start_world();await physics_frame
@@ -71,7 +71,7 @@ func run() -> void:
 	check(occupied.size()==24,"Rotated home retains real footprint size")
 	check(world.change_construction_direction(rotated.id,true),"Rotated edge building can be demolished")
 	rotated.construction_progress=0;world._poll_building_work()
-	check(rotated.state==B.State.REMOVED and ground_amount(R.LOG)==4 and ground_amount(R.STONE)==1,"Edge refund preserves exact quantities")
+	check(rotated.state==B.State.REMOVED and ground_amount(R.LOG)==3 and ground_amount(R.STONE)==1 and ground_amount(R.STRAW)==2,"Edge refund preserves exact quantities")
 	for stack in world.ground_resources.drops:
 		check(world.build_grid.validation_reason([stack.cell]).is_empty() and world._ground_cell_allowed(stack.cell),"Every rotated edge stack obeys current geometry")
 	world.free();await process_frame

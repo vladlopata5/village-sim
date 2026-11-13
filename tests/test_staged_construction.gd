@@ -10,11 +10,11 @@ func run() -> void:
 	print("Staged construction: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)
 func definitions_and_execution() -> void:
 	var costs: Dictionary=Expected.COSTS.duplicate(true)
-	costs.merge({T.GAZEBO:{R.LOG:4,R.PLANK:6,R.STONE:2},T.FLOWERBED:{R.PLANK:1,R.STONE:1},T.STONEMASON_WORKSHOP:{R.LOG:4,R.PLANK:6,R.STONE:4},T.CLAY_HUT:{R.LOG:8,R.STONE:4},T.POTTERY_WORKSHOP:{R.LOG:4,R.PLANK:6,R.STONE:4},T.TOWN_CENTER:{},T.WELL:{R.LOG:4,R.STONE:4},T.WEAVER_WORKSHOP:{R.LOG:4,R.PLANK:6,R.STONE:4},T.TAILOR_WORKSHOP:{R.LOG:6,R.PLANK:8,R.STONE:4},T.FARM:{R.LOG:6,R.PLANK:8,R.STONE:4},T.WINDMILL:{R.LOG:4,R.PLANK:6,R.STONE:4}})
+	costs[T.TOWN_CENTER]={}
 	for type in T.values():
 		var definition=D.for_type(type)
 		check(definition.validate_construction_stages() and definition.construction_requirements==costs[type] and definition.construction_work_required==TIMES[type],"Every current type retains independently expected cost/time")
-		check(definition.construction_stages.size()==(1 if type==T.TOWN_CENTER else 2 if type in [T.WELL,T.FLOWERBED] else 3),"Individual finite stage counts, including one-step special definition")
+		check(definition.construction_stages.size()==(1 if type in [T.TOWN_CENTER,T.FLOWERBED] else 2 if type==T.GAZEBO else 3),"Individual finite stage counts, including one-step special definition")
 		var site=B.new(&"staged",definition,Vector2.ZERO,B.State.UNDER_CONSTRUCTION)
 		var view=View.new();root.add_child(view);view.setup(site)
 		check(view.construction_visual!=null and view.construction_visual.visual_id==&"site" and view.construction_visual.multimesh.instance_count==1,"Initial site is a single temporary batch, not the finished building")
@@ -67,14 +67,14 @@ func card_and_reverse() -> void:
 	var card=world.building_card_view()
 	check(card.construction_work.text.contains("этап 1/3") and card.construction_materials.text.contains("Камень: 0 / 4") and not card.construction_materials.text.contains("Доски"),"Card shows only active materials and stage title")
 	site.add_delivered_material(R.STONE,4);site.add_construction_work(60)
-	check(card.construction_work.text.contains("этап 2/3") and card.construction_work.text.contains("0 / 100") and card.structural_progress.value==25 and card.construction_materials.text.contains("Бревно: 0 / 2"),"UI changes stage while cumulative work bar stays25 percent")
+	check(card.construction_work.text.contains("этап 2/3") and card.construction_work.text.contains("0 / 100") and card.structural_progress.value==25 and card.construction_materials.text.contains("Бревно: 0 / 8"),"UI changes stage while cumulative work bar stays25 percent")
 	site.add_delivered_material(R.LOG,1)
 	var delivered: Dictionary=site.construction_delivered
 	check(site.set_work_direction(B.WorkDirection.DEMOLISH),"Cancel after a completed stage begins existing reverse work")
 	site.work_paused=false;site.add_construction_work(20)
 	check(site.construction_progress==40 and site.set_work_direction(B.WorkDirection.BUILD),"Reverse uses the same structural minutes")
 	site.work_paused=false
-	check(site.add_construction_work(20) and site.construction_progress==60 and site.construction_delivered==delivered and site.get_missing_amount(R.LOG)==1,"Restoring an earlier step never charges its material twice")
+	check(site.add_construction_work(20) and site.construction_progress==60 and site.construction_delivered==delivered and site.get_missing_amount(R.LOG)==7,"Restoring an earlier step never charges its material twice")
 	world.placement.select(D.for_type(T.FOOD));world.placement.update_world_position(Vector3(16,0,16))
 	var kitchen=world.placement.confirm();world.resident_selection.select_building(kitchen)
 	check(card.consumable_rows.is_empty(),"Unfinished selected kitchen has no fictional numerical stocks")

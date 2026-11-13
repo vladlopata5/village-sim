@@ -12,6 +12,8 @@ var observer: Callable
 
 func quiet_world() -> Node:
 	var world=scene()
+	# Isolate mushroom supply/production/export from unrelated river-water jobs.
+	world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS)
 	world.kitchen_data.consumable_receivers[&"fuel"].reserve_in(Resources.LOG,4)
 	world.kitchen_data.consumable_receivers[&"fuel"].add_reserved(Resources.LOG,4)
 	for building in world.buildings:

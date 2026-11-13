@@ -120,13 +120,14 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 		scene._view_work_area(area.id);scene.game_ui.open_window(&"buildings")
 		await F.row_click(self,scene.buildings_window,str(target.id))
 		check(selection.selected_building==target and clean_offer(scene),"Unsupported reverse building is inspectable")
-	pc.assign_profession(scene.residents[1].id,P.MINER)
-	scene._view_work_area(area.id);scene.game_ui.open_window(&"residents");await settle()
-	await F.row_click(self,scene.settlement_panel,scene.residents[1].id)
-	check(scene.area_departure_dialog.visible,"Free miner supports a confirmed personal area")
-	await press(scene.area_departure_dialog.confirm_button)
-	check(scene.residents[1].work_area_id==area.id,"Free miner assignment is committed")
-	for role in [P.GATHERER,P.FARMER,P.SHEPHERD,P.COOK]:
+	for free_role in [P.MINER,P.FARMER]:
+		pc.assign_profession(scene.residents[1].id,free_role)
+		scene._view_work_area(area.id);scene.game_ui.open_window(&"residents");await settle()
+		await F.row_click(self,scene.settlement_panel,scene.residents[1].id)
+		check(scene.area_departure_dialog.visible,"Free miner/farmer supports a confirmed personal area")
+		await press(scene.area_departure_dialog.confirm_button)
+		check(scene.residents[1].work_area_id==area.id,"Free miner/farmer assignment is committed")
+	for role in [P.GATHERER,P.SHEPHERD,P.COOK]:
 		pc.assign_profession(scene.residents[2].id,role)
 		scene._view_work_area(area.id);scene.game_ui.open_window(&"residents");await settle()
 		await F.row_click(self,scene.settlement_panel,scene.residents[2].id)

@@ -76,7 +76,7 @@ func chosen_candidate(f: Dictionary) -> RefCounted:
 	result.resource_type=R.LOG
 	return result
 func run() -> void:
-	var positive := [[BT.TOWN_CENTER,BT.LUMBERJACK_HUT,BT.TOWN_CENTER,R.LOG],[BT.SAWMILL,BT.LUMBERJACK_HUT,BT.SAWMILL,R.LOG],[BT.LUMBERJACK_HUT,BT.LUMBERJACK_HUT,BT.SAWMILL,R.LOG],[BT.TOWN_CENTER,BT.QUARRY,BT.TOWN_CENTER,R.STONE],[BT.QUARRY,BT.QUARRY,BT.STORAGE,R.STONE],[BT.FOOD,BT.GATHERER_HUT,BT.FOOD,R.MUSHROOM],[BT.GATHERER_HUT,BT.GATHERER_HUT,BT.FOOD,R.MUSHROOM],[BT.STORAGE,BT.SAWMILL,BT.STORAGE,R.PLANK],[BT.SAWMILL,BT.SAWMILL,BT.TOWN_CENTER,R.PLANK],[BT.TOWN_CENTER,BT.TOWN_CENTER,BT.SAWMILL,R.LOG]]
+	var positive := [[BT.TOWN_CENTER,BT.LUMBERJACK_HUT,BT.TOWN_CENTER,R.LOG],[BT.SAWMILL,BT.LUMBERJACK_HUT,BT.SAWMILL,R.LOG],[BT.LUMBERJACK_HUT,BT.LUMBERJACK_HUT,BT.SAWMILL,R.LOG],[BT.TOWN_CENTER,BT.QUARRY,BT.TOWN_CENTER,R.STONE],[BT.QUARRY,BT.QUARRY,BT.STORAGE,R.STONE],[BT.FOOD,BT.GATHERER_HUT,BT.FOOD,R.MUSHROOM],[BT.TOWN_CENTER,BT.GATHERER_HUT,BT.TOWN_CENTER,R.MUSHROOM],[BT.STORAGE,BT.SAWMILL,BT.STORAGE,R.PLANK],[BT.SAWMILL,BT.SAWMILL,BT.TOWN_CENTER,R.PLANK],[BT.TOWN_CENTER,BT.TOWN_CENTER,BT.SAWMILL,R.LOG]]
 	for row in positive:
 		var positive_case := fixture(row[0])
 		var source = positive_case.buildings[row[1]]
@@ -102,6 +102,7 @@ func run() -> void:
 		check(closed_case.service.claim_internal(closed_case.actor.id,Source.new(Source.Kind.GROUND,&"ground0"),closed_case.base,R.LOG if own==BT.LUMBERJACK_HUT else R.STONE,func(): return true)==null,"Cannot forge producer authorization")
 		closed_case.ground.free()
 	var f := fixture()
+	check(not f.player.assign_workplace(f.actors[2].id,f.buildings[BT.GATHERER_HUT].id,P.PORTER) and f.actors[2].profession==P.NONE,"Gatherer has no own Porter; external owners still export its stock")
 	f.buildings[BT.LUMBERJACK_HUT].resources.add(R.LOG,1)
 	f.buildings[BT.SAWMILL].resources.add(R.LOG,1)
 	var pool: Array = f.service.collect_candidates(f.actor.id)
@@ -179,7 +180,7 @@ func run() -> void:
 	# Independent exhaustive enumeration covers all supported assignments and changing worlds.
 	var rng := RandomNumberGenerator.new()
 	rng.seed=937
-	var allowed := [BT.TOWN_CENTER,BT.STORAGE,BT.LUMBERJACK_HUT,BT.QUARRY,BT.GATHERER_HUT,BT.SAWMILL,BT.FOOD]
+	var allowed := [BT.TOWN_CENTER,BT.STORAGE,BT.LUMBERJACK_HUT,BT.QUARRY,BT.SAWMILL,BT.FOOD]
 	for iteration in 200:
 		f=fixture(allowed[iteration%allowed.size()])
 		for building in f.buildings:

@@ -57,7 +57,10 @@ func _run() -> void:
 	for rock in scene.rocks:
 		var center := Coordinates.world_plane(Coordinates.to_world(rock.position))
 		expected_navigation.add_blocker(rock.id,Rect2(center-Vector2.ONE*rock.physical_radius,Vector2.ONE*rock.physical_radius*2.0))
-	check(scene.navigation.blocked_cells() == expected_navigation.blocked_cells(), "Navigation blockers match exact snapped physical footprints plus unchanged clearance")
+	var water_cells: Dictionary={}
+	for cell in scene.test_river_cells():water_cells[cell]=true
+	expected_navigation.edit_terrain_cells(water_cells)
+	check(scene.navigation.blocked_cells() == expected_navigation.blocked_cells(), "Navigation matches exact footprints, authored WATER and unchanged clearance")
 	for resident in scene.residents:
 		check(HH.id_for(scene.player_control.get_home(resident.id).id) == resident.household_id and scene.player_control.get_home(resident.id).id in expected, "Original home relationship remains valid")
 	check(scene.warehouse_data.resources.get_amount(0) == 10 and scene.warehouse_data.resources.get_amount(preload("res://scripts/resource_type.gd").Type.PLANK) == 35 and scene.kitchen_data.resources.get_amount(0) == 0, "Initial resources preserved")

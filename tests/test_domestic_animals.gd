@@ -51,7 +51,7 @@ func sleep_all(f: Dictionary) -> void:
 func definition_and_capacity() -> void:
 	var f=fixture(9);var hut=f.hut
 	var resources=preload("res://scripts/resource_type.gd").Type
-	check(hut.definition.construction_requirements=={resources.LOG:4,resources.PLANK:6},"Hut recipe exactly four logs and six planks")
+	check(hut.definition.construction_requirements=={resources.LOG:4,resources.PLANK:4,resources.STRAW:8},"Approved shepherd hut recipe includes straw")
 	check(hut.definition.construction_work_required==D.for_type(T.GATHERER_HUT).construction_work_required,"Gatherer construction labor reused")
 	check(hut.definition.worker_capacity==1 and hut.definition.porter_capacity==1 and hut.definition.worker_profession==P.SHEPHERD,"One real shepherd and optional porter")
 	check(hut.definition.production_recipes.is_empty() and hut.resources.get_capacity(preload("res://scripts/resource_type.gd").Type.WOOL)==20 and hut.definition.planned_wool_capacity==20,"No fictitious recipe; S3 connects the real wool output buffer")

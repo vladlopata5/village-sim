@@ -10,6 +10,7 @@ func place(world: Node,type: int,point: Vector3) -> RefCounted:
 	check(site!=null,"Real staged site passes ordinary placement")
 	return site
 func supply(world: Node,site: RefCounted) -> void:
+	check(preload("res://tests/construction_recipe_expectations.gd").prepare_source(world.warehouse_data.resources),"Controlled source allocates approved material categories")
 	for resource in site.construction_definition().construction_requirements:
 		check(world.warehouse_data.resources.add(resource,site.get_required_amount(resource)),"Exact unchanged construction materials prepared in source")
 func drive(world: Node,site: RefCounted,actors: Array,stop: Callable=Callable()) -> void:
@@ -56,9 +57,9 @@ func production_building() -> void:
 	check(world._request_work(actors[0]) and world._request_work(actors[1]) and site.active_builder_ids.size()==2 and not site.claim_builder_slot("third"),"Two independent builders never exceed real slot capacity")
 	check(site.get_construction_reserved_in(R.LOG)==0 and world.warehouse_data.resources.get_reserved_out(R.LOG)==0,"Frame timber is not ordered before the stone base is finished")
 	await drive(world,site,actors)
-	check(site.is_built() and site.construction_progress==240 and site.construction_delivered=={R.LOG:6,R.STONE:6} and site.active_builder_ids.is_empty(),"Two real builders finish all stages at exact old cost and work")
+	check(site.is_built() and site.construction_progress==240 and site.construction_delivered=={R.LOG:8,R.STONE:4,R.STRAW:4} and site.active_builder_ids.is_empty(),"Two real builders finish all stages at exact old cost and work")
 	check(world._activated_buildings.has(site.id) and world.logistics._buildings.has(site.id),"Final stage enables ordinary existing production and logistics")
-	for resource in [R.LOG,R.STONE]:check(site.get_construction_reserved_in(resource)==0 and world.warehouse_data.resources.get_reserved_out(resource)==0,"Final construction leaves no inbound or outbound reserve")
+	for resource in [R.LOG,R.STONE,R.STRAW]:check(site.get_construction_reserved_in(resource)==0 and world.warehouse_data.resources.get_reserved_out(resource)==0,"Final construction leaves no inbound or outbound reserve")
 	await observe(world,site,"built")
 	var sawyer=world.resident_runtimes[2]
 	check(world.player_control.assign_workplace(sawyer.data.id,site.id,P.SAWYER),"Completed workplace accepts normal worker")
@@ -71,12 +72,12 @@ func production_building() -> void:
 func well() -> void:
 	var world=F.create(self);var site=place(world,T.WELL,Vector3(-12,0,16));supply(world,site)
 	var actors=workers(world,1)
-	check(world.water_sources.candidates().is_empty(),"Unbuilt well is not a source")
+	check(not world.water_sources.exists(StringName("well:"+String(site.id))),"Unbuilt well is not a source")
 	await drive(world,site,actors,func():return site.completed_construction_stage_count()==1)
-	check(not site.is_built() and site.construction_progress==60 and site.get_delivered_amount(R.STONE)==4 and site.get_delivered_amount(R.LOG)==0 and world.water_sources.candidates().is_empty(),"Well foundation exposes timber demand but cannot give water")
+	check(not site.is_built() and site.construction_progress==60 and site.get_delivered_amount(R.STONE)==0 and site.get_delivered_amount(R.LOG)==0 and not world.water_sources.exists(StringName("well:"+String(site.id))),"Completed excavation exposes stone demand but cannot give water")
 	await observe(world,site,"well_base")
 	await drive(world,site,actors)
-	check(site.is_built() and site.construction_progress==120 and site.construction_delivered=={R.LOG:4,R.STONE:4},"Well completes two stages with original balance")
+	check(site.is_built() and site.construction_progress==120 and site.construction_delivered=={R.LOG:4,R.STONE:4},"Well completes three stages with original balance")
 	var kitchen=F.building(world,T.FOOD,Vector3(16,0,16));kitchen.set_recipe_mode(&"fried_mushroom",B.ProductionMode.OFF);kitchen.resources.add(R.FLOUR,1)
 	kitchen.consumable_receivers[&"fuel"].reserve_in(R.LOG,1);kitchen.consumable_receivers[&"fuel"].add_reserved(R.LOG,1)
 	var cook=world.resident_runtimes[2];world.player_control.assign_workplace(cook.data.id,kitchen.id,P.COOK)
@@ -88,8 +89,8 @@ func cancellation() -> void:
 	for boundary in [1,2]:
 		var world=F.create(self);var site=place(world,T.SAWMILL,Vector3(-12,0,16));supply(world,site)
 		var actors=workers(world)
-		await drive(world,site,actors,func():return site.completed_construction_stage_count()==boundary and site.get_delivered_amount(R.LOG)>(0 if boundary==1 else 3))
-		check(site.construction_progress==(60 if boundary==1 else 160) and site.get_delivered_amount(R.STONE)==6,"Partial next stage retains completed base")
+		await drive(world,site,actors,func():return site.completed_construction_stage_count()==boundary and site.get_delivered_amount(R.LOG if boundary==1 else R.STRAW)>0)
+		check(site.construction_progress==(60 if boundary==1 else 160) and site.get_delivered_amount(R.STONE)==4,"Partial next stage retains completed base")
 		await observe(world,site,"cancel_partial_%d"%boundary)
 		var owned: Dictionary=site.construction_delivered
 		for actor in actors:
@@ -97,7 +98,7 @@ func cancellation() -> void:
 		check(world.cancel_construction(site.id),"Cancel intermediate staged building through D1")
 		await drive(world,site,actors)
 		check(site.state==B.State.REMOVED and world.demolition_results.has(site.id),"Ordinary reverse labour removes unfinished building")
-		for resource in [R.LOG,R.STONE]:
+		for resource in [R.LOG,R.STONE,R.STRAW]:
 			var amount: int=world.ground_resources.drops.filter(func(drop):return drop.resource_type==resource).reduce(func(total,drop):return total+drop.amount,0)
 			check(amount==int(owned.get(resource,0)) and world.warehouse_data.resources.get_reserved_out(resource)==0 and site.get_construction_reserved_in(resource)==0,"D1 returns100percent delivered including completed stages and drops carried cargo once")
 		check(actors.all(func(actor):return actor.data.inventory.amount==0 and actor.builder.site==null) and site.active_builder_ids.is_empty(),"Cancellation removes assignments, subscriptions and cargo ownership")
@@ -126,7 +127,7 @@ func covered_boundary() -> void:
 		if actor.builder.phase==BuildPhase.BUILDING:break
 	# This promise becomes possible only after the first boundary, in its notification.
 	var promise=func():
-		if site.construction_stage_index()==1 and site.get_construction_reserved_in(R.LOG)==0 and site.get_delivered_amount(R.LOG)==0:site.reserve_construction_material(R.LOG,2)
+		if site.construction_stage_index()==1 and site.get_construction_reserved_in(R.LOG)==0 and site.get_delivered_amount(R.LOG)==0:site.reserve_construction_material(R.LOG,8)
 	site.construction_changed.connect(promise)
 	check(site.add_construction_work(60),"First stage completes with another participant promising the next materials")
 	site.construction_changed.disconnect(promise)
@@ -135,7 +136,7 @@ func covered_boundary() -> void:
 	var searches: int=actor.builder.source_search_count
 	world.game_time.debug_skip_minutes(3)
 	check(site.construction_progress==60 and actor.builder.source_search_count==searches,"Covered stage boundary neither works nor polls for new sources")
-	check(site.deliver_reserved_construction_material(R.LOG,2),"Accepted next-stage promise arrives once")
+	check(site.deliver_reserved_construction_material(R.LOG,8),"Accepted next-stage promise arrives once")
 	await process_frame;await process_frame
 	for step in 12000:
 		actor.view._physics_process(.05)

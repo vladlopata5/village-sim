@@ -26,7 +26,7 @@ func run() -> void:
 	await click(world,card.upgrade_cancel)
 	check(hut.is_built() and hut.level==1 and not hut.is_upgrading() and card.upgrade_button.visible,"Zero-work cancel click restores original level immediately after cleanup")
 	await click(world,card.upgrade_button);await click(world,card.upgrade_confirm)
-	hut.add_delivered_material(R.STONE,2);hut.add_construction_work(40)
+	hut.add_delivered_material(R.STONE_BRICK,2);hut.add_construction_work(40)
 	await click(world,card.upgrade_cancel)
 	check(hut.is_upgrading() and hut.work_direction==B.WorkDirection.DEMOLISH and card.get_node("%Demolish").text=="Демонтировать здание","Project cancellation never exposes a misleading inert undo-demolition button")
 	hut.work_paused=false;hut.add_construction_work(40)

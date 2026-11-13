@@ -96,7 +96,7 @@ func run() -> void:
 	world.resident_selection.select_building(gather)
 	check(not dialog.visible and window.visible,"A2 closes stale dialog on building change")
 	dialog.open_for(b.id)
-	check(dialog.buttons.keys()==[P.GATHERER,P.PORTER],"Gatherer exposes only real worker/Porter roles")
+	check(dialog.buttons.keys()==[P.GATHERER],"Gatherer exposes two workers and no own Porter role")
 	world.resident_selection.select_building(house)
 	dialog.open_for(b.id)
 	check(dialog.buttons.has(&"home") and dialog.buttons.has(&"clear_home") and not dialog.buttons.has(P.PORTER),"House housing actions, no fictional Porter")

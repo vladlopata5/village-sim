@@ -23,7 +23,7 @@ func definitions() -> void:
 	check(catalog.map(func(row):return row.definition.type)==[T.LUMBERJACK_HUT,T.QUARRY,T.GATHERER_HUT,T.SAWMILL,T.SHEPHERD_HUT,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP,T.WINDMILL,T.FARM,T.CLAY_HUT,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP],"Both independent workshops append to production catalogue; original order preserved")
 	for type in [T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP]:
 		var definition=D.for_type(type);var weaving: bool=type==T.WEAVER_WORKSHOP
-		check(definition.construction_requirements==({R.LOG:4,R.PLANK:6,R.STONE:4} if weaving else {R.LOG:6,R.PLANK:8,R.STONE:4}) and definition.construction_work_required==(180 if weaving else 240),"Exact construction materials including stone and work")
+		check(definition.construction_requirements==({R.LOG:4,R.PLANK:6,R.STONE:2,R.STRAW:8} if weaving else {R.LOG:6,R.PLANK:5,R.STONE:2,R.STRAW:8}) and definition.construction_work_required==(180 if weaving else 240),"Exact construction materials including stone and work")
 		check(definition.worker_profession==(P.WEAVER if weaving else P.TAILOR) and definition.worker_capacity==1 and definition.porter_capacity==1,"One producer and one optional porter")
 		var recipe=definition.production_recipe
 		check(recipe.inputs==({R.WOOL:1} if weaving else {R.WOOL_CLOTH:3}) and recipe.outputs==({R.WOOL_CLOTH:1} if weaving else {R.WOOL_CLOTHING:1}) and recipe.work_required==(60 if weaving else 120),"Concrete recipes and exact work duration")
@@ -123,7 +123,8 @@ func construction_and_demolition() -> void:
 		var site=world.placement.confirm()
 		check(site!=null and not site.is_built() and not world.player_control.assign_workplace(world.residents[0].id,site.id),"Real placement creates nonoperational construction site")
 		var builder=world.resident_runtimes[0];world.player_control.assign_profession(builder.data.id,P.BUILDER)
-		for resource in [R.LOG,R.STONE,R.PLANK]:world.warehouse_data.resources.add(resource,site.get_required_amount(resource))
+		check(preload("res://tests/construction_recipe_expectations.gd").prepare_source(world.warehouse_data.resources),"Controlled construction supply admits approved categories")
+		for resource in site.definition.construction_requirements:world.warehouse_data.resources.add(resource,site.get_required_amount(resource))
 		var before: int=world.warehouse_data.resources.get_total_amount()
 		await physics_frame;await process_frame
 		world.game_time.set_speed(20)

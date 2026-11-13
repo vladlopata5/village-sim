@@ -88,7 +88,7 @@ func run() -> void:
 	var kitchen=building(Types.FOOD,Vector3(22,0,-5))
 	var gather=building(Types.GATHERER_HUT,Vector3(-8,0,8))
 	var saw=building(Types.SAWMILL,Vector3(35,0,8))
-	check(gather.definition.worker_capacity==4,"Agreed Gatherer capacity is four")
+	check(gather.definition.worker_capacity==2,"Agreed Gatherer capacity is two")
 	# Authored hierarchy rotates all entrances and slots without per-turn coordinates.
 	for turn in range(4):
 		var rotated=building(Types.HOME,Vector3(-45+turn*10,0,26),turn)
@@ -97,19 +97,19 @@ func run() -> void:
 		check(not Geometry.footprint(rotated).has_point(Coordinates.world_plane(entry)),"Rotated entrance is outside footprint")
 		var marker=Layouts.markers(view.layout,Slot)[0]
 		check(marker.global_position.is_equal_approx(view.global_position+Basis(Vector3.UP,turn*PI/2)*marker.position),"Authored slot transforms rotate through hierarchy")
-	# Four real Gatherers enter, occupy distinct places, contribute, release at cycle end.
+	# Two real Gatherers enter, occupy distinct places, contribute, release at cycle end.
 	var worker_points: Array = []
-	for index in range(4):
+	for index in range(2):
 		var actor=population[index]
-		check(world.player_control.assign_workplace(actor.data.id,gather.id),"Gatherer assignment respects four-capacity")
+		check(world.player_control.assign_workplace(actor.data.id,gather.id),"Gatherer assignment respects two-capacity")
 		check(actor.schedule.request_work(),"Worker starts entrance trip")
 		check(not world.building_uses.occupied_by(gather.id,actor.data.id,0),"No advance slot reservation")
 		walk(actor)
 		check(world.building_uses.occupied_by(gather.id,actor.data.id,0) and actor.data.activity==Activity.WORKING,"Worker physically enters authored slot")
 		worker_points.append(actor.view.global_position)
-	check(worker_points.size()==4 and worker_points.all(func(p): return worker_points.count(p)==1),"Simultaneous workers never stack")
-	check(not world.player_control.assign_workplace(population[4].data.id,gather.id),"Fifth worker assignment rejected by gameplay capacity")
-	check(world.world_locations.get_view(gather.id).inside_count==4,"Occupied interior is transparent")
+	check(worker_points.size()==2 and worker_points.all(func(p): return worker_points.count(p)==1),"Simultaneous workers never stack")
+	check(not world.player_control.assign_workplace(population[2].data.id,gather.id),"Third worker assignment rejected by gameplay capacity")
+	check(world.world_locations.get_view(gather.id).inside_count==2,"Occupied interior is transparent")
 	# Actual physics picking keeps interior residents selectable through the mesh.
 	var camera: Camera3D=world.get_node("World/Camera3D")
 	var camera_position:=camera.position

@@ -23,7 +23,7 @@ func definitions_and_identity() -> void:
 		if type==T.HOME:
 			check(plan!=null and plan.is_valid() and plan.worker_capacity==0,"Residential upgrade has a valid zero-worker target");continue
 		if type not in [T.FOOD,T.LUMBERJACK_HUT]:check(plan==null and not place.begin_upgrade(),"No fictitious upgrade for unsupported type");continue
-		check(plan.is_valid() and plan.construction_requirements=={R.LOG:4,R.PLANK:6,R.STONE:2} and plan.construction_work_required==180,"Both real upgrades have exact additional cost/time")
+		check(plan.is_valid() and plan.construction_requirements=={R.LOG:4,R.PLANK:6,R.STONE_BRICK:2} and plan.construction_work_required==180,"Both real upgrades have exact additional cost/time")
 		check(plan.construction_stages.map(func(stage):return stage.work_minutes)==[40,60,80],"Upgrade uses concrete B1 order and boundaries")
 		var untouched=B.new(&"other",definition)
 		var identity: int=place.get_instance_id();var container=place.resources;var footprint: Rect2=place.footprint()
@@ -104,11 +104,12 @@ func markers_and_ui() -> void:
 func reentrant_cancel() -> void:
 	var world=F.create(self);var hut=F.building(world,T.LUMBERJACK_HUT,Vector3(-12,0,16))
 	var actor=world.resident_runtimes[0];world.player_control.assign_profession(actor.data.id,P.BUILDER)
-	world.warehouse_data.resources.add(R.STONE,2)
+	check(Expected.prepare_source(world.warehouse_data.resources),"Controlled upgrade source admits processed stone")
+	world.warehouse_data.resources.add(R.STONE_BRICK,2)
 	check(world.start_building_upgrade(hut.id),"Reentrant fixture starts upgrade")
 	var calls: Array=[0]
 	var cancel=func():
-		if hut.is_upgrading() and hut.get_construction_reserved_in(R.STONE)>0 and calls[0]==0:
+		if hut.is_upgrading() and hut.get_construction_reserved_in(R.STONE_BRICK)>0 and calls[0]==0:
 			calls[0]+=1
 			world.cancel_building_upgrade(hut.id)
 	hut.construction_changed.connect(cancel)
@@ -116,7 +117,7 @@ func reentrant_cancel() -> void:
 	await process_frame;await process_frame
 	hut.construction_changed.disconnect(cancel)
 	check(calls[0]==1 and hut.is_built() and hut.level==1 and not hut.is_upgrading() and actor.builder.site==null,"Cancellation inside material reservation safely settles before restoration")
-	check(world.warehouse_data.resources.get_reserved_out(R.STONE)==0 and hut._construction_reserved_in.is_empty() and actor.data.inventory.amount==0,"Nested cancellation leaves no source/project claim or duplicate cargo")
+	check(world.warehouse_data.resources.get_reserved_out(R.STONE_BRICK)==0 and hut._construction_reserved_in.is_empty() and actor.data.inventory.amount==0,"Nested cancellation leaves no source/project claim or duplicate cargo")
 	world.free();await process_frame
 
 func reused_source_identity() -> void:

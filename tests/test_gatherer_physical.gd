@@ -46,7 +46,7 @@ func run() -> void:
 	world.buildings.append(hut);world._show_building(hut)
 	await physics_frame
 	check(world.player_control.assign_workplace(actor.data.id,hut.id,P.GATHERER),"Explicit hut assignment works")
-	check(hut.resources.get_capacity(R.MUSHROOM)==5 and hut.definition.worker_capacity==4,"Hut retains 5 units and 4 workers")
+	check(hut.resources.get_capacity(R.MUSHROOM)==5 and hut.definition.worker_capacity==2,"Hut retains 5 units and 2 workers")
 	check(not world.player_control.can_assign_work_area(actor.data.id),"Gatherer never receives a personal FREE area")
 	world._view_registered_building(hut.id);world.game_ui.info_panel.select_tab(&"info")
 	check(world.building_card_view().work_area_section.visible and world.building_card_view().work_area_label.text.contains("15.0"),"Gatherer building card exposes the shared standard-area controls")
@@ -214,11 +214,11 @@ func run() -> void:
 	check(nested_units==1,"Reentrant pickup produces one dropped mushroom, no loss or duplicate")
 	actor.commands.cancel_current()
 	for stack in world.ground_resources.drops.duplicate():world.ground_resources.remove_drop(stack)
-	# Shared stock / separate incoming promises for all four staff slots.
+	# Shared stock / separate incoming promises for both approved staff slots.
 	land.add_mushrooms(target,4)
-	for worker in world.resident_runtimes:
-		check(world.player_control.assign_workplace(worker.data.id,hut.id,P.GATHERER) and worker.self_logistics.request_work(),"Four staff claim different units of one natural pile")
-	check(hut.resources.get_reserved_in(R.MUSHROOM)==4 and land.available_amount(land.source_id(target))==0,"Parallel incoming room and source claims agree")
+	for worker in world.resident_runtimes.slice(0,2):
+		check(world.player_control.assign_workplace(worker.data.id,hut.id,P.GATHERER) and worker.self_logistics.request_work(),"Two staff claim different units of one natural pile")
+	check(hut.resources.get_reserved_in(R.MUSHROOM)==2 and land.available_amount(land.source_id(target))==2,"Parallel incoming room and source claims agree")
 	for worker in world.resident_runtimes:world.logistics.cancel_transport(world.logistics.get_job(worker.data.id),"parallel test")
 	check(hut.resources.get_reserved_in(R.MUSHROOM)==0 and land.amount(target)==4 and land.available_amount(land.source_id(target))==4,"Cancellation releases only owned claims without consuming stock")
 	hut.resources.add(R.MUSHROOM,4)

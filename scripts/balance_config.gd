@@ -1,4 +1,10 @@
 extends RefCounted
+## Natural vegetation; resource presence is independent from the GRASS surface.
+const GRASS_CHUNK_SIZE := 16
+const GRASS_DENSITY := 0.12
+const GRASS_SEED := 73819
+const GRASS_CHUNK_ORDER_SEED := 904613
+const GRASS_MOW_MINUTES := 10
 # AG2: independent input/output buffers; ordinary building-owned batches.
 const MILL_INPUT_CAPACITY := 20
 const MILL_OUTPUT_CAPACITY := 20
@@ -244,7 +250,7 @@ const TOWN_CENTER_STARTING_WHEAT := 10
 const TOWN_CENTER_STARTING_FOOD := 20
 const TOWN_CENTER_FALLBACK_CAPACITY := 10
 
-const GATHERER_WORKER_CAPACITY := 4
+const GATHERER_WORKER_CAPACITY := 2
 
 # Finite rocks: initial free mining prototype.
 const ROCK_STONE_STOCK := 10

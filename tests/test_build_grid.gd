@@ -17,7 +17,7 @@ func _initialize() -> void:
 		check(grid.world_to_cell(grid.cell_to_world(cell)) == cell, "Build cell/world round trip")
 	for type in [Types.HOME,Types.FOOD,Types.STORAGE,Types.GATHERER_HUT]:
 		var current_definition = Definition.for_type(type)
-		check(current_definition.footprint_cells == (Vector2i(6,4) if type == Types.HOME else Vector2i(12,8)), "Physical footprints explicitly defined in build cells")
+		check(current_definition.footprint_cells == (Vector2i(6,4) if type == Types.HOME else Vector2i(8,6) if type == Types.GATHERER_HUT else Vector2i(12,8)), "Physical footprints explicitly defined in build cells")
 	var size := Vector2i(3,5)
 	var point: Vector3 = grid.snap(Vector3(0.12,0,0.62),size)
 	check(point == Vector3(0.25,0,0.75), "Odd footprint snaps edges onto build cell boundaries")

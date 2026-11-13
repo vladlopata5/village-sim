@@ -20,7 +20,7 @@ func definitions() -> void:
 	for type in [T.WINDMILL,T.FOOD]:
 		var d=D.for_type(type);var mill: bool=type==T.WINDMILL
 		check(d.worker_capacity==1 and d.porter_capacity==1 and d.worker_profession==(P.MILLER if mill else P.COOK),"One producer and optional porter")
-		check(d.construction_requirements==({R.LOG:4,R.PLANK:6,R.STONE:4} if mill else {R.LOG:6}) and d.construction_work_required==(180 if mill else 240),"Agreed costs/work")
+		check(d.construction_requirements==({R.LOG:4,R.PLANK:5,R.STONE:4,R.STRAW:4} if mill else {R.LOG:4,R.STONE:2,R.CLAY:1,R.STRAW:4}) and d.construction_work_required==(180 if mill else 240),"Agreed costs/work")
 		check(d.get_production_recipe(&"mill_flour" if mill else &"bake_bread").inputs==({R.WHEAT:2} if mill else {R.FLOUR:1}) and d.get_production_recipe(&"mill_flour" if mill else &"bake_bread").outputs==({R.FLOUR:1} if mill else {R.BREAD:2}) and d.get_production_recipe(&"mill_flour" if mill else &"bake_bread").work_required==(60 if mill else 30),"Exact flour/bread recipes and work durations")
 		var layout=preload("res://scripts/world_3d/building_layouts_3d.gd").create(d)
 		check(preload("res://scripts/world_3d/building_layouts_3d.gd").validate(layout,d),"Valid physical slots/portal")
@@ -230,7 +230,8 @@ func bread_construction() -> void:
 		var site=world.placement.confirm()
 		check(site!=null and not site.is_built() and not world.player_control.assign_workplace(world.residents[0].id,site.id),"Real placement creates nonoperational construction site")
 		var builder=world.resident_runtimes[0];world.player_control.assign_profession(builder.data.id,P.BUILDER)
-		for resource in [R.LOG,R.STONE,R.PLANK]:world.warehouse_data.resources.add(resource,site.get_required_amount(resource))
+		check(preload("res://tests/construction_recipe_expectations.gd").prepare_source(world.warehouse_data.resources),"Controlled construction supply admits approved categories")
+		for resource in site.definition.construction_requirements:world.warehouse_data.resources.add(resource,site.get_required_amount(resource))
 		var before: int=world.warehouse_data.resources.get_total_amount()
 		await physics_frame;await process_frame
 		world.game_time.set_speed(20)

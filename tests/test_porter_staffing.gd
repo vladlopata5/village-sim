@@ -17,7 +17,7 @@ func resident(id: String) -> RefCounted: return Data.new(id,id,30,P.NONE)
 func run() -> void:
 	for category in BT.values():
 		var building := Building.new(&"work",Definition.for_type(category))
-		var expected := 0 if category in [BT.HOME,BT.WELL,BT.GAZEBO,BT.FLOWERBED] else (2 if category in [BT.STORAGE,BT.TOWN_CENTER] else 1)
+		var expected := 0 if category in [BT.HOME,BT.WELL,BT.GAZEBO,BT.FLOWERBED,BT.GATHERER_HUT] else (2 if category in [BT.STORAGE,BT.TOWN_CENTER] else 1)
 		check(building.definition.porter_capacity == expected,"Separate type capacity")
 		check(Definition.new(&"custom",category,"Custom",Vector2.ONE).porter_capacity==expected,"Constructor shares type capacity defaults")
 		var type_population: Array = [resident("a"),resident("b"),resident("c")]
@@ -37,7 +37,10 @@ func run() -> void:
 		type_player.unregister_building(building.id)
 		check(type_player.get_building(building.id)==null and type_population.all(func(actor): return actor.work_location_id.is_empty()),"Building removal invalidates relationships")
 	# Production categories and legacy inference remain independent.
-	var hut := Building.new(&"hut",Definition.for_type(BT.GATHERER_HUT))
+	var mixed: RefCounted=Definition.for_type(BT.GATHERER_HUT)
+	# Synthetic mixed-role fixture preserves independent ownership/normalization coverage.
+	mixed.worker_capacity=4; mixed.porter_capacity=1
+	var hut := Building.new(&"hut",mixed)
 	var storage := Building.new(&"storage",Definition.for_type(BT.STORAGE))
 	var population: Array = []
 	for index in 7: population.append(resident("worker%d"%index))

@@ -6,31 +6,31 @@ const ResourceType = preload("res://scripts/resource_type.gd")
 const BuildingType = preload("res://scripts/building_type.gd")
 const Recipe = preload("res://scripts/production_recipe.gd")
 const CONSTRUCTION_BALANCE = {
-	BuildingType.Type.GAZEBO: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:2},"minutes":120,"builders":2},
+	BuildingType.Type.GAZEBO: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:2,ResourceType.Type.STRAW:4},"minutes":120,"builders":2},
 	BuildingType.Type.FLOWERBED: {"requirements":{ResourceType.Type.PLANK:1,ResourceType.Type.STONE:1},"minutes":30,"builders":2},
-	BuildingType.Type.CLAY_HUT: {"requirements":{ResourceType.Type.LOG:8,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
-	BuildingType.Type.STONEMASON_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
-	BuildingType.Type.POTTERY_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
+	BuildingType.Type.CLAY_HUT: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:4},"minutes":180,"builders":2},
+	BuildingType.Type.STONEMASON_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:4,ResourceType.Type.STONE:4,ResourceType.Type.STRAW:8},"minutes":180,"builders":2},
+	BuildingType.Type.POTTERY_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:4,ResourceType.Type.STONE:2,ResourceType.Type.CLAY:4},"minutes":180,"builders":2},
 	BuildingType.Type.WELL: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.STONE:4},"minutes":120,"builders":2},
-	BuildingType.Type.WINDMILL: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
-	BuildingType.Type.FARM: {"requirements":{ResourceType.Type.LOG:6,ResourceType.Type.PLANK:8,ResourceType.Type.STONE:4},"minutes":240,"builders":2},
-	BuildingType.Type.WEAVER_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
-	BuildingType.Type.TAILOR_WORKSHOP: {"requirements":{ResourceType.Type.LOG:6,ResourceType.Type.PLANK:8,ResourceType.Type.STONE:4},"minutes":240,"builders":2},
-	BuildingType.Type.SHEPHERD_HUT: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6},"minutes":180,"builders":2},
+	BuildingType.Type.WINDMILL: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:5,ResourceType.Type.STONE:4,ResourceType.Type.STRAW:4},"minutes":180,"builders":2},
+	BuildingType.Type.FARM: {"requirements":{ResourceType.Type.LOG:6,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:6},"minutes":240,"builders":2},
+	BuildingType.Type.WEAVER_WORKSHOP: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:8},"minutes":180,"builders":2},
+	BuildingType.Type.TAILOR_WORKSHOP: {"requirements":{ResourceType.Type.LOG:6,ResourceType.Type.PLANK:5,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:8},"minutes":240,"builders":2},
+	BuildingType.Type.SHEPHERD_HUT: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:4,ResourceType.Type.STRAW:8},"minutes":180,"builders":2},
 	BuildingType.Type.TOWN_CENTER: {"requirements":{},"minutes":240,"builders":2},
-	BuildingType.Type.QUARRY: {"requirements": {ResourceType.Type.LOG:8,ResourceType.Type.STONE:4},"minutes":180,"builders":2},
-	BuildingType.Type.SAWMILL: {"requirements": {ResourceType.Type.LOG:6,ResourceType.Type.STONE:6},"minutes":240,"builders":2},
-	BuildingType.Type.LUMBERJACK_HUT: {"requirements": {ResourceType.Type.LOG:10},"minutes":180,"builders":2},
-	BuildingType.Type.FOOD: {"requirements": {ResourceType.Type.LOG:6}, "minutes": 240, "builders": 2},
-	BuildingType.Type.STORAGE: {"requirements": {ResourceType.Type.LOG:2,ResourceType.Type.STONE:4,ResourceType.Type.PLANK:6}, "minutes": 240, "builders": 2},
-	BuildingType.Type.GATHERER_HUT: {"requirements": {ResourceType.Type.LOG:6}, "minutes": 180, "builders": 2},
-	BuildingType.Type.HOME: {"requirements": {ResourceType.Type.LOG:8,ResourceType.Type.STONE:2}, "minutes": 180, "builders": 2},
+	BuildingType.Type.QUARRY: {"requirements": {ResourceType.Type.LOG:2,ResourceType.Type.STONE:3,ResourceType.Type.STRAW:4},"minutes":180,"builders":2},
+	BuildingType.Type.SAWMILL: {"requirements": {ResourceType.Type.LOG:8,ResourceType.Type.STONE:4,ResourceType.Type.STRAW:4},"minutes":240,"builders":2},
+	BuildingType.Type.LUMBERJACK_HUT: {"requirements": {ResourceType.Type.LOG:8,ResourceType.Type.STRAW:4},"minutes":180,"builders":2},
+	BuildingType.Type.FOOD: {"requirements": {ResourceType.Type.LOG:4,ResourceType.Type.STONE:2,ResourceType.Type.CLAY:1,ResourceType.Type.STRAW:4}, "minutes": 240, "builders": 2},
+	BuildingType.Type.STORAGE: {"requirements": {ResourceType.Type.LOG:8,ResourceType.Type.STONE:4,ResourceType.Type.STRAW:4}, "minutes": 240, "builders": 2},
+	BuildingType.Type.GATHERER_HUT: {"requirements": {ResourceType.Type.LOG:6,ResourceType.Type.STONE:1,ResourceType.Type.STRAW:4}, "minutes": 180, "builders": 2},
+	BuildingType.Type.HOME: {"requirements": {ResourceType.Type.LOG:6,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:4}, "minutes": 180, "builders": 2},
 }
 # Explicit 3D physical area in build cells; size remains the shared logical footprint in simulation coordinates.
 const FOOTPRINT_CELLS = {
 	BuildingType.Type.GAZEBO: Vector2i(6,6),
 	BuildingType.Type.FLOWERBED: Vector2i(2,2),
-	BuildingType.Type.CLAY_HUT: Vector2i(12,8),
+	BuildingType.Type.CLAY_HUT: Vector2i(8,6),
 	BuildingType.Type.STONEMASON_WORKSHOP: Vector2i(12,8),
 	BuildingType.Type.POTTERY_WORKSHOP: Vector2i(12,8),
 	BuildingType.Type.WELL: Vector2i(6,4),
@@ -39,14 +39,14 @@ const FOOTPRINT_CELLS = {
 	BuildingType.Type.WEAVER_WORKSHOP: Vector2i(12,8),
 	BuildingType.Type.TAILOR_WORKSHOP: Vector2i(12,8),
 	BuildingType.Type.SHEPHERD_HUT: Vector2i(12,8),
-	BuildingType.Type.QUARRY: Vector2i(12,8),
+	BuildingType.Type.QUARRY: Vector2i(8,6),
 	BuildingType.Type.TOWN_CENTER: Vector2i(16,12),
 	BuildingType.Type.SAWMILL: Vector2i(12,8),
 	BuildingType.Type.LUMBERJACK_HUT: Vector2i(8,6),
 	BuildingType.Type.HOME: Vector2i(6, 4),
 	BuildingType.Type.STORAGE: Vector2i(12, 8),
 	BuildingType.Type.FOOD: Vector2i(12, 8),
-	BuildingType.Type.GATHERER_HUT: Vector2i(12, 8),
+	BuildingType.Type.GATHERER_HUT: Vector2i(8,6),
 }
 # External haul policy is independent from ResourceContainer storage/direct deposits.
 const LOGISTICS_FLOW = {
@@ -108,95 +108,94 @@ const LOGISTICS_FLOW = {
 const Stage = preload("res://scripts/construction_stage.gd")
 const CONSTRUCTION_STAGES = {
 	BuildingType.Type.GAZEBO: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:2},30,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},40,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},50,&"complete"],
+		[&"step_1","Каркас",{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:2},70,&"frame"],
+		[&"step_2","Крыша",{ResourceType.Type.STRAW:4},50,&"complete"],
 	],
 	BuildingType.Type.FLOWERBED: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:1},10,&"base"],
-		[&"step_2","Завершение",{ResourceType.Type.PLANK:1},20,&"complete"],
+		[&"step_1","Обустройство",{ResourceType.Type.PLANK:1,ResourceType.Type.STONE:1},30,&"complete"],
 	],
 	BuildingType.Type.FOOD: [
-		[&"step_1","Основание",{ResourceType.Type.LOG:2},60,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:2},100,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:2},80,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},60,&"base"],
+		[&"step_2","Каркас и очаг",{ResourceType.Type.LOG:4,ResourceType.Type.CLAY:1},100,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},80,&"complete"],
 	],
 	BuildingType.Type.STORAGE: [
 		[&"step_1","Основание",{ResourceType.Type.STONE:4},60,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:2},100,&"frame"],
-		[&"step_3","Стены и завершение",{ResourceType.Type.PLANK:6},80,&"complete"],
+		[&"step_2","Каркас и стены",{ResourceType.Type.LOG:8},100,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},80,&"complete"],
 	],
 	BuildingType.Type.GATHERER_HUT: [
-		[&"step_1","Основание",{ResourceType.Type.LOG:2},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:2},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:2},60,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.LOG:2,ResourceType.Type.STONE:1},45,&"base"],
+		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.HOME: [
 		[&"step_1","Основание",{ResourceType.Type.STONE:2},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:4},60,&"complete"],
+		[&"step_2","Каркас и стены",{ResourceType.Type.LOG:6},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.LUMBERJACK_HUT: [
-		[&"step_1","Основание",{ResourceType.Type.LOG:3},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:3},60,&"complete"],
+		[&"step_1","Деревянное основание",{ResourceType.Type.LOG:2},45,&"base"],
+		[&"step_2","Каркас",{ResourceType.Type.LOG:6},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.SAWMILL: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:6},60,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:3},100,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:3},80,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:4},60,&"base"],
+		[&"step_2","Каркас и рабочее место",{ResourceType.Type.LOG:8},100,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},80,&"complete"],
 	],
 	BuildingType.Type.TOWN_CENTER: [
 		[&"step_1","Восстановление конструкции",{},240,&"complete"],
 	],
 	BuildingType.Type.QUARRY: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:4},60,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:3},45,&"base"],
+		[&"step_2","Каркас",{ResourceType.Type.LOG:2},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.CLAY_HUT: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},45,&"base"],
 		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.LOG:4},60,&"complete"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.SHEPHERD_HUT: [
 		[&"step_1","Основание",{ResourceType.Type.LOG:2},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:2},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},60,&"complete"],
+		[&"step_2","Каркас и обшивка",{ResourceType.Type.LOG:2,ResourceType.Type.PLANK:4},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:8},60,&"complete"],
 	],
 	BuildingType.Type.WEAVER_WORKSHOP: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},60,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},45,&"base"],
+		[&"step_2","Каркас и обшивка",{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:8},60,&"complete"],
 	],
 	BuildingType.Type.STONEMASON_WORKSHOP: [
 		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},60,&"complete"],
+		[&"step_2","Каркас и обшивка",{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:4},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:8},60,&"complete"],
 	],
 	BuildingType.Type.POTTERY_WORKSHOP: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},60,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},45,&"base"],
+		[&"step_2","Каркас и обшивка",{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:4},75,&"frame"],
+		[&"step_3","Печь и отделка",{ResourceType.Type.CLAY:4},60,&"complete"],
 	],
 	BuildingType.Type.TAILOR_WORKSHOP: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},60,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:6},100,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:8},80,&"complete"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},60,&"base"],
+		[&"step_2","Каркас и обшивка",{ResourceType.Type.LOG:6,ResourceType.Type.PLANK:5},100,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:8},80,&"complete"],
 	],
 	BuildingType.Type.FARM: [
-		[&"step_1","Основание",{ResourceType.Type.STONE:4},60,&"base"],
+		[&"step_1","Основание",{ResourceType.Type.STONE:2},60,&"base"],
 		[&"step_2","Каркас",{ResourceType.Type.LOG:6},100,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:8},80,&"complete"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:6},80,&"complete"],
 	],
 	BuildingType.Type.WINDMILL: [
 		[&"step_1","Основание",{ResourceType.Type.STONE:4},45,&"base"],
-		[&"step_2","Каркас",{ResourceType.Type.LOG:4},75,&"frame"],
-		[&"step_3","Завершение",{ResourceType.Type.PLANK:6},60,&"complete"],
+		[&"step_2","Каркас и оборудование",{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:5},75,&"frame"],
+		[&"step_3","Кровля",{ResourceType.Type.STRAW:4},60,&"complete"],
 	],
 	BuildingType.Type.WELL: [
-		[&"step_1","Каменное основание",{ResourceType.Type.STONE:4},60,&"base"],
-		[&"step_2","Навес и завершение",{ResourceType.Type.LOG:4},60,&"complete"],
+		[&"step_1","Копка шахты",{},60,&"base"],
+		[&"step_2","Укрепление стенок",{ResourceType.Type.STONE:4},40,&"frame"],
+		[&"step_3","Надстройка",{ResourceType.Type.LOG:4},20,&"complete"],
 	],
 }
 var construction_stages: Array[Stage] = []
@@ -236,7 +235,7 @@ var player_buildable := true
 func _init(type_id: StringName, category: BuildingType.Type, label: String, footprint_size: Vector2, requirements: Dictionary = {}, work_minutes: int = 0, builder_limit: int = 0, resident_capacity: int = 0) -> void:
 	id = type_id
 	type = category
-	porter_capacity = 0 if category in [BuildingType.Type.HOME,BuildingType.Type.WELL,BuildingType.Type.GAZEBO,BuildingType.Type.FLOWERBED] else (2 if category in [BuildingType.Type.STORAGE,BuildingType.Type.TOWN_CENTER] else 1)
+	porter_capacity = 0 if category in [BuildingType.Type.HOME,BuildingType.Type.WELL,BuildingType.Type.GAZEBO,BuildingType.Type.FLOWERBED,BuildingType.Type.GATHERER_HUT] else (2 if category in [BuildingType.Type.STORAGE,BuildingType.Type.TOWN_CENTER] else 1)
 	logistics_flow = LOGISTICS_FLOW.get(category,{}).duplicate(true)
 	footprint_cells = FOOTPRINT_CELLS[category]
 	display_name = label
@@ -346,9 +345,9 @@ static func for_type(category: BuildingType.Type, label: String = ""):
 		result.production_recipes.append(Recipe.new({ResourceType.Type.LOG:1},{ResourceType.Type.PLANK:1},Balance.SAWMILL_WORK_MINUTES,&"sawmill_plank"))
 	if category in [BuildingType.Type.FOOD,BuildingType.Type.LUMBERJACK_HUT]:
 		var upgrade=preload("res://scripts/building_upgrade.gd").new()
-		upgrade.construction_requirements={ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE:2}
+		upgrade.construction_requirements={ResourceType.Type.LOG:4,ResourceType.Type.PLANK:6,ResourceType.Type.STONE_BRICK:2}
 		upgrade.construction_stages.assign([
-			Stage.new(&"prepare","Подготовка",{ResourceType.Type.STONE:2},40,&"base"),
+			Stage.new(&"prepare","Укрепление основания",{ResourceType.Type.STONE_BRICK:2},40,&"base"),
 			Stage.new(&"structure","Конструкция",{ResourceType.Type.LOG:4},60,&"frame"),
 			Stage.new(&"finish","Завершение",{ResourceType.Type.PLANK:6},80,&"complete")])
 		upgrade.worker_capacity=result.worker_capacity+(1 if category==BuildingType.Type.LUMBERJACK_HUT else 0)

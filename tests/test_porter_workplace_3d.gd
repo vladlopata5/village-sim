@@ -28,6 +28,8 @@ func quiet(actor: Node) -> void:
 func fixture() -> Dictionary:
 	var world = load("res://scenes/main_3d.tscn").instantiate()
 	root.add_child(world)
+	# Isolate workplace logistics from the authored map's new water cells.
+	world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS)
 	world.game_time.set_process(false)
 	world.game_logger.console_enabled=false
 	world.social_events.enabled=false
@@ -193,9 +195,11 @@ func run() -> void:
 	await finish(self_flow,gatherer,food_job)
 	check(food_job.state==Job.State.COMPLETED and gathering_place.resources.get_amount(R.MUSHROOM)==4,"Canonical Gatherer physical self-export preserved")
 	self_flow.world.free()
-	# Existing interactions expose both roles, and refuse full staffing at click time.
+	# Gatherer has no own Porter; mixed-role workplaces still recheck capacity.
 	var f := fixture()
-	var hut = f.places[BT.GATHERER_HUT]
+	var gather_options: Array=f.world.interactions.get_interactions([f.other.data.id],f.places[BT.GATHERER_HUT].id)
+	check(gather_options.any(func(option):return option.id==&"employment" and option.enabled) and not gather_options.any(func(option):return option.id==&"porter_employment"),"Gatherer management has no fictional own Porter role")
+	var hut = f.places[BT.SAWMILL]
 	var options: Array = f.world.interactions.get_interactions([f.other.data.id],hut.id)
 	check(options.any(func(option): return option.id==&"employment" and option.enabled) and options.any(func(option): return option.id==&"porter_employment" and option.enabled),"Minimal UI exposes distinct production and Porter management")
 	var porter_option = options.filter(func(option): return option.id==&"porter_employment")[0]
@@ -203,7 +207,7 @@ func run() -> void:
 	check(not f.world.interactions.execute([f.actor.data.id],porter_option),"Click-time recheck rejects stale free-place option")
 	f.world.resident_selection.select(f.other.data)
 	check(f.world.resident_card_view().work_place_label.text.contains(hut.display_name),"ResidentCard current assignment")
-	await capture(f,"gatherer-staff-categories",hut)
+	await capture(f,"sawmill-staff-categories",hut)
 	f.world.resident_selection.select(f.other.data)
 	f.world.player_control.clear_work_assignment(f.other.data.id)
 	check(f.world.resident_card_view().work_place_label.text.contains("Носильщик без рабочего места"),"Visible unassigned Porter status")

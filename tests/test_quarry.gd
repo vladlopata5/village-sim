@@ -56,9 +56,9 @@ func run() -> void:
 	var miner = world.resident_runtimes[3]
 	var controller = miner.get_node("Miner")
 	var definition = Definition.for_type(BT.QUARRY)
-	check(definition.construction_requirements=={R.LOG:8,R.STONE:4} and definition.construction_work_required==180 and definition.max_builders==2,"Quarry approved mixed recipe/work/builders")
+	check(definition.construction_requirements=={R.LOG:2,R.STONE:3,R.STRAW:4} and definition.construction_work_required==180 and definition.max_builders==2,"Quarry approved mixed recipe/work/builders")
 	check(definition.worker_capacity==1 and definition.work_radius==15 and definition.local_resource_capacity==12,"Quarry worker/radius/buffer")
-	check(definition.footprint_cells==Vector2i(12,8) and definition.allows_internal_import(R.STONE) and not definition.allows_external_import(R.STONE) and definition.allows_external_export(R.STONE),"Footprint and separate policies")
+	check(definition.footprint_cells==Vector2i(8,6) and definition.allows_internal_import(R.STONE) and not definition.allows_external_import(R.STONE) and definition.allows_external_export(R.STONE),"Footprint and separate policies")
 	var layout = preload("res://scripts/world_3d/building_layouts_3d.gd").create(definition)
 	check(preload("res://scripts/world_3d/building_layouts_3d.gd").validate(layout,definition),"Authored worker/courier/entrance/construction slots valid")
 	layout.free()
@@ -103,6 +103,18 @@ func run() -> void:
 			check(world._request_work(porter),"Local Porter claims real extraction output")
 			walk(porter); world.game_time.debug_skip_minutes(10)
 			walk(porter); world.game_time.debug_skip_minutes(10)
+	# The approved roof uses the existing free mowing route, before any farm.
+	check(world.player_control.assign_profession(porter.data.id,P.FARMER),"Free farmer supplies Quarry roof")
+	var grass_area=world.work_areas.create(C.to_sim(Vector3(24,0,12)),C.length_to_sim(4))
+	check(world.player_control.assign_work_area(porter.data.id,grass_area.id),"Personal mowing area near construction")
+	var trample_chance: float=world.roads.chance;world.roads.chance=0.0
+	for cycle in 4:
+		world.game_time.total_minutes=420
+		check(world._request_work(porter),"Ordinary free mowing supplies Straw")
+		preload("res://tests/residents_ui_fixture.gd").walk(world,porter)
+		world.game_time.debug_skip_minutes(Balance.GRASS_MOW_MINUTES)
+	world.roads.chance=trample_chance
+	check(Stacks.total(world.ground_resources,R.STRAW)==4,"Four actual mows, no artificial materials")
 	var builder = world.resident_runtimes[1]
 	world.game_time.total_minutes=420
 	world.player_control.assign_profession(builder.data.id,P.BUILDER)
@@ -111,7 +123,7 @@ func run() -> void:
 	for step in range(16000):
 		preload("res://tests/handling_test_step.gd").move_3d(builder,0.05)
 		if builder.builder.phase==Builder.Phase.BUILDING: break
-	check(quarry.get_delivered_amount(R.LOG)==0 and quarry.get_delivered_amount(R.STONE)==4,"First stage receives only extracted stone before timber demand")
+	check(quarry.get_delivered_amount(R.LOG)==0 and quarry.get_delivered_amount(R.STONE)==3,"First stage receives only extracted stone before timber demand")
 	for task in range(80):
 		if quarry.is_built():break
 		if builder.builder.phase==Builder.Phase.NONE:check(builder.builder.request_work(),"Ordinary request resumes staged Quarry")
@@ -123,7 +135,7 @@ func run() -> void:
 			for step in range(16000):
 				if builder.builder.phase!=old_phase:break
 				preload("res://tests/handling_test_step.gd").move_3d(builder,.05)
-	check(quarry.get_delivered_amount(R.LOG)==8 and quarry.get_delivered_amount(R.STONE)==4,"All extracted LOG and STONE physically delivered across stages")
+	check(quarry.construction_delivered=={R.LOG:2,R.STONE:3,R.STRAW:4},"All actual LOG, STONE and mown Straw physically delivered across stages")
 	check(quarry.is_built() and quarry.construction_progress==180,"Existing incremental construction completes Quarry")
 	check(quarry.resources.get_capacity(R.STONE)==12 and world.logistics._buildings.get(quarry.id)==quarry,"Built activation creates normal buffer and registry")
 	clear(miner)
@@ -159,6 +171,7 @@ func run() -> void:
 	world.game_time.debug_skip_minutes(10)
 	check(collect.state==Job.State.COMPLETED and quarry.resources.get_amount(R.STONE)==1 and miner.view._marker==null,"Unload commits and exits portal")
 	quarry.resources.add(R.STONE,11)
+	var stored_stone_before_export: int=world.warehouse_data.resources.get_amount(R.STONE)
 	check(controller.best_task().kind==&"EXPORT" and controller.best_target().is_empty(),"Full buffer suppresses MINE and selects EXPORT")
 	check(controller.has_work() and controller.request_work(),"Generic worker STONE export starts")
 	var export_job = world.logistics.get_job(miner.data.id)
@@ -168,7 +181,7 @@ func run() -> void:
 	world.player_control.assign_work_area(miner.data.id,area.id)
 	walk(miner)
 	world.game_time.debug_skip_minutes(10)
-	check(export_job.state==Job.State.COMPLETED and world.warehouse_data.resources.get_amount(R.STONE)==1,"Captured EXPORT delivers to Town Center after reassignment")
+	check(export_job.state==Job.State.COMPLETED and world.warehouse_data.resources.get_amount(R.STONE)==stored_stone_before_export+1,"Captured EXPORT delivers one more stone to Town Center after reassignment")
 	check(quarry.resources.get_amount(R.STONE)==11,"EXPORT freed one place")
 	world.player_control.assign_workplace(miner.data.id,quarry.id)
 	check(controller.best_task().kind==&"MINE","Mining resumes after freeing room")

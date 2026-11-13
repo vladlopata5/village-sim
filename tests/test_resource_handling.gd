@@ -68,6 +68,8 @@ func run() -> void:
 	check(not timer.advance(300),"Cancellation consumes timer")
 	world=load("res://scenes/main_3d.tscn").instantiate()
 	root.add_child(world)
+	# Synthetic handling targets below require a dry placement canvas.
+	world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS)
 	world.game_time.set_process(false)
 	world.game_time.total_minutes=420
 	world.game_logger.console_enabled=false

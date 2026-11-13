@@ -7,7 +7,7 @@ func run() -> void:
 	for type in [T.GAZEBO,T.FLOWERBED]:
 		var definition=D.for_type(type);var pavilion: bool=type==T.GAZEBO
 		check(definition.footprint_cells==(Vector2i(6,6) if pavilion else Vector2i(2,2)),"Approved3x3/1x1m footprints")
-		check(definition.construction_requirements==({R.LOG:4,R.PLANK:6,R.STONE:2} if pavilion else {R.PLANK:1,R.STONE:1}) and definition.construction_work_required==(120 if pavilion else 30) and definition.validate_construction_stages(),"Exact B1 cost and finite stages")
+		check(definition.construction_requirements==({R.LOG:4,R.PLANK:2,R.STRAW:4} if pavilion else {R.PLANK:1,R.STONE:1}) and definition.construction_work_required==(120 if pavilion else 30) and definition.validate_construction_stages(),"Exact B1 cost and finite stages")
 		check(definition.worker_capacity==0 and definition.porter_capacity==0 and definition.worker_profession==P.NONE and definition.production_recipes.is_empty() and definition.consumable_definitions.is_empty() and definition.resource_capacities.is_empty() and definition.upgrades.is_empty(),"No permanent jobs, stocks, recipes, consumables, or upgrades")
 		check(definition.visitor_capacity==(4 if pavilion else 0),"Only gazebo has four visitors")
 		var layout=preload("res://scripts/world_3d/building_layouts_3d.gd").create(definition)

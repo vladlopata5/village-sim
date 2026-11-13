@@ -130,7 +130,7 @@ func outgoing_and_total_refund() -> void:
 	await drive(world,hut,builders)
 	check(hut.state==B.State.REMOVED and world.demolition_results.has(hut.id),"Real builders remove improved entity without leftover project")
 	var receipt: Dictionary=world.demolition_results[hut.id]
-	check(receipt.placed.get(R.LOG,0)==8 and receipt.placed.get(R.PLANK,0)==3 and receipt.placed.get(R.STONE,0)==1 and receipt.discarded.values().all(func(amount):return amount==0),"Refund is floor((base+completed upgrade)/2) per resource plus the one physical stored log")
+	check(receipt.placed.get(R.LOG,0)==7 and receipt.placed.get(R.PLANK,0)==3 and receipt.placed.get(R.STRAW,0)==2 and receipt.placed.get(R.STONE_BRICK,0)==1 and receipt.discarded.values().all(func(amount):return amount==0),"Refund is floor((base+completed upgrade)/2) per resource plus the one physical stored log")
 	world.free();await process_frame
 
 func ordinary_discard_policy() -> void:

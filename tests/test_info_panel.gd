@@ -140,7 +140,7 @@ func run() -> void:
 	selection.clear()
 	var count_before: int=world.buildings.size()
 	check(panel.show_type_preview(Def.for_type(Types.SAWMILL)),"Standalone real definition preview available")
-	check(panel.preview.get_node("Footprint").text.contains("12 × 8") and panel.preview.get_node("Materials").text.contains("Камень: 6") and world.buildings.size()==count_before and selection.selected_entity==null,"Preview from definition footprint/recipe, no BuildingInstance/selection created")
+	check(panel.preview.get_node("Footprint").text.contains("12 × 8") and panel.preview.get_node("Materials").text.contains("Камень: 4") and panel.preview.get_node("Materials").text.contains("Солома: 4") and world.buildings.size()==count_before and selection.selected_entity==null,"Preview from approved definition footprint/recipe, no BuildingInstance/selection created")
 	panel.clear_type_preview()
 	check(panel.day_summary.visible,"Clearing preview returns to day")
 	selection.select(b)

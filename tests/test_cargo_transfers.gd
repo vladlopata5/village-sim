@@ -86,7 +86,7 @@ func run() -> void:
 		actor.view.set_physics_process(false)
 		for need in actor.data.needs.values():need.value=0;need.base_weight=0
 	await physics_frame
-	var result: Dictionary=world.debug_spawn.spawn_building(Vector3(20,0,-20),D.for_type(T.FOOD))
+	var result: Dictionary=world.debug_spawn.spawn_building(Vector3(20,0,20),D.for_type(T.FOOD))
 	check(result.ok,"Real destination fixture")
 	var dest: RefCounted=result.objects[0]
 	var actor=world.resident_runtimes[0]

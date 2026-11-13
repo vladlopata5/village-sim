@@ -49,7 +49,7 @@ func domain_upgrade() -> void:
 	home.construction_changed.disconnect(callback)
 func supply(world: Node,site: RefCounted) -> void:
 	# The real warehouse must grant a quota to this new construction good.
-	check(world.warehouse_data.resources.set_category_quota(C.PLANK,40) and world.warehouse_data.resources.set_category_quota(C.BRICK,10),"Test warehouse allocates clay-brick capacity without changing balance")
+	check(world.warehouse_data.resources.set_category_quotas({C.PLANK:30,C.BRICK:10,C.STRAW:10}),"Test warehouse admits base roof and additional clay bricks without changing balance")
 	for resource in site.construction_definition().construction_requirements:
 		check(world.warehouse_data.resources.add(resource,site.get_required_amount(resource)),"Exact construction stock added through ordinary capacity checks")
 func admit(world: Node,home: RefCounted,unit: RefCounted,person: RefCounted) -> bool:

@@ -43,6 +43,7 @@ func run() -> void:
 	var rendered: bool="--rendered" in OS.get_cmdline_user_args()
 	var world=load("res://scenes/main_3d.tscn").instantiate()
 	root.add_child(world)
+	world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS) # Dry UI placement fixture.
 	world.game_time.set_process(false)
 	world.game_logger.console_enabled=false
 	world.social_events.enabled=false

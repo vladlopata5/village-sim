@@ -1,9 +1,12 @@
 extends RefCounted
 const Types=preload("res://scripts/building_type.gd").Type
 const Definition=preload("res://scripts/building_definition.gd")
-static func create(tree: SceneTree) -> Node:
+static func create(tree: SceneTree, authored_map: bool = false) -> Node:
 	var world=load("res://scenes/main_3d.tscn").instantiate()
 	tree.root.add_child(world)
+	# UI/production fixtures need a dry placement canvas; map integration opts in.
+	if not authored_map:
+		world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS)
 	world.game_time.set_process(false)
 	world.game_time.total_minutes=420
 	world.game_logger.console_enabled=false

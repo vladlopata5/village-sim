@@ -161,9 +161,10 @@ func run() -> void:
 		check(camera.global_transform==before and camera.get_zoom_distance()==zoom,"UI/placement/rotation/road/selection preserve camera")
 		# Actual Ground sources, physical pickup/handling/delivery and Builder cycles.
 		if resolution.x==1920:
-			var logs: Dictionary=world.debug_spawn.spawn_resources(Vector3(-15,0,8),6,R.LOG)
-			var stones: Dictionary=world.debug_spawn.spawn_resources(Vector3(-15,0,4),6,R.STONE)
-			check(logs.created==6 and stones.created==6,"Normal Debug resource creation, exact Sawmill materials")
+			var logs: Dictionary=world.debug_spawn.spawn_resources(Vector3(-15,0,8),8,R.LOG)
+			var stones: Dictionary=world.debug_spawn.spawn_resources(Vector3(-15,0,4),4,R.STONE)
+			var straw: Dictionary=world.debug_spawn.spawn_resources(Vector3(-18,0,4),4,R.STRAW)
+			check(logs.created==8 and stones.created==4 and straw.created==4,"Normal Debug resource creation, exact Sawmill materials")
 			var builder=world.resident_runtimes[1]
 			check(world.player_control.assign_profession(builder.data.id,P.BUILDER),"Actual Builder assignment")
 			world.resident_selection.select_building(first)
@@ -180,9 +181,9 @@ func run() -> void:
 				world.game_time.debug_skip_minutes(10)
 				if cycle==0: await capture(prefix+"builder_incremental_work")
 				world.game_time.debug_skip_minutes(50)
-			check(first.is_built() and first.construction_delivered=={R.LOG:6,R.STONE:6},"Actual supplied Sawmill completed through Builder work")
+			check(first.is_built() and first.construction_delivered=={R.LOG:8,R.STONE:4,R.STRAW:4},"Actual supplied Sawmill completed through Builder work")
 			check(first.construction_progress==first.definition.construction_work_required,"Required work reached in authoritative BuildingInstance")
-			check(world.ground_resources.drops.is_empty() and builder.data.inventory.amount==0,"No material loss/duplication: twelve Ground units delivered, inventory empty")
+			check(world.ground_resources.drops.is_empty() and builder.data.inventory.amount==0,"No material loss/duplication: sixteen Ground units delivered, inventory empty")
 			check(world.world_locations.get_view(first.id).building_data==first and &"production" in info._tabs,"Same site activates normal built presentation and E2 production tab")
 			await capture(prefix+"sawmill_built")
 		world.free()
