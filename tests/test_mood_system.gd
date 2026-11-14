@@ -182,6 +182,7 @@ func event_cycle() -> void:
 
 func actual_ui() -> void:
 	var world = load("res://scenes/main_3d.tscn").instantiate(); root.add_child(world); world.game_time.set_process(false); world.game_logger.console_enabled = false; world.social_events.enabled = false
+	var history_before: int=world.game_events.chronicle.size()
 	var person: RefCounted = world.residents[0]; person.grammatical_gender = Trait.GrammaticalGender.FEMININE
 	world.resident_selection.select(person); world.game_ui.info_panel.set_expanded(true); world.game_ui.info_panel.select_tab(&"bio")
 	for type in N.values(): person.get_need(type).value = 91
@@ -191,5 +192,5 @@ func actual_ui() -> void:
 	for name in ["Голодная","Измотанная","Одинокая","Скучающая"]: check(card.moodlets_label.text.contains(name), "Real feminine state label: " + name)
 	person.grammatical_gender = Trait.GrammaticalGender.MASCULINE
 	check(card.moodlets_label.text.contains("Голодный") and not card.moodlets_label.text.contains("Голодная"), "Gender switch updates cached display titles")
-	check(world.game_events.chronicle.size() == 0 and person.memories.find().is_empty(), "Need states have no UI-created narrative output")
+	check(world.game_events.chronicle.size() == history_before and person.memories.find().is_empty(), "Need states have no UI-created narrative output")
 	world.free(); await process_frame

@@ -13,6 +13,7 @@ func ui_click(world: Node,control: Control) -> void:
 func run() -> void:
 	root.size=Vector2i(1600,900)
 	var world=F.create(self)
+	F.unlock_for_scenario(world,T.POTTERY_WORKSHOP)
 	var entries: Array=CatalogData.categories()[0].entries
 	for type in [T.CLAY_HUT,T.POTTERY_WORKSHOP]:check(entries.any(func(entry):return entry.definition.type==type),"Both CL1 types present in existing production catalog")
 	check(preload("res://scripts/resident_profession.gd").display_name(P.CLAY_DIGGER)=="Глинокоп" and preload("res://scripts/resident_profession.gd").display_name(P.POTTER)=="Гончар","New roles have explicit localized names")

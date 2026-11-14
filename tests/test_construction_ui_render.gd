@@ -60,6 +60,7 @@ func run() -> void:
 		root.size=resolution
 		world=load("res://scenes/main_3d.tscn").instantiate()
 		root.add_child(world)
+		for type in world.building_unlocks.CONDITIONS.values():preload("res://tests/residents_ui_fixture.gd").unlock_for_scenario(world,type)
 		world.game_time.set_process(false)
 		world.set_process(false)
 		world.set_physics_process(false)

@@ -96,13 +96,14 @@ func atomic_refusals() -> void:
 
 func live_action() -> void:
 	var world = load("res://scenes/main_3d.tscn").instantiate(); root.add_child(world); world.game_time.set_process(false); world.game_logger.console_enabled = false
+	var history_before: int=world.game_events.chronicle.size()
 	var actor: Node = world.resident_runtimes[0]; var other: Node = world.resident_runtimes[1]
 	MoodSetup.set_value(actor.data, 20); actor.data.set_traits([]); other.data.set_traits([])
 	var definition: Dictionary = world.game_events.catalog.definitions_for("social.resolved").filter(func(d): return d.id == "social.rough_conversation")[0]
 	check(world.game_events.catalog.load_data({"definitions":[definition]},world.game_events.facts), "Canonical event catalog")
 	world.game_events.selector.rng = CountingRng.new(); world.game_events.executor.rng = SequenceRng.new(); world.social_events.rng = SocialRng.new(); world.social_events.rng.rolls = [0,0]
 	var event: RefCounted = world.social_events.resolve(actor.data,other.data,SocialResult.Context.CONVERSATION)
-	check(world.game_events.replay(event.confirmed_context().occurrence_id).status == "completed" and world.game_events.chronicle.size() == 1 and actor.data.moodlets.is_active("angry",world.game_time.total_minutes), "Canonical social→event→chronicle/angry pipeline")
+	check(world.game_events.replay(event.confirmed_context().occurrence_id).status == "completed" and world.game_events.chronicle.size() == history_before+1 and actor.data.moodlets.is_active("angry",world.game_time.total_minutes), "Canonical social→event→chronicle/angry pipeline")
 	check(actor.moodlet_actions.collect_actions().any(func(action): return action.id == "VENT_ANGER"), "Quarrel unlocks existing VENT_ANGER with an available real tree")
 	world.free(); await process_frame
 

@@ -2,6 +2,7 @@ extends "res://tests/test_clay_ui.gd"
 func run() -> void:
 	root.size=Vector2i(1600,900)
 	var world=F.create(self)
+	F.unlock_for_scenario(world,T.STONEMASON_WORKSHOP)
 	check(CatalogData.categories()[0].entries.any(func(entry):return entry.definition.type==T.STONEMASON_WORKSHOP),"Workshop in ordinary construction catalog")
 	check(preload("res://scripts/resident_profession.gd").display_name(P.STONEMASON)=="Каменотёс" and P.MINER==6 and P.POTTER==14,"New profession distinct from unchanged miner/potter IDs")
 	world.construction_panel.set_collapsed(false)

@@ -218,6 +218,7 @@ func _finish(successful: bool, reason: String = "") -> void:
 	if _ending or phase==Phase.NONE:return
 	if _mutating:_cancel_pending=true;return
 	_accrue();_ending=true;_mutating=true
+	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(runtime.data)
 	var old_intent:=_intent;var old_identity:=identity;var old_assignment:=assignment
 	var completed_operation: StringName = &""
 	if successful:
@@ -240,6 +241,8 @@ func _finish(successful: bool, reason: String = "") -> void:
 	animal=null;building=null;batch=null
 	if old_assignment!=null:runtime.assignments.finish_capture(old_assignment,successful)
 	if not completed_operation.is_empty(): runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(completed_operation))
+	if world.has_method("_observe_work_result"):
+		world._observe_work_result("wool","%d:%s"%[get_instance_id(),old_identity],runtime.data,int(last_result.get("saved",0)),discoverer)
 	_mutating=false;_ending=false
 	if not reason.is_empty():say(reason)
 	var result_snapshot:=last_result.duplicate()

@@ -242,18 +242,24 @@ func _minute(now: int) -> void:
 		abort()
 		return
 	_mutating = true
+	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(runtime.data)
 	_accrue(now)
+	var output: Variant = null
+	var completed_tree_id := ""
 	var finished := false
 	var completed_operation: StringName = &""
 	if chopping and tree.state==TreeData.State.DEPLETED:
 		var completed = tree
-		complete_tree.call(completed)
+		completed_tree_id=String(completed.id)
+		output=complete_tree.call(completed)
 		completed_operation = &"chop_tree"
 		finished = true
 	elif kind==&"PLANT" and runtime.data.activity==Activity.Type.WORKING and Work.reached(work_minutes,Balance.TREE_PLANTING_MINUTES):
 		if world.forestry_area.complete(runtime.data.id,hut): completed_operation = &"plant_tree"
 		finished = true
 	if not completed_operation.is_empty(): runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(completed_operation))
+	if output is Dictionary and world!=null and world.has_method("_observe_work_result"):
+		world._observe_work_result("log",completed_tree_id+":"+str(tree.get_instance_id()),runtime.data,int(output.get("placed",0))+int(output.get("discarded",0)),discoverer)
 	_mutating = false
 	if finished: _finish()
 	elif _interrupt_pending: abort(false)

@@ -12,6 +12,10 @@ var _growth_factors: Dictionary = {}
 var _numeric_minute := -1
 var _next_numeric_change := -1
 var _mood_offset := 0.0
+var _xp_chance := 0.0
+func xp_double_chance() -> float:
+	_ensure_numeric(current_minute())
+	return _xp_chance
 var _observed_minute := 0
 var _clock: WeakRef
 
@@ -61,15 +65,17 @@ func _ensure_numeric(minute: int) -> void:
 	if _numeric_dirty or minute<_numeric_minute or (_next_numeric_change>=0 and minute>=_next_numeric_change): _rebuild_numeric_cache(minute)
 
 func _rebuild_numeric_cache(minute: int) -> void:
+	var previous_xp:=_xp_chance
 	var previous_factors := _growth_factors
 	var previous_mood := Modifiers.mood_from_offset(_mood_offset)
 	var state := Modifiers.moodlet_numeric_state(_entries.values(),minute)
 	_growth_factors=state.factors
 	_mood_offset=state.mood_offset
+	_xp_chance=state.xp_chance
 	_next_numeric_change=state.next_change
 	_numeric_minute=minute
 	_numeric_dirty=false
-	if previous_factors != _growth_factors or previous_mood != Modifiers.mood_from_offset(_mood_offset): modifiers_changed.emit()
+	if previous_xp != _xp_chance or previous_factors != _growth_factors or previous_mood != Modifiers.mood_from_offset(_mood_offset): modifiers_changed.emit()
 
 func _update_next_expiry() -> void:
 	_next_expiry_minute = -1

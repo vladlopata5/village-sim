@@ -77,7 +77,7 @@ func chain() -> void:
 	for actor in world.resident_runtimes:actor.data.set_traits([]) # This chain tests original 30/60-minute recipes.
 	fuel(kitchen)
 	var farmer=world.resident_runtimes[0];var miller=world.resident_runtimes[1];var cook=world.resident_runtimes[2];var consumer=world.resident_runtimes[3]
-	check(world.warehouse_data.resources.get_amount(R.WHEAT)==10 and world.warehouse_data.resources.get_amount(R.FOOD)==20 and world.warehouse_data.resources.get_amount(R.PLANK)==0,"New-game stocks unchanged; no flour/bread")
+	check(world.warehouse_data.resources.get_amount(R.WHEAT)==0 and world.warehouse_data.resources.get_amount(R.FOOD)==20 and world.warehouse_data.resources.get_amount(R.PLANK)==0,"New-game stock has no starting grain/flour/bread")
 	for pair in [[farmer,farm,P.FARMER],[miller,mill,P.MILLER],[cook,kitchen,P.COOK]]:check(world.player_control.assign_workplace(pair[0].data.id,pair[1].id,pair[2]),"Assign bread-chain producer")
 	farm.set_stock_target(R.WHEAT,0);farm.resources.add(R.WHEAT,1)
 	for index in 5:if not field_work(world,farmer):world.free();return
@@ -226,6 +226,7 @@ func run() -> void:
 func bread_construction() -> void:
 	for type in [T.WINDMILL,T.FOOD]:
 		var world=F.create(self)
+		F.unlock_for_scenario(world,type)
 		world.placement.select(D.for_type(type));world.placement.update_world_position(Vector3(-10,0,16))
 		var site=world.placement.confirm()
 		check(site!=null and not site.is_built() and not world.player_control.assign_workplace(world.residents[0].id,site.id),"Real placement creates nonoperational construction site")

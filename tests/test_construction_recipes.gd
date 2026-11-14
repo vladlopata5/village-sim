@@ -31,6 +31,7 @@ func fixture() -> Node:
 			need.base_weight = 0
 	return world
 func place(world: Node, category: int):
+	preload("res://tests/residents_ui_fixture.gd").unlock_for_scenario(world,category)
 	world.placement.select(Def.for_type(category))
 	world.placement.update_world_position(Vector3(-10,0,16))
 	return world.placement.confirm()

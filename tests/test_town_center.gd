@@ -33,7 +33,7 @@ func run() -> void:
 	check(world.buildings.size()==1 and center.type==Types.TOWN_CENTER and center.is_built(),"Exactly one BUILT Town Center replaces all starter infrastructure")
 	check(world.residents.size()==4 and world.trees.size()>0,"Residents and forest retained")
 	check(center.definition.is_storage and center.definition.fallback_housing_capacity==10,"Data-driven storage and fallback capacity")
-	check(center.resources.get_amount(Resources.PLANK)==0 and center.resources.get_amount(Resources.WHEAT)==10 and center.resources.get_amount(Resources.FOOD)==20 and center.resources.get_amount(Resources.LOG)==0,"Initial stock 0 PLANK / 10 WHEAT / 20 FOOD / 0 LOG")
+	check(center.resources.get_amount(Resources.PLANK)==0 and center.resources.get_amount(Resources.WHEAT)==0 and center.resources.get_amount(Resources.FOOD)==20 and center.resources.get_amount(Resources.LOG)==0,"Initial stock 0 PLANK / 0 WHEAT / 20 FOOD / 0 LOG")
 	for resource in Resources.values():
 		check(center.resources.get_capacity(resource)==Balance.TOWN_CENTER_CATEGORY_QUOTAS.get(preload("res://scripts/resource_catalog.gd").get_category(resource),0) and center.definition.allows_external_import(resource)==(resource!=Resources.WATER) and center.definition.allows_external_export(resource)==(resource!=Resources.WATER),"All current resources have approved quotas or zero unallocated quota and external policies")
 	check(center.resources.is_warehouse() and center.resources.shared_capacity==100,"Town Center opts into shared warehouse capacity")

@@ -70,8 +70,9 @@ func selection_and_capture() -> void:
 	check(not f.world.interactions.get_interactions([runtime.data.id],f.sheep.data.id).any(func(o):return o.id==&"capture_sheep" and o.enabled),"Domestic sheep has no enabled wild capture")
 	dispose(f)
 	f=fixture();f.world.player_control.clear_work_assignment(f.runtime.data.id)
+	var messages_before: int=f.world.social_feed.messages.size()
 	var invalid=A.new(&"",f.runtime.data.id,A.CAPTURE_SHEEP,f.sheep.data.id)
-	check(not f.runtime.assignments.add(invalid) and f.world.social_feed.messages.size()==1 and "некуда" in f.world.social_feed.messages[0].text,"Missing hut rejects request with character SocialFeed message")
+	check(not f.runtime.assignments.add(invalid) and f.world.social_feed.messages.size()==messages_before+1 and "некуда" in f.world.social_feed.messages[-1].text,"Missing hut rejects request with character SocialFeed message")
 	dispose(f)
 func cancellations() -> void:
 	for stage in [Phase.APPROACH,Phase.CAPTURING,Phase.ESCORT]:
@@ -122,6 +123,7 @@ func shearing_and_export() -> void:
 	f.world.game_time.debug_skip_minutes(119)
 	check(f.job.phase==Phase.SHEARING and f.sheep.data.wool_growth==15 and f.hut.resources.get_amount(R.WOOL)==19,"No output before120 work minutes")
 	f.world.game_time.debug_skip_minutes(1)
+	check(f.world.building_unlocks.is_unlocked(T.WEAVER_WORKSHOP),"Actual saved wool opens weaving")
 	check(f.job.phase==Phase.NONE and f.sheep.data.wool_growth==0 and f.hut.resources.get_amount(R.WOOL)==20 and f.job.last_result.saved==1 and f.job.last_result.discarded>=2,"Full shearing resets wool and discards overflow instead of Ground drops")
 	check(f.hut.resources.get_reserved_in(R.WOOL)==0 and f.world.building_uses.inside_count(f.hut.id)==0 and f.sheep.data.operation_id.is_empty(),"Service completion releases physical slots/output reserve")
 	f.job.cancel()
@@ -177,6 +179,7 @@ func partial_interrupts() -> void:
 		check(case_fixture.job.phase==Phase.NONE and data.wool_growth==7 and case_fixture.job.last_result.minutes==60,"Emergency settles exactly60 actual minutes and eight removed levels: "+cause)
 		var expected:=0 if cause=="demolition" else floori(float(potential)/2)
 		check(case_fixture.hut.resources.get_amount(R.WOOL)==expected and case_fixture.hut.resources.get_reserved_in(R.WOOL)==0 and data.operation_id.is_empty(),"Partial output and reservations agree after "+cause)
+		check(case_fixture.world.building_unlocks.is_unlocked(T.WEAVER_WORKSHOP)==(expected>0),"Only saved partial wool opens weaving: "+cause)
 		case_fixture.job.cancel()
 		check(data.wool_growth==7 and case_fixture.hut.resources.get_amount(R.WOOL)==expected and case_fixture.world.building_uses.inside_count(case_fixture.hut.id)==0,"Second cleanup does not repeat settlement or retain slots: "+cause)
 		check(case_fixture.runtime.data.get_skill_xp(preload("res://scripts/skill_type.gd").Type.ANIMAL_HUSBANDRY)==0,"Interrupted shearing yields no XP despite partial output: "+cause)
@@ -189,6 +192,7 @@ func partial_interrupts() -> void:
 	f.world.game_time.debug_skip_minutes(1)
 	check(f.job.phase==Phase.SHEARING and f.job.batch.progress==1 and f.runtime.schedule.keeps_production_action(),"Ordinary night phase retains accepted service")
 	f.world.game_time.debug_skip_minutes(119)
+	check(f.world.building_unlocks.is_unlocked(T.WEAVER_WORKSHOP),"Actual saved wool opens weaving")
 	check(f.job.phase==Phase.NONE and f.sheep.data.wool_growth==0,"Accepted shearing completes after end of working day")
 	dispose(f)
 func simulation_speeds() -> void:

@@ -67,10 +67,10 @@ func efficiency_percent(resident: RefCounted) -> float:
 		percent += Skill.efficiency_percent(resident.get_skill_xp(row.skill)) * row.weight_percent / 100.0
 	return percent
 
-func reward_deltas(resident: RefCounted) -> Dictionary:
+func reward_deltas(resident: RefCounted, multiplier: int = 1) -> Dictionary:
 	var gains: Dictionary = {}
-	if resident == null or not is_valid(): return gains
+	if resident == null or not is_valid() or multiplier not in [1,2]: return gains
 	for row in xp_rewards:
-		var gain := Skill.xp_gain(resident.get_skill_xp(row.skill), row.amount, row.training_cap)
+		var gain := Skill.xp_gain(resident.get_skill_xp(row.skill), mini(row.amount,Balance.MAX_SKILL_XP)*multiplier, row.training_cap)
 		if gain > 0: gains[row.skill] = gain
 	return gains

@@ -11,6 +11,7 @@ const SocialResult = preload("res://scripts/social_event.gd")
 const CandidatePicker = preload("res://scripts/event_candidate_picker.gd")
 signal event_completed(result: Dictionary)
 signal resident_message(resident_id: String, resident_name: String, text: String)
+var building_unlocks: RefCounted
 var enabled := true
 var facts := Facts.new()
 var catalog := Catalog.new()
@@ -51,7 +52,7 @@ func _init() -> void:
 
 func _load_catalogs() -> void:
 	var combined := {"schema_version": 1, "definitions": [], "catalogs": {}}
-	for path in ["res://assets/events/skill_progress.json", "res://assets/events/social_success_envy.json", "res://assets/events/catalog_expansion.json", "res://assets/events/construction_completed.json", "res://assets/events/meal_completed.json", "res://assets/events/social_work_meal.json"]:
+	for path in ["res://assets/events/skill_progress.json", "res://assets/events/social_success_envy.json", "res://assets/events/catalog_expansion.json", "res://assets/events/construction_completed.json", "res://assets/events/meal_completed.json", "res://assets/events/social_work_meal.json", "res://assets/events/building_unlocks.json"]:
 		var parser := JSON.new()
 		if parser.parse(FileAccess.get_file_as_string(path)) != OK:
 			push_error(path + ": " + parser.get_error_message())
@@ -76,6 +77,28 @@ func setup(control: RefCounted, clock: Node, active_guard: Callable) -> void:
 	executor.setup(_control, facts, _active)
 	if not _control.residents_changed.is_connected(_sync_residents): _control.residents_changed.connect(_sync_residents)
 	_sync_residents()
+
+func bind_unlocks(state: RefCounted) -> void:
+	building_unlocks=state;executor.building_unlocks=state
+	state.ready.connect(_on_unlock_ready)
+func _on_unlock_ready(type: int) -> void:
+	var proof: Dictionary=building_unlocks.pending(type)
+	if proof.is_empty():return
+	var person: RefCounted=_control.get_resident(proof.actor.id)
+	if person!=null and person.get_instance_id()!=proof.instance:person=null
+	_enqueue({"trigger":"building.unlock_ready","occurrence_id":proof.occurrence_id,"minute":proof.minute,"actor":proof.actor,"payload":{"building_type":type}},person)
+func _process_unlock(context: Dictionary, source: RefCounted) -> Dictionary:
+	if building_unlocks==null:return {"status":"unconfirmed_unlock"}
+	var proof: Dictionary=building_unlocks.prepare_unlock(context.payload.building_type,context.occurrence_id)
+	if proof.is_empty():return {"status":"unconfirmed_unlock"}
+	# Guaranteed discovery: one definition for this type, no competing story roll.
+	for definition in catalog.definitions_for("building.unlock_ready"):
+		if not definition.enabled or definition.get("params",{}).get("building_type")!=proof.type:continue
+		var selection: Dictionary={"status":"selected","selected":definition,"roles":{"actor":proof.actor},"bindings":{},"main":proof.actor,"tables":catalog.get_tables()}
+		var result:=executor.execute(selection,context,_clock.total_minutes,source,_clock)
+		if result.status=="completed":_completed[context.occurrence_id]=result.duplicate(true)
+		return result
+	return {"status":"no_match"}
 
 func _active(data: RefCounted) -> bool:
 	return data != null and is_inside_tree() and not is_queued_for_deletion() and _control != null and _control.get_resident(data.id) == data and _active_guard.is_valid() and _active_guard.call(data)
@@ -197,6 +220,7 @@ func _enqueue(context: Dictionary, source: RefCounted, other: RefCounted = null,
 	_draining = false
 
 func _process_occurrence(context: Dictionary, source: RefCounted, expected_other: RefCounted = null, candidates: Variant = null) -> Dictionary:
+	if context.trigger=="building.unlock_ready":return _process_unlock(context,source)
 	if not enabled: return {"status": "disabled"}
 	var required_main: Variant = null
 	if candidates != null:

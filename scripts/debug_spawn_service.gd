@@ -68,6 +68,7 @@ func spawn_building(point: Vector3, definition: Definition) -> Dictionary:
 	layout.free()
 	if not valid: return rejected("Некорректная геометрия layout")
 	var validator = preload("res://scripts/world_3d/building_placement_3d.gd").new()
+	validator.debug_ignore_unlocks=true
 	validator.grid=world.build_grid
 	validator.ground_resources=world.ground_resources
 	validator.runtime_blockers=world.runtime_placement_blockers

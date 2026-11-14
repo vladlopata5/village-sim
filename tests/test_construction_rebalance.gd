@@ -1,4 +1,6 @@
 extends "res://tests/test_staged_builder.gd"
+class NoGrain extends RefCounted:
+	func randf() -> float:return 0.99 # Straw/transport scenario excludes discovery rewards.
 const Expected=preload("res://tests/construction_recipe_expectations.gd")
 const Coord=preload("res://scripts/world_3d/world_coordinates.gd")
 const Layouts=preload("res://scripts/world_3d/building_layouts_3d.gd")
@@ -81,6 +83,7 @@ func map_and_clay() -> void:
 func straw_before_farm() -> void:
 	var world=F.create(self); world.roads.chance=0
 	var actor=world.resident_runtimes[0]; var area=world.work_areas.create(Coord.to_sim(Vector3(-10,0,23)),Coord.length_to_sim(4))
+	actor.farmer.grain_rng=NoGrain.new()
 	check(world.player_control.assign_profession(actor.data.id,P.FARMER) and world.player_control.assign_work_area(actor.data.id,area.id),"Free farmer before any farm exists")
 	for cycle in 6:
 		check(actor.farmer.request_work(),"Actual generated grass available in personal region")

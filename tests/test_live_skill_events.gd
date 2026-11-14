@@ -241,8 +241,9 @@ func canonical_diary() -> void:
 	world.social_events.enabled = false
 	var person: RefCounted = world.residents[0]
 	world.resident_selection.select(person)
+	var before_events: int=world.game_events.completed_events().size()
 	person.add_skill_xp(Skill.Type.CONSTRUCTION, 400)
-	check(person.memories.find().size() == 1 and world.game_events.completed_events().size() == 1, "Canonical Main3D is wired to the live event service")
+	check(person.memories.find().size() == 1 and world.game_events.completed_events().size() == before_events+1, "Canonical Main3D is wired to the live event service")
 	check(world.resident_card_view().get_node("%Diary").text.contains(person.memories.find()[0].text), "Existing ResidentCard updates from the new Diary entry without UI changes")
 	var newcomer := Data.new("event-new", "Новый", 25)
 	var runtime: Node = world.register_spawned_resident(newcomer, Vector3(0, 0, -25))

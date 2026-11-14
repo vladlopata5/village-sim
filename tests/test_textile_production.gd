@@ -119,6 +119,7 @@ func physical_chain() -> void:
 func construction_and_demolition() -> void:
 	for type in [T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP]:
 		var world=F.create(self)
+		F.unlock_for_scenario(world,type)
 		world.placement.select(D.for_type(type));world.placement.update_world_position(Vector3(-10,0,16))
 		var site=world.placement.confirm()
 		check(site!=null and not site.is_built() and not world.player_control.assign_workplace(world.residents[0].id,site.id),"Real placement creates nonoperational construction site")

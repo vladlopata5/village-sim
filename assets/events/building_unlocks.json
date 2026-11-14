@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "definitions": [
+    {
+      "schema_version": 1,
+      "id": "building.open.farm",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 11
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} хочет развивать сельское хозяйство. Теперь мы можем построить ферму."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Эй, я могу это посадить, но мне нужно место, где можно хранить урожай!"
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.sawmill",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 5
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} предлагает пилить добытые брёвна. Теперь можно построить лесопилку."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Брёвен уже хватает. Пора пилить доски на лесопилке!"
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.pottery_workshop",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 15
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} предлагает обжигать добытую глину. Открыта гончарная мастерская."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Глины хватает — хочу попробовать обжечь кирпичи!"
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.stonemason_workshop",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 16
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} предлагает обрабатывать добытый камень. Открыта каменотёсная мастерская."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Камень есть. Хочу делать из него ровные блоки!"
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.windmill",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 12
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} {actor.gender:собрал|собрала} первый урожай. Теперь можно построить мельницу."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Урожай есть! Предлагаю построить мельницу и молоть муку."
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.shepherd_hut",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 8
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} {actor.gender:заметил|заметила} дикую овцу. Теперь можно построить хижину пастуха."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Я вижу дикую овцу! Давайте построим хижину пастуха."
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.weaver_workshop",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 9
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} {actor.gender:получил|получила} первую шерсть. Открыта ткацкая мастерская."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Шерсть есть! Хочу попробовать соткать из неё ткань."
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "id": "building.open.tailor_workshop",
+      "revision": 1,
+      "enabled": true,
+      "trigger": "building.unlock_ready",
+      "main_role": "actor",
+      "roles": {
+        "actor": {
+          "type": "resident",
+          "from": "ctx.actor",
+          "active_required": true
+        }
+      },
+      "params": {
+        "building_type": 10
+      },
+      "when": true,
+      "weight": 1,
+      "text": {
+        "chronicle": "{actor.name} {actor.gender:изготовил|изготовила} первую ткань. Открыта швейная мастерская."
+      },
+      "effects": [
+        {
+          "op": "building.unlock"
+        },
+        {
+          "op": "chat.say",
+          "owner": {
+            "role": "actor"
+          },
+          "text": "Ткань готова. Предлагаю открыть швейную мастерскую!"
+        },
+        {
+          "op": "moodlet.add",
+          "owner": {
+            "role": "actor"
+          },
+          "definition": "progress_driver",
+          "duration_minutes": 1440,
+          "context": {
+            "display_name": "Двигатель прогресса"
+          },
+          "modifiers": [
+            {
+              "channel": "mood.offset",
+              "value": 10
+            },
+            {
+              "channel": "xp_double_chance",
+              "chance": 0.5
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

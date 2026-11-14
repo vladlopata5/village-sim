@@ -34,6 +34,7 @@ var _cells: Array=[]
 var _target:=Vector2i.ZERO
 var _intent: RefCounted
 var _seed_reserved:=false
+var grain_rng: RefCounted=RandomNumberGenerator.new()
 var _paid:=false
 var _progress:=0.0
 var _work_rate:=1.0
@@ -42,6 +43,7 @@ var _offer: Dictionary={}
 var _stamp: Array=[]
 func setup(actor: Node, owner_world: Node) -> void:
 	runtime=actor;world=owner_world
+	grain_rng.seed=runtime.data.id.hash() ^ 0x47524149
 	if not world.has_method("_farm_cell_allowed"):return
 	world.game_time.minute_changed.connect(_minute)
 	world.game_time.season_changed.connect(_season)
@@ -260,7 +262,10 @@ func _minute(now: int) -> void:
 	_last_minute=now
 	if not Work.reached(_progress,duration):return
 	_mutating=true
+	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(runtime.data)
+	var operation: String="%d:%s:%s"%[get_instance_id(),_owner,_target]
 	var cell:=_target;var result:=0;var done:=false
+	var grain:=0
 	match _kind:
 		&"MOW_GRASS":
 			done=world.natural_grass.harvest(cell,_owner,_place_straw.bind(cell)); result=1 if done else 0
@@ -270,8 +275,15 @@ func _minute(now: int) -> void:
 			result=world.farm_fields.mow(cell,_owner);done=result>=0
 			if result>0:world.place_ground_resources(R.SHEAF,result,_point(cell))
 	if done:
+		# Roll only for a committed mow; a failed extra placement never retries.
+		if _kind==&"MOW_GRASS" and grain_rng.randf()<0.1:
+			var destination: Variant=world.ground_resources.find_placement(R.WHEAT,cell,Balance.GROUND_WORKER_PLACEMENT_RADIUS,world._ground_cell_allowed,world._ground_cell_reachable.bind(_point(cell)))
+			if destination!=null:grain=int(world.ground_resources.try_place(R.WHEAT,1,destination).placed)
 		_cells.erase(cell)
 		runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(StringName(String(_kind).to_lower())))
+		if grain>0 and world.has_method("_observe_work_result"):world._observe_work_result("grain",operation,runtime.data,grain,discoverer)
+		if _kind==&"MOW" and world.has_method("_observe_work_result"):
+			world._observe_work_result("sheaf",operation,runtime.data,result,discoverer)
 		completed.emit(_kind,cell,result)
 	_mutating=false
 	if not done or _cancel_pending or not _valid():cancel();return

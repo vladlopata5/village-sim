@@ -38,6 +38,7 @@ func place(world: Node, type: int, at: Vector3, built: bool = true):
 	# Synthetic PLANK site isolates shared source competition and cleanup.
 	if not built: definition.construction_requirements = {R.PLANK:10}
 	preload("res://tests/construction_recipe_expectations.gd").single_stage(definition)
+	preload("res://tests/residents_ui_fixture.gd").unlock_for_scenario(world,type)
 	world.placement.select(definition)
 	world.placement.update_world_position(at)
 	var building = world.placement.confirm()

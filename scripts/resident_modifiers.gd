@@ -8,8 +8,12 @@ const WorkRules = preload("res://scripts/work_skill_rules.gd")
 const Need = preload("res://scripts/need_type.gd")
 const NEED_GROWTH_CHANNEL := "need_growth_rate"
 const MOOD_CHANNEL := "mood.offset"
+const XP_CHANNEL := "xp_double_chance"
 
 static func valid_moodlet_modifier(modifier: Dictionary) -> bool:
+	if modifier.get("channel") == XP_CHANNEL:
+		var chance: Variant=modifier.get("chance")
+		return modifier.size()==2 and (chance is int or chance is float) and is_finite(float(chance)) and chance>=0 and chance<=1
 	if modifier.get("channel") == MOOD_CHANNEL:
 		var value: Variant = modifier.get("value")
 		return modifier.size() == 2 and (value is int or value is float) and is_finite(float(value))
@@ -23,14 +27,18 @@ static func moodlet_numeric_state(entries: Array, minute: int) -> Dictionary:
 	var invalid: Dictionary = {}
 	var next_change := -1
 	var offsets: Array[float] = []
+	var xp_chance:=0.0
 	for entry: Dictionary in entries:
-		var numeric: Array = entry.modifiers.filter(func(row):return row.get("channel") in [NEED_GROWTH_CHANNEL,MOOD_CHANNEL] and valid_moodlet_modifier(row))
+		var numeric: Array = entry.modifiers.filter(func(row):return row.get("channel") in [NEED_GROWTH_CHANNEL,MOOD_CHANNEL,XP_CHANNEL] and valid_moodlet_modifier(row))
 		if numeric.is_empty() or (entry.expires_at_minute!=null and minute>=entry.expires_at_minute): continue
 		if minute<entry.created_minute:
 			if next_change<0 or entry.created_minute<next_change: next_change=entry.created_minute
 			continue
 		if entry.expires_at_minute!=null and (next_change<0 or entry.expires_at_minute<next_change): next_change=entry.expires_at_minute
 		for modifier: Dictionary in numeric:
+			if modifier.channel == XP_CHANNEL:
+				xp_chance=maxf(xp_chance,float(modifier.chance))
+				continue
 			if modifier.channel == MOOD_CHANNEL:
 				offsets.append(float(modifier.value))
 				continue
@@ -49,7 +57,7 @@ static func moodlet_numeric_state(entries: Array, minute: int) -> Dictionary:
 		total *= maximum
 	else:
 		for offset in offsets: total += offset
-	return {"factors":factors,"mood_offset":total,"next_change":next_change}
+	return {"factors":factors,"mood_offset":total,"next_change":next_change,"xp_chance":xp_chance}
 
 static func mood_from_offset(offset: float) -> float:
 	return clampf(50.0 + offset, 0.0, 100.0)

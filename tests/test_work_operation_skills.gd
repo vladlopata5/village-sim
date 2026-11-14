@@ -106,6 +106,8 @@ func recipe_cases(xp: int) -> void:
 		check(batch.state == Batch.State.COMPLETED and first.data._skill_xp == before, "Commit survives nested interruption; original owner is not awarded")
 		check(last.data.get_skill_xp(row[2]) == last_xp+row[3] and last.data.get_skill_xp(S.CRAFTING) == last_xp+row[4], "Exactly one multi-skill award to completing worker")
 		for resource in recipe.outputs: check(place.resources.get_amount(resource) == recipe.outputs[resource], "Output quantity is unchanged and does not multiply XP")
+		if row[0]==T.WEAVER_WORKSHOP:
+			check(world.building_unlocks.is_unlocked(T.TAILOR_WORKSHOP) and last.data.moodlets.is_active("progress_driver",world.game_time.total_minutes) and first.data.moodlets.get_entry("progress_driver").is_empty(),"Actual cloth completion opens tailor for final worker after XP")
 		var after: Dictionary = last.data._skill_xp.duplicate()
 		last.recipe_work._on_minute(world.game_time.total_minutes)
 		last.recipe_work.abort(); batch.finish(last.data.id)
@@ -161,5 +163,7 @@ func extraction_cases(xp: int) -> void:
 		check(last.data.get_skill_xp(S.WOODWORKING) == (2 if kind == &"tree" else 0) and last.data.get_skill_xp(S.STONEWORKING) == (2 if kind == &"stone" else 0), "Only approved secondary skill is awarded")
 		last_work._minute(world.game_time.total_minutes)
 		check(last.data.get_skill_xp(primary) == 2508, "Repeated/nested extraction completion cannot award twice")
+		var resource_kind: String="log" if kind==&"tree" else String(kind)
+		check(world.building_unlocks.snapshot().totals.get(resource_kind,0)==(3 if kind==&"tree" else 1),"Actual extraction counted exactly once after nested callbacks")
 		world.free()
 		await process_frame

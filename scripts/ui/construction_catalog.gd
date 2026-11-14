@@ -3,6 +3,12 @@ extends VBoxContainer
 signal definition_selected(definition: RefCounted)
 signal road_selected
 const Data = preload("res://scripts/ui/construction_catalog_data.gd")
+var unlocks = preload("res://scripts/building_unlocks.gd").new()
+func bind_unlocks(state: RefCounted) -> void:
+	if unlocks.unlocked.is_connected(_unlocked):unlocks.unlocked.disconnect(_unlocked)
+	unlocks=state;unlocks.unlocked.connect(_unlocked)
+	if is_node_ready():select_category(category_id)
+func _unlocked(_type: int) -> void:select_category(category_id)
 var categories: Array = Data.categories()
 var category_id: StringName = &"production"
 var category_buttons: Dictionary = {}
@@ -74,10 +80,13 @@ func select_category(id: StringName) -> void:
 	if not category_buttons.has(id): return
 	category_id=id
 	for key in category_buttons: category_buttons[key].set_pressed_no_signal(key==id)
-	for tile in tiles.values(): tile.visible=tile.get_meta("category")==id
+	for entry_id in tiles:
+		var tile: Button=tiles[entry_id]
+		tile.visible=tile.get_meta("category")==id and unlocks.is_unlocked(entries[entry_id].definition.type)
 	_scroll.scroll_vertical=0
 func _activate(id: StringName) -> void:
 	var entry: Dictionary=entries[id]
+	if not unlocks.is_unlocked(entry.definition.type):return
 	if entry.action==&"building": definition_selected.emit(entry.definition)
 	else: road_selected.emit()
 func sync_tool(definition: RefCounted, road_active: bool) -> void:

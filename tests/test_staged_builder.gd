@@ -5,6 +5,7 @@ var transitions: Array=[]
 func observe(world: Node,site: RefCounted,label: String) -> void:
 	if observer.is_valid():await observer.call(world,label,site)
 func place(world: Node,type: int,point: Vector3) -> RefCounted:
+	F.unlock_for_scenario(world,type)
 	world.placement.select(D.for_type(type));world.placement.update_world_position(point)
 	var site=world.placement.confirm()
 	check(site!=null,"Real staged site passes ordinary placement")

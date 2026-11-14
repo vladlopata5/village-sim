@@ -158,11 +158,12 @@ func statistics() -> void:
 
 func actual_card() -> void:
 	var scene=load("res://scenes/main_3d.tscn").instantiate();root.add_child(scene);scene.game_time.set_process(false);scene.game_logger.console_enabled=false
+	var history_before: int=scene.game_events.chronicle.size()
 	var definition: Dictionary=scene.game_events.catalog.definitions_for("social.resolved").filter(func(d):return d.id==ID)[0]
 	check(scene.game_events.catalog.load_data({"definitions":[definition]},scene.game_events.facts),"Canonical service loads production definition")
 	scene.game_events.selector.set_chance("social.resolved",1);scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new();scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[0,0]
 	var a: RefCounted=scene.residents[0];var b: RefCounted=scene.residents[1];scene.social_events.resolve(a,b,SocialResult.Context.MEAL)
-	check(scene.game_events.chronicle.size()==1 and a.memories.size()==1 and b.memories.size()==1,"Live social service creates both personal experiences")
+	check(scene.game_events.chronicle.size()==history_before+1 and a.memories.size()==1 and b.memories.size()==1,"Live social service creates both personal experiences")
 	scene.resident_selection.select(b);scene.game_ui.info_panel.set_expanded(true);scene.game_ui.info_panel.select_tab(&"bio");await process_frame
 	var card: Control=scene.resident_card_view()
 	check(card.moodlets_label.text.contains("Раздражение") and card.get_node("%Diary").text.contains(b.memories.find()[0].text),"Actual card shows moodlet and unified diary")

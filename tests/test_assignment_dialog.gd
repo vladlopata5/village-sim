@@ -121,6 +121,7 @@ func run() -> void:
 	pc.assign_home(extras[0].id,house.id)
 	check(not dialog.execute(&"home") and b.household_id==HH.id_for(house2.id),"Housing capacity rechecked at execute")
 	dialog.close()
+	F.unlock_for_scenario(world,T.SAWMILL)
 	world.placement.select(D.for_type(T.SAWMILL))
 	world.placement.update_world_position(Vector3(-42,0,20))
 	var site=world.placement.confirm()

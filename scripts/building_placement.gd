@@ -7,6 +7,8 @@ signal changed
 signal placed(building: Instance)
 var logger: EventLog
 var buildings: Array
+var debug_ignore_unlocks := false # Explicit developer spawn only; ordinary placement always checks.
+var unlocks = preload("res://scripts/building_unlocks.gd").new()
 var selected_definition: Definition
 var position := Vector2.ZERO
 var _next_id := 1
@@ -19,7 +21,7 @@ func select(definition: Definition) -> void:
 func update_position(world_position: Vector2) -> void:
 	position = world_position
 func can_place() -> bool:
-	if not is_active() or not selected_definition.player_buildable: return false
+	if not is_active() or not selected_definition.player_buildable or (not debug_ignore_unlocks and not unlocks.is_unlocked(selected_definition.type)): return false
 	var proposed := Rect2(position - selected_definition.size / 2.0, selected_definition.size)
 	for building in buildings:
 		if proposed.intersects(building.footprint()): return false

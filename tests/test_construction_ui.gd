@@ -115,6 +115,7 @@ func run() -> void:
 		count+=1
 		check(world.buildings.size()==count and second.id!=first.id and second.quarter_turns==turns,"Separate second click creates distinct site")
 		world._cancel_active_world_tool()
+	world.building_unlocks.observe("log","ui prerequisite",world.residents[0],10,world.game_time.total_minutes)
 	choose(T.SAWMILL)
 	var cancel_callback:=func(_site): world._cancel_active_world_tool()
 	world.placement.placed.connect(cancel_callback,CONNECT_ONE_SHOT)

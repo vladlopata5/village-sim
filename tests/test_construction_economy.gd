@@ -30,6 +30,7 @@ func screenshot(label: String) -> void:
 	check(root.get_texture().get_image().save_png("C:/Users/SW/Documents/Codex/outputs/construction-recipes-update/" + label + ".png") == OK,"Rendered capture " + label)
 func construct(actor: Node, category: int, point: Vector3):
 	window()
+	preload("res://tests/residents_ui_fixture.gd").unlock_for_scenario(world,category)
 	world.placement.select(Def.for_type(category))
 	world.placement.update_world_position(point)
 	var site = world.placement.confirm()
@@ -71,7 +72,7 @@ func run() -> void:
 			need.base_weight = 0
 	await physics_frame
 	var center = world.warehouse_data
-	check(center.resources.get_amount(R.PLANK) == 0 and center.resources.get_amount(R.WHEAT) == 10 and center.resources.get_amount(R.FOOD) == 20 and center.resources.get_amount(R.LOG) == 0 and center.resources.get_amount(R.STONE) == 0,"Canonical starter stock unchanged")
+	check(center.resources.get_amount(R.PLANK) == 0 and center.resources.get_amount(R.WHEAT)==0 and center.resources.get_amount(R.FOOD) == 20 and center.resources.get_amount(R.LOG) == 0 and center.resources.get_amount(R.STONE) == 0,"Canonical starter stock unchanged")
 	check(center.resources.get_amount(R.PLANK)==0,"No starter boards; all construction boards must be manufactured")
 	var lumber = world.resident_runtimes[3]
 	var miner = world.resident_runtimes[2]

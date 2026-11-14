@@ -24,6 +24,7 @@ const BuildingInstance = preload("res://scripts/building_instance.gd")
 const BuildingDefinition = preload("res://scripts/building_definition.gd")
 var buildings: Array[BuildingInstance] = []
 var fallback_housing = preload("res://scripts/fallback_housing.gd").new()
+var building_unlocks = preload("res://scripts/building_unlocks.gd").new()
 var placement = preload("res://scripts/building_placement.gd").new()
 var construction_panel: PanelContainer
 var kitchen_data: BuildingInstance
@@ -52,6 +53,7 @@ var decision_dispatcher: Node
 
 var world_locations: RefCounted
 func _ready() -> void:
+	placement.unlocks=building_unlocks
 	game_logger.setup(game_time)
 	interactions.control = player_control
 	for system in [social_world, ground_resources, logistics, production]:
@@ -80,6 +82,7 @@ func _ready() -> void:
 	social_events.setup(social_world, game_time, buildings, _event_resident_active)
 	add_child(game_events)
 	game_events.setup(player_control, game_time, _event_resident_active)
+	game_events.bind_unlocks(building_unlocks)
 	game_events.attach_social(social_events)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
@@ -206,6 +209,9 @@ func get_resident_runtime(data: ResidentData) -> ResidentRuntime:
 		if is_instance_valid(runtime) and runtime.data == data:
 			return runtime
 	return null
+
+func _observe_work_result(kind: String, operation: String, person: RefCounted, amount: int, snapshot: Dictionary) -> void:
+	building_unlocks.observe(kind,operation,person,amount,game_time.total_minutes,snapshot)
 
 func _event_resident_active(data: RefCounted) -> bool:
 	if data == null: return false
@@ -378,6 +384,7 @@ func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRun
 	runtime.logger = game_logger
 	runtime.food_availability = food_availability
 	runtime.setup(data, view, game_time, world_locations, buildings, fallback_housing)
+	runtime.recipe_work.result_committed.connect(_observe_work_result)
 	interactions.register_target(StringName(data.id), data.resident_name, data, _resident_interaction_position.bind(data.id), [&"resident"])
 	return runtime
 

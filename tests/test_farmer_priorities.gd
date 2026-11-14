@@ -1,7 +1,7 @@
 extends "res://tests/test_farming.gd"
 const Step=preload("res://tests/handling_test_step.gd")
 func patch() -> Dictionary:
-	var env:=fixture();env.farm.set_stock_target(R.WHEAT,5)
+	var env:=fixture();env.world.warehouse_data.resources.add(R.WHEAT,10);env.farm.set_stock_target(R.WHEAT,5)
 	var cell: Vector2i=env.world.build_grid.world_to_cell(Vector3(-10,0,22))
 	var area=env.world.work_areas.create(C.to_sim(env.world.build_grid.cell_to_world(cell)),C.length_to_sim(.76))
 	env.world.player_control.assign_building_work_area(env.farm.id,area.id)

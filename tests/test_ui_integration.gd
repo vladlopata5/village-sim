@@ -46,6 +46,7 @@ func run() -> void:
 	rendered="--rendered" in OS.get_cmdline_user_args()
 	for resolution in [Vector2i(1920,1080),Vector2i(1600,900)]:
 		root.size=resolution;world=F.create(self)
+		F.unlock_for_scenario(world,T.SAWMILL)
 		world.set_process(false);world.set_physics_process(false)
 		await physics_frame;await settle()
 		var camera: Camera3D=world.get_node("World/Camera3D")

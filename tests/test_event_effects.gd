@@ -132,6 +132,7 @@ func recipients() -> void:
 func canonical_effects() -> void:
 	var world=load("res://scenes/main_3d.tscn").instantiate();root.add_child(world);world.game_time.set_process(false);world.game_logger.console_enabled=false;world.social_events.enabled=false
 	world.game_events.executor.rng=SequenceRng.new();world.game_events.selector.rng=CountingRng.new()
+	var history_before: int=world.game_events.chronicle.size()
 	var resident: RefCounted=world.residents[0];resident.add_skill_xp(Skill.Type.CONSTRUCTION,400)
-	check(resident.memories.size()==1 and resident.moodlets.size()==1 and world.game_events.chronicle.size()==1,"Canonical skill event commits one personal record and the unchanged pride effect")
+	check(resident.memories.size()==1 and resident.moodlets.size()==1 and world.game_events.chronicle.size()==history_before+1,"Canonical skill event commits one personal record and the unchanged pride effect")
 	world.free();await process_frame

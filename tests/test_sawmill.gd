@@ -35,6 +35,7 @@ func scene() -> Node:
 		for need in actor.data.needs.values(): need.value = 0
 	return world
 func place(world: Node, point: Vector3 = Vector3(4,0,14)):
+	preload("res://tests/residents_ui_fixture.gd").unlock_for_scenario(world,Types.SAWMILL)
 	world.placement.select(Definitions.for_type(Types.SAWMILL))
 	world.placement.update_world_position(point)
 	world.placement.rotate()

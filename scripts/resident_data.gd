@@ -148,6 +148,7 @@ func _on_need_changed(type: int) -> void:
 
 func _init(unique_id: String, initial_name: String, initial_age: int, initial_profession: Profession.Type = Profession.Type.NONE) -> void:
 	id = unique_id
+	xp_rng.seed = unique_id.hash() ^ 0x58505247
 	opinion_rng.seed = unique_id.hash() ^ 0x4F50494E # Independent of AI/social reaction RNG.
 	memories = MemoryStore.new(unique_id)
 	moodlets = MoodletStore.new(unique_id)
@@ -178,7 +179,10 @@ const SkillRules = preload("res://scripts/work_skill_rules.gd")
 signal skill_changed(skill: Skill.Type, amount: int, previous_rank: int)
 signal skill_raised(transition_id: int, skill: Skill.Type, previous_rank: int, new_rank: int)
 # The only skill state. Ranks and efficiency are derived, without legacy levels.
+var xp_rng: RefCounted = RandomNumberGenerator.new()
 var _skill_xp: Dictionary = {}
+func _xp_multiplier(chance: float) -> int:
+	return 2 if chance>0.0 and xp_rng.randf()<chance else 1
 var _skill_raise_sequence := 0
 var _skill_change_depth := 0
 var _publishing_skill_raises := false
@@ -189,11 +193,17 @@ func get_skill_rank(skill: Skill.Type) -> Skill.Rank:
 	return Skill.rank_for_xp(get_skill_xp(skill))
 func add_skill_xp(skill: Skill.Type, amount: int, training_cap: int = Balance.MAX_SKILL_XP) -> bool:
 	if not _skill_xp.has(skill): return false
+	var chance:=moodlets.xp_double_chance()
 	var gain := Skill.xp_gain(get_skill_xp(skill), amount, training_cap)
-	return _commit_skill_gains({skill: gain}) if gain > 0 else false
+	if gain<=0:return false
+	var multiplier:=_xp_multiplier(chance)
+	var actual:=Skill.xp_gain(get_skill_xp(skill),mini(amount,Balance.MAX_SKILL_XP)*multiplier,training_cap)
+	return _commit_skill_gains({skill:actual}) if actual>0 else false
 func award_skill_xp(rules: SkillRules) -> bool:
 	if rules == null or not rules.is_valid(): return false
-	return _commit_skill_gains(rules.reward_deltas(self))
+	var chance:=moodlets.xp_double_chance()
+	if rules.reward_deltas(self).is_empty():return false
+	return _commit_skill_gains(rules.reward_deltas(self,_xp_multiplier(chance)))
 func _commit_skill_gains(gains: Dictionary) -> bool:
 	if gains.is_empty(): return false
 	var changes: Array = []

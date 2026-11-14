@@ -174,11 +174,14 @@ func _accrue(now: int) -> bool:
 	# Hold interrupts until receipt publication and XP; signals may be reentrant.
 	_mutating = true
 	var source = rock
+	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(runtime.data)
 	var receipt: int = source.add_work(StringName(runtime.data.id),elapsed*_work_rate)
 	if receipt > 0:
 		mining = false
-		complete_cycle.call(source,receipt,runtime.view.get_sim_position())
+		var output: Variant=complete_cycle.call(source,receipt,runtime.view.get_sim_position())
 		runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(&"mine_clay" if source.resource_type==Resources.CLAY else &"mine_stone"))
+		if output is Dictionary and world!=null and world.has_method("_observe_work_result"):
+			world._observe_work_result("clay" if source.resource_type==Resources.CLAY else "stone","%s:%d:%d"%[source.id,source.get_instance_id(),receipt],runtime.data,int(output.get("placed",0))+int(output.get("discarded",0)),discoverer)
 	_mutating = false
 	return receipt > 0
 func _minute(now: int) -> void:

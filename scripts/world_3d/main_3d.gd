@@ -56,6 +56,7 @@ var developer_panel: PanelContainer
 var debug_spawn_marker: MeshInstance3D
 @onready var game_ui: Control = $HUD/GameUI
 var ready_for_play := false
+var sheep_discovery=preload("res://scripts/sheep_discovery.gd").new()
 var animals: Array = []
 var animal_executors: Array[Node3D] = []
 var _clicks: Array[InputEventMouseButton] = []
@@ -182,6 +183,8 @@ func _ready() -> void:
 	navigation.prepare_connectivity() # Once after all initial world registration.
 	_setup_wild_sheep()
 	ready_for_play = true
+	sheep_discovery.setup(self)
+	tree_exiting.connect(sheep_discovery.stop)
 	if OS.is_debug_build():
 		debug_spawn=preload("res://scripts/debug_spawn_service.gd").new()
 		debug_spawn.world=self
@@ -279,6 +282,7 @@ func _create_building_presentation(building: BuildingInstance) -> Node:
 	return view
 func _setup_construction() -> void:
 	placement = preload("res://scripts/world_3d/building_placement_3d.gd").new()
+	placement.unlocks=building_unlocks
 	placement.grid = build_grid
 	placement.ground_resources = ground_resources
 	placement.entrance_zones = entrance_zones
@@ -288,6 +292,7 @@ func _setup_construction() -> void:
 	placement.placed.connect(_show_building)
 	construction_panel = preload("res://scenes/ui/action_panel.tscn").instantiate()
 	$HUD.add_child(construction_panel)
+	construction_panel.catalogue.bind_unlocks(building_unlocks)
 	construction_panel.definition_selected.connect(_select_building_definition)
 	construction_panel.road_selected.connect(_select_road_tool)
 	construction_panel.collapse_changed.connect(_construction_collapsed)
@@ -385,6 +390,7 @@ func _cancel_road_tool() -> void:
 	_clear_world_input()
 	_sync_catalogue()
 func _select_building_definition(definition: BuildingDefinition) -> void:
+	if not building_unlocks.is_unlocked(definition.type):return
 	if placement.selected_definition==definition:
 		_cancel_building_placement()
 		return
@@ -849,14 +855,14 @@ func _tree_world_position(tree: RefCounted) -> Vector3: return Coordinates.to_wo
 func tree_footprint(tree: RefCounted) -> Rect2:
 	var point := Coordinates.world_plane(_tree_world_position(tree))
 	return Rect2(point-Vector2.ONE*tree.physical_radius,Vector2.ONE*tree.physical_radius*2.0)
-func _deplete_tree(tree: RefCounted) -> void:
-	if not tree_views.has(tree.id): return # Exactly-once world removal/yield.
+func _deplete_tree(tree: RefCounted) -> Dictionary:
+	if not tree_views.has(tree.id): return {} # Exactly-once world removal/yield.
 	navigation.remove_traversal_modifier(tree.id)
 	runtime_placement_blockers.unregister(tree.id)
 	var view: Node = tree_views[tree.id]
 	view.queue_free()
 	tree_views.erase(tree.id)
-	place_ground_resources(tree.yield_resource_type,tree.yield_amount,tree.position)
+	return place_ground_resources(tree.yield_resource_type,tree.yield_amount,tree.position)
 func _work_available(runtime: ResidentRuntime) -> bool:
 	if runtime.data.profession in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER]:
 		var controller = runtime.get_node_or_null("Miner" if runtime.data.profession in [Profession.Type.MINER,Profession.Type.CLAY_DIGGER] else "Lumberjack")
@@ -915,7 +921,6 @@ func _create_starting_buildings() -> void:
 	warehouse_data = BuildingData.new(&"town_center", "Городской центр", BuildingType.Type.TOWN_CENTER)
 	warehouse_data.position = Vector2(300,237.5)
 	warehouse_data.resources.configure_warehouse(Balance.WAREHOUSE_SHARED_CAPACITY, Balance.TOWN_CENTER_CATEGORY_QUOTAS)
-	warehouse_data.resources.add(ResourceType.Type.WHEAT,Balance.TOWN_CENTER_STARTING_WHEAT)
 	warehouse_data.resources.add(ResourceType.Type.FOOD,Balance.TOWN_CENTER_STARTING_FOOD)
 	buildings.append(warehouse_data)
 	var view = _create_building_presentation(warehouse_data)
@@ -1246,14 +1251,14 @@ func _register_rock(rock: RefCounted) -> void:
 	navigation.add_blocker(rock.id,Rect2(center-Vector2.ONE*rock.physical_radius,Vector2.ONE*rock.physical_radius*2.0))
 	runtime_placement_blockers.register_circle(rock.id,_rock_world_position.bind(rock),rock.physical_radius,true,true)
 	_clear_grass_around(_rock_world_position(rock),rock.physical_radius)
-func _complete_rock_cycle(rock: RefCounted, receipt: int, worker_position: Vector2) -> void:
+func _complete_rock_cycle(rock: RefCounted, receipt: int, worker_position: Vector2) -> Dictionary:
 	var key := "%s:%d" % [rock.id,receipt]
-	if receipt <= 0 or receipt > rock.completed_cycles or _rock_receipts.has(key): return
+	if receipt <= 0 or receipt > rock.completed_cycles or _rock_receipts.has(key): return {}
 	# Mark before emitting Ground added/navigation signals (which can reenter).
 	_rock_receipts[key] = true
 	assert(rock_locations.is_available(worker_position),"Mining yield must be on walkable ground")
-	place_ground_resources(rock.resource_type,1,worker_position)
-	if rock.stock > 0: return
+	var result:=place_ground_resources(rock.resource_type,1,worker_position)
+	if rock.stock > 0: return result
 	rocks.erase(rock)
 	var view: Node = rock_views.get(rock.id)
 	rock_views.erase(rock.id)
@@ -1262,6 +1267,7 @@ func _complete_rock_cycle(rock: RefCounted, receipt: int, worker_position: Vecto
 		view.queue_free()
 	runtime_placement_blockers.unregister(rock.id)
 	navigation.remove_blocker(rock.id)
+	return result
 
 func _bind_lumberjack(runtime: ResidentRuntime) -> void:
 	var controller = preload("res://scripts/resident_lumberjack_controller.gd").new()

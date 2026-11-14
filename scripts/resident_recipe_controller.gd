@@ -11,6 +11,7 @@ const Balance = preload("res://scripts/balance_config.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
 enum Phase { NONE, GOING_TO_WORK, WORKING }
 signal work_cycle_started(building_id: StringName)
+signal result_committed(kind: String, operation: String, person: RefCounted, amount: int, snapshot: Dictionary)
 var logger: EventLog
 var position_provider: Callable
 var phase := Phase.NONE
@@ -134,8 +135,12 @@ func _on_minute(_minute: int) -> void:
 	_accrue()
 	if phase != Phase.WORKING or not batch.is_complete(): return
 	_mutating = true
+	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(_runtime.data)
+	var completion_id: String="%d:%s"%[batch.get_instance_id(),batch.id]
+	var cloth: int=batch.outputs.get(preload("res://scripts/resource_type.gd").Type.WOOL_CLOTH,0)
 	var done := batch.finish(_runtime.data.id)
 	if done: _runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(batch.recipe_id))
+	if done:result_committed.emit("cloth",completion_id,_runtime.data,cloth,discoverer)
 	_mutating = false
 	var interrupted := _interrupted
 	if done and logger != null: logger.info(EventLog.PRODUCTION,"%s: партия %s завершена — %s" % [_runtime.data.resident_name,batch.id,building.display_name])

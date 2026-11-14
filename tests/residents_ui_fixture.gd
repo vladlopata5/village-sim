@@ -19,6 +19,12 @@ static func create(tree: SceneTree, authored_map: bool = false) -> Node:
 		actor.view.set_physics_process(false)
 		for need in actor.data.needs.values(): need.value=0;need.base_weight=0
 	return world
+static func unlock_for_scenario(world: Node, type: int) -> void:
+	# Existing construction/UI scenarios start in an already-developed settlement.
+	# No fake work result, XP bonus or narrative belongs to their fixture setup.
+	if world.building_unlocks.is_unlocked(type):return
+	world.building_unlocks._opened[type]={"fixture":true}
+	world.building_unlocks.unlocked.emit(type)
 static func building(world: Node, type: int, point: Vector3):
 	var result: Dictionary=world.debug_spawn.spawn_building(point,Definition.for_type(type))
 	assert(result.ok,"Production Debug spawn must validate the building")

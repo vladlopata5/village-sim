@@ -50,7 +50,7 @@ func batches() -> void:
 	check(full.prepare_production_batch("farmer")==null and full.resources.get_reserved_out(R.SHEAF)==0,"Full mandatory buffer blocks preparation without leaked input")
 func economy() -> void:
 	var world=F.create(self);var place=F.building(world,Types.FARM,Vector3(-10,0,16));var actor=world.resident_runtimes[0]
-	check(world.warehouse_data.resources.get_amount(R.PLANK)==0 and world.warehouse_data.resources.get_amount(R.WHEAT)==10 and world.warehouse_data.resources.get_amount(R.FOOD)==20,"Approved starter stock: zero boards, ten wheat, twenty food")
+	check(world.warehouse_data.resources.get_amount(R.PLANK)==0 and world.warehouse_data.resources.get_amount(R.WHEAT)==0 and world.warehouse_data.resources.get_amount(R.FOOD)==20,"Starter stock: zero boards, zero wheat, twenty food")
 	check(place.resources.get_capacity(R.WHEAT)==50 and place.resources.get_capacity(R.SHEAF)==50 and place.resources.get_capacity(R.STRAW)==50 and not place.resources.is_warehouse(),"Three independent buffers of fifty")
 	check(world.player_control.assign_workplace(actor.data.id,place.id,P.FARMER),"Farm employs real farmer")
 	check(actor.farmer.task().get("kind")==&"PLOW" and place.supply.stock_deficits().get(R.WHEAT)==5,"Prepare first patch before unchanged stock deficit")
@@ -106,6 +106,7 @@ func harvest_and_priorities() -> void:
 	world.game_time.advance(10)
 	var drop=world.ground_resources.get_at(cells[1])
 	check(world.farm_fields.state(cells[1])==Fields.State.BARE and drop!=null and drop.resource_type==R.SHEAF and drop.amount in [1,2],"Actual ten-minute mow publishes one or two physical sheaves and bare dirt")
+	check(world.building_unlocks.is_unlocked(Types.WINDMILL),"Actual positive sheaf harvest opens windmill")
 	var harvested: int=drop.amount
 	actor.farmer._arrived(stale);actor.farmer._minute(world.game_time.total_minutes)
 	check(drop.amount==harvested and actor.farmer.task().kind==&"COLLECT","Stale completion cannot reroll harvest; collect outranks remaining mature crop")
@@ -114,6 +115,7 @@ func harvest_and_priorities() -> void:
 func C_to_sim(point: Vector3) -> Vector2:return preload("res://scripts/world_3d/world_coordinates.gd").to_sim(point)
 func stock_transport() -> void:
 	var world=F.create(self);var place=F.building(world,Types.FARM,Vector3(-10,0,16))
+	world.warehouse_data.resources.add(R.WHEAT,10) # Explicit transport fixture stock.
 	var farmer=world.resident_runtimes[0];var porter=world.resident_runtimes[1]
 	world.player_control.assign_workplace(farmer.data.id,place.id,P.FARMER)
 	world.player_control.assign_workplace(porter.data.id,place.id,P.PORTER)
