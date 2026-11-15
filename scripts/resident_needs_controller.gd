@@ -20,8 +20,13 @@ var sources: RefCounted
 var position_provider: Callable
 var ground_position_provider: Callable # Actual center, distinct from walkable portal route origin.
 var exit_building_provider: Callable
-enum MealMode { KITCHEN, OUTSIDE }
-var _meal_mode := MealMode.KITCHEN
+const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
+var _meal_place: StringName = &""
+var _meal_has_started := false
+var _choosing_place := false
+var _tried_places: Dictionary = {}
+var _place_attempts_left := 0
+var _standing_attempted := false
 var _food_received := false # Paid action guard, not inventory/quantity.
 var _meal_selection: MealSelection
 var _food_source: Source:
@@ -34,7 +39,6 @@ var food_probe_count := 0
 var food_route_checks := 0
 var food_reservation_failures := 0
 const MEAL_MINUTES := 30
-const OUTSIDE_MEAL_MINUTES := 10
 const REST_MINUTES := 10
 const SLEEP_RECOVERY_TARGET := 20
 signal meal_begun(building_id: StringName)
@@ -176,34 +180,43 @@ func try_rest(priority: int, critical_priority: int = 0) -> bool:
 	return true
 
 func _on_arrival(intent: Intent) -> void:
-	if intent != _active_intent or intent.reason_id != &"eat" or _food_received:
+	if intent != _active_intent or intent.reason_id != &"eat" or _choosing_place: return
+	if _food_received:
+		# A repeated pickup callback is not arrival at the next movement stage.
+		var uses: RefCounted=_locations.get("uses")
+		if not _meal_place.is_empty():
+			if uses==null or not uses.occupied_by(_meal_place,_data.id,Purpose.VISITOR):return
+		else:
+			var origin: Variant=_food_origin()
+			if origin is Vector2 and not origin.is_equal_approx(intent.target_position):return
+		_start_eating(intent)
 		return
-	# Consume once at the beginning: gradual benefit can never be free.
 	if not _reserved_food or not _food_target_valid():
 		_abort_unavailable()
 		return
 	intent.interruptible = false
 	_food_received = true # Guard synchronous pickup/exit/critical signals.
 	_reserved_food = false
-	if not _consume_food():
+	_choosing_place = true
+	var consumed := _consume_food()
+	_choosing_place = false
+	if _active_intent != intent or _intents.current_intent != intent:return
+	if not consumed:
 		_abort_unavailable()
 		return
-	if _active_intent != intent or _intents.current_intent != intent:
-		return # A critical event during consumption already replaced this action.
-	if _meal_mode == MealMode.OUTSIDE and _food_building != null:
-		# Existing world portal moves outside before releasing the original marker.
-		var exited: bool = exit_building_provider.call(intent) if exit_building_provider.is_valid() else _locations.get("uses") == null
-		if _active_intent != intent or _intents.current_intent != intent: return
-		if not exited:
-			_abort_unavailable()
-			return
-	_start_eating(intent)
+	_place_attempts_left = _buildings.size()+1
+	_move_to_meal_place(intent)
 
 func _start_eating(intent: Intent) -> void:
 	if _meal_active or not _food_received or _active_intent != intent or _intents.current_intent != intent: return
+	if not _meal_place.is_empty():
+		var uses: RefCounted=_locations.get("uses")
+		if uses==null or not uses.occupied_by(_meal_place,_data.id,Purpose.VISITOR):
+			return
 	_meal_active = true
 	_started_at = _clock.total_minutes
-	_minutes_left = MEAL_MINUTES if _meal_mode == MealMode.KITCHEN else OUTSIDE_MEAL_MINUTES
+	if not _meal_has_started:_minutes_left = MEAL_MINUTES
+	_meal_has_started = true
 	_data.activity = Activity.Type.EATING
 	if _active_intent != intent or _intents.current_intent != intent: return
 	meal_begun.emit(meal_location_id())
@@ -211,6 +224,96 @@ func _start_eating(intent: Intent) -> void:
 	if logger != null:
 		logger.sync_activity(_data)
 		logger.info(EventLog.NEED, "%s: начал есть (HUNGER=%d, utility=%.0f)" % [_data.resident_name, _data.hunger, float(intent.priority)])
+
+func _release_meal_place(intent: Intent) -> void:
+	var previous:=_meal_place
+	_meal_place=&""
+	var uses: RefCounted=_locations.get("uses")
+	if uses!=null and intent!=null and not previous.is_empty():
+		uses.release_visitor_reservation(previous,_data.id,intent.get_instance_id())
+
+# An unavailable place is a stage failure, not a second meal. The paid portion,
+# elapsed eating minutes, pending intent and assignment identity all survive.
+func on_eat_unavailable(intent: Intent) -> bool:
+	if intent==null or intent!=_active_intent or intent.reason_id!=&"eat":return false
+	if _choosing_place:return true
+	if not _food_received:
+		_abort_unavailable()
+		return true
+	_meal_active=false
+	_move_to_meal_place(intent)
+	return true
+
+func _meal_path_cost(target: Vector2) -> float:
+	var origin: Variant=_food_origin()
+	if not origin is Vector2 or not target.is_finite():return INF
+	var navigation: RefCounted=_locations.get("navigation")
+	if navigation==null:return origin.distance_to(target) if _food_reachable(target) else INF
+	var path: PackedVector3Array=navigation.find_raw_path(Coordinates.to_world(origin),Coordinates.to_world(target))
+	return navigation.raw_path_travel_cost(path) if navigation.is_raw_path_walkable(path) else INF
+
+func _move_to_meal_place(intent: Intent) -> void:
+	if _choosing_place or intent!=_active_intent or intent!=_intents.current_intent:return
+	_choosing_place=true
+	_release_meal_place(intent)
+	# Use the existing exit portal before searching from the actual walking origin.
+	var uses: RefCounted=_locations.get("uses")
+	var exited: bool=exit_building_provider.call(intent) if exit_building_provider.is_valid() else uses==null
+	if intent!=_active_intent or intent!=_intents.current_intent:
+		_choosing_place=false
+		return
+	if not exited:
+		_choosing_place=false
+		_abort_unavailable()
+		return
+	var candidates: Array=[]
+	if uses!=null:
+		for building in _buildings:
+			if not building.is_built() or not building.definition.allows_eating or _tried_places.has(building.id):continue
+			if uses.choices(building.id,Purpose.VISITOR,Vector3.ZERO).is_empty():continue
+			var point: Variant=_locations.get_position(building.id)
+			if not point is Vector2:continue
+			var cost:=_meal_path_cost(point)
+			if is_finite(cost):candidates.append({"id":building.id,"point":point,"cost":cost})
+	candidates.sort_custom(func(a,b):return String(a.id)<String(b.id) if a.cost==b.cost else a.cost<b.cost)
+	for candidate in candidates:
+		if _place_attempts_left<=0:break
+		_place_attempts_left-=1
+		_tried_places[candidate.id]=true
+		_meal_place=candidate.id
+		var reserved: bool=uses.reserve_visitor(candidate.id,_data.id,intent.get_instance_id())
+		if intent!=_active_intent or intent!=_intents.current_intent:
+			uses.release_visitor_reservation(candidate.id,_data.id,intent.get_instance_id())
+			_choosing_place=false
+			return
+		if not reserved:
+			_meal_place=&""
+			continue
+		intent.target_position=candidate.point
+		_locations.configure_intent(intent,candidate.id,Purpose.VISITOR,_data.id)
+		intent.visitor_reservation=intent.get_instance_id()
+		_choosing_place=false
+		_intents.continue_intent(intent,intent)
+		return
+	_meal_place=&""
+	intent.building_id=&"";intent.slot_purpose=-1;intent.visitor_reservation=0
+	if _standing_attempted:
+		_choosing_place=false
+		_abort_unavailable()
+		return
+	_standing_attempted=true
+	var origin: Variant=_food_origin()
+	# Bounded local search. No seat or stock waiting; the safe portal is fallback.
+	if origin is Vector2 and _locations.get("navigation")!=null:
+		for offset in [Vector2(32,0),Vector2(0,32),Vector2(-32,0),Vector2(0,-32)]:
+			var point: Vector2=origin+offset
+			if is_finite(_meal_path_cost(point)):
+				intent.target_position=point
+				_choosing_place=false
+				_intents.continue_intent(intent,intent)
+				return
+	_choosing_place=false
+	_start_eating(intent)
 
 func _on_minute_changed(minute: int) -> void:
 	if _active_intent == null:
@@ -247,6 +350,10 @@ func _finish() -> void:
 	_meal_active = false
 	_food_received = false
 	_minutes_left = 0
+	_meal_has_started=false
+	_tried_places.clear()
+	_standing_attempted=false
+	_release_meal_place(completed)
 	if completed.reason_id == &"eat":
 		_meal_selection = null
 		_food_building = null
@@ -277,6 +384,10 @@ func _cancel_own_action() -> void:
 	_minutes_left = 0
 	_meal_selection = null
 	_food_building = null
+	_meal_has_started=false
+	_tried_places.clear()
+	_standing_attempted=false
+	_release_meal_place(previous_intent)
 	if previous_intent != null and previous_intent.reason_id == &"eat": eat_outcome.emit(previous_intent, &"interrupted", previous_source.id)
 	if release_food:
 		if previous_source.kind == Source.Kind.GROUND: sources.release(previous_source,previous_type,_food_owner())
@@ -345,13 +456,12 @@ func register_food_building(building: RefCounted) -> void:
 	_food_world_changed()
 
 func meal_location_id() -> StringName:
-	# Only actual Kitchen meals have the existing indoor MEAL context.
-	return _food_source.id if _meal_active and _meal_mode == MealMode.KITCHEN and _food_source != null else &""
+	return _meal_place if _meal_active else &""
 
 func get_hunger_eating_rate() -> int:
 	# NeedDynamics owns fixed-point rounding/clamping; this active action supplies its rate.
 	if not _meal_active: return 0
-	return -120 if _meal_mode == MealMode.KITCHEN else -360
+	return -120
 
 func _has_visitor_room() -> bool:
 	return _select_meal(false) != null
@@ -398,12 +508,10 @@ func _food_reachable(target: Vector2) -> bool:
 	if not origin.is_finite(): return false
 	food_route_checks += 1
 	return sources.reachable(origin,target)
-func _building_food_access(building: RefCounted, allow_busy_visitor: bool) -> bool:
+func _building_food_access(building: RefCounted, _allow_busy_visitor: bool) -> bool:
 	if not building.is_built() or not _locations.get_position(building.id) is Vector2: return false
 	var uses: RefCounted = _locations.get("uses")
 	if uses == null: return true
-	if building.type == BuildingType.Type.FOOD:
-		return allow_busy_visitor or not uses.choices(building.id,Purpose.VISITOR,Vector3.ZERO).is_empty()
 	# Busy COURIER waits through the existing executor; no occupancy snapshot is cached.
 	return uses.courier_position(building.id) is Vector3
 func _building_meal(building: RefCounted, critical: bool, explicit_target: bool = false) -> MealSelection:
@@ -434,9 +542,13 @@ func _select_meal(critical: bool) -> MealSelection:
 	_probe_key = key
 	_probe_target = null
 	food_probe_count += 1
-	for kitchen_tier in [true,false]:
+	for source_tier in [0,1,2]:
 		for building in _buildings:
-			if (building.type == BuildingType.Type.FOOD) != kitchen_tier: continue
+			if source_tier==0:
+				if building.type!=BuildingType.Type.DINING_HALL:continue
+				var uses: RefCounted=_locations.get("uses")
+				if uses==null or uses.choices(building.id,Purpose.VISITOR,Vector3.ZERO).is_empty():continue
+			elif (building.type==BuildingType.Type.FOOD)!=(source_tier==1):continue
 			var meal := _building_meal(building,critical)
 			# One route probe per physical source, not one per dish.
 			if meal != null and _food_reachable(_locations.get_position(building.id)):
@@ -501,11 +613,10 @@ func _begin_meal(meal: MealSelection, priority: int, critical_priority: int, exp
 
 func _start_food_intent(target: Vector2, priority: int, critical_priority: int) -> bool:
 	_reserved_food = true
-	_meal_mode = MealMode.KITCHEN if _food_building != null and _food_building.type == BuildingType.Type.FOOD else MealMode.OUTSIDE
 	_active_intent = Intent.new(Intent.Type.MOVE_TO,&"eat",target,priority,true)
 	_active_intent.meal_concrete_type = _meal_selection.concrete_type
 	if _food_building != null and _locations.has_method("configure_intent"):
-		_locations.configure_intent(_active_intent,_food_source.id,Purpose.VISITOR if _food_building.type==BuildingType.Type.FOOD else Purpose.COURIER,_data.id)
+		_locations.configure_intent(_active_intent,_food_source.id,Purpose.COURIER,_data.id)
 	var started := _active_intent
 	eat_started.emit(started)
 	if _active_intent != started: return false

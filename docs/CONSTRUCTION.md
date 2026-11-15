@@ -26,6 +26,7 @@
 | STONEMASON_WORKSHOP | 4 LOG, 4 PLANK, 4 STONE, 8 STRAW | 180 | 1. Основание: 4 STONE / 45 мин; 2. Каркас и обшивка: 4 LOG, 4 PLANK / 75 мин; 3. Кровля: 8 STRAW / 60 мин |
 | GAZEBO | 4 LOG, 2 PLANK, 4 STRAW | 120 | 1. Каркас: 4 LOG, 2 PLANK / 70 мин; 2. Крыша: 4 STRAW / 50 мин |
 | FLOWERBED | 1 PLANK, 1 STONE | 30 | 1. Обустройство: 1 PLANK, 1 STONE / 30 мин |
+| DINING_HALL | 6 LOG, 2 STONE, 4 STRAW | 240 | 1. Основание: 2 STONE / 60 мин; 2. Каркас: 6 LOG / 100 мин; 3. Крыша: 4 STRAW / 80 мин |
 
 ## Улучшения I → II
 

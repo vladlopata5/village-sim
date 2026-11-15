@@ -2,7 +2,7 @@ extends "res://tests/test_textile_production.gd"
 const Stage=preload("res://scripts/construction_stage.gd")
 const View=preload("res://scripts/world_3d/building_view_3d.gd")
 const Expected=preload("res://tests/construction_recipe_expectations.gd")
-const TIMES=[240,240,180,180,180,240,240,180,180,180,240,240,180,120,180,180,180,120,30]
+const TIMES=[240,240,180,180,180,240,240,180,180,180,240,240,180,120,180,180,180,120,30,240]
 func run() -> void:
 	definitions_and_execution()
 	validation()

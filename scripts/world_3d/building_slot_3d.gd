@@ -8,3 +8,5 @@ const Purpose = BuildingPurpose.Type
 @export var household_index := 0 # HOME SLEEP group; zero for all other uses.
 @export var minimum_level := 1
 var occupant: String = ""
+var reserved_by: String = ""
+var reservation_token := 0

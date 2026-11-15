@@ -3,7 +3,8 @@
 Актуальная механика, 14.11.2026. Сметы и стадии строительства не изменены.
 
 С начала мира доступны HOME, FOOD, STORAGE, WELL, GATHERER_HUT, LUMBERJACK_HUT,
-QUARRY, CLAY_HUT, GAZEBO, FLOWERBED. TOWN_CENTER создаётся сценой и не строится игроком.
+QUARRY, CLAY_HUT, GAZEBO, FLOWERBED, DINING_HALL (добавлена 15.11.2026).
+Итого 11 начально доступных типов. TOWN_CENTER создаётся сценой и не строится игроком.
 
 | Тип | Подтверждённый результат |
 |---|---|

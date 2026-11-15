@@ -91,10 +91,10 @@ func run() -> void:
 			if resource == R.FOOD and actor.needs._food_received:
 				receipt.append(actor.view.get_world_position())
 				check(not actor.needs._meal_active and actor.needs._minutes_left == 0,"Pickup does not start timer/satiety before exit")
-				check(world.building_uses.occupied_by(source.id,actor.data.id,2 if type==T.FOOD else 1),"Pickup owns the original interior slot")
+				check(world.building_uses.occupied_by(source.id,actor.data.id,1),"Pickup owns the original interior slot")
 				actor.needs._on_arrival(actor.intents.current_intent)
 		var on_release := func(id, purpose):
-			if type != T.FOOD and id == source.id and purpose == 1 and actor.needs._food_received and not world.building_uses.occupied_by(id,actor.data.id,1):
+			if id == source.id and purpose == 1 and actor.needs._food_received and not world.building_uses.occupied_by(id,actor.data.id,1):
 				releases.append(actor.view.get_world_position())
 				check(not actor.needs._meal_active and actor.needs._minutes_left == 0 and actor.needs.get_hunger_eating_rate()==0,"Release callbacks occur before outdoor EAT timer/rate")
 				check(actor.view._marker == null and actor.view._building.is_empty() and world.navigation.is_world_walkable(actor.view.global_position),"Portal position outside before release notification")
@@ -104,18 +104,13 @@ func run() -> void:
 		intent = actor.intents.current_intent
 		check(source.resources.get_amount(R.FOOD)==1 and source.resources.get_reserved_out(R.FOOD)==1,"Trip only reserves")
 		walk(actor)
-		var minutes := 30 if type == T.FOOD else 10
+		var minutes := 30
 		check(actor.needs._meal_active and actor.needs._minutes_left == minutes and actor.data.hunger==80,"Timer begins once after real arrival/exit")
 		check(source.resources.get_amount(R.FOOD)==0 and source.resources.get_reserved_out(R.FOOD)==0 and receipt.size()==1,"Exactly one physical FOOD pickup")
-		if type == T.FOOD:
-			check(actor.view._marker!=null and releases.is_empty() and actor.needs.meal_location_id()==source.id and actor.needs.get_hunger_eating_rate()==-120,"Kitchen retains original VISITOR/context/rate")
-		else:
-			check(actor.view._marker==null and releases.size()==1 and actor.needs.meal_location_id().is_empty() and actor.needs.get_hunger_eating_rate()==-360,"Other building EAT has no interior slot/context")
-			check(not receipt[0].is_equal_approx(releases[0]) and releases[0].is_equal_approx(world.building_uses.entrance(source.id)),"Executor moved through its existing portal to entrance")
-			check(actor.view.exit_for_action(intent) and releases.size()==1,"Repeated exit is idempotent and does not release twice")
+		check(actor.view._marker==null and releases.size()==1 and actor.needs.meal_location_id().is_empty() and actor.needs.get_hunger_eating_rate()==-120,"All sources use courier pickup then ordinary standing eating when no seats exist")
 		await capture(world,actor,"source_%d_outside" % type)
 		world.game_time.advance(float(minutes-1))
-		check(actor.needs._meal_active and actor.needs._minutes_left==1 and actor.data.hunger==80-(minutes-1)*(2 if type==T.FOOD else 6),"Game-time rate and exact last minute")
+		check(actor.needs._meal_active and actor.needs._minutes_left==1 and actor.data.hunger==80-(minutes-1)*2,"Game-time rate and exact last minute")
 		world.game_time.advance(1.0)
 		check(actor.data.hunger==20 and not actor.needs._meal_active and not actor.needs._food_received and actor.view._marker==null,"Full meal delivers same sixty-point effect and cleanup")
 		world.game_time.advance(1.0)
@@ -132,17 +127,17 @@ func run() -> void:
 	walk(actor)
 	intent = actor.intents.current_intent
 	check(drop.amount==3 and drop.reservation_owner_id.is_empty() and actor.data.inventory.amount==0 and actor.view._marker==null,"Ground takes one portion without cargo/COURIER")
-	check(actor.needs.try_eat(8000,200) and actor.intents.current_intent==intent and actor.needs._minutes_left==10,"Critical merge retains outdoor timer and single pickup")
+	check(actor.needs.try_eat(8000,200) and actor.intents.current_intent==intent and actor.needs._minutes_left==30,"Critical merge retains outdoor timer and single pickup")
 	paused=true
 	world.game_time.advance(100.0)
-	check(actor.needs._minutes_left==10 and actor.data.hunger==80,"Pause does not advance meal")
+	check(actor.needs._minutes_left==30 and actor.data.hunger==80,"Pause does not advance meal")
 	paused=false
 	world.game_time.advance(2.0)
 	world.game_time.set_speed(4)
 	world.game_time.advance(1.0)
 	world.game_time.set_speed(20)
-	world.game_time.advance(0.2)
-	check(not actor.needs._meal_active and actor.data.hunger==20 and drop.amount==3,"x1/x4/x20 change preserves exactly ten game minutes")
+	world.game_time.advance(1.2)
+	check(not actor.needs._meal_active and actor.data.hunger==20 and drop.amount==3,"x1/x4/x20 change preserves exactly thirty game minutes")
 	world.free()
 	# Interrupt before pickup, after paid exit and during outdoor eating.
 	for stage in ["reserved","release","eating"]:
@@ -159,9 +154,9 @@ func run() -> void:
 		if stage != "release": actor.commands.move_to(C.to_sim(Vector3(0,0,20)))
 		check(source.resources.get_amount(R.FOOD)==(1 if stage=="reserved" else 0) and source.resources.get_reserved_out(R.FOOD)==0,"Cancel refunds only an unreceived reserve")
 		check(not actor.needs._meal_active and not actor.needs._food_received and actor.needs._active_intent==null and actor.view._marker==null and not actor.view._waiting,"Cancellation clears paid stage/timer/COURIER")
-		check(actor.data.hunger==(62 if stage=="eating" else 80) and actor.commands.active_command!=null,"Forced command preserves only earned benefit")
+		check(actor.data.hunger==(74 if stage=="eating" else 80) and actor.commands.active_command!=null,"Forced command preserves only earned benefit")
 		world.game_time.advance(3.0)
-		check(actor.data.hunger==(62 if stage=="eating" else 80),"Cancelled meal does not continue recovery")
+		check(actor.data.hunger==(74 if stage=="eating" else 80),"Cancelled meal does not continue recovery")
 		transport_walk(actor)
 		check(actor.commands.active_command==null,"Forced movement completes after cancellation")
 		world.building_uses.slots_changed.disconnect(on_release)
@@ -186,11 +181,12 @@ func run() -> void:
 	walk(actor)
 	check(actor.needs._meal_active and actor.view._marker==null and actor.view._building.is_empty(),"Eater outside without interior ownership")
 	await process_frame
-	check(porter.view._marker!=null and not porter.view._waiting and actor.needs._minutes_left==10,"Porter enters before eater has consumed any outdoor meal minutes")
+	check(porter.view._marker!=null and not porter.view._waiting and actor.needs._minutes_left==30,"Porter enters before eater has consumed any outdoor meal minutes")
 	await capture(world,actor,"porter_inside_eater_outside")
 	var before: int=actor.data.hunger
 	world.game_time.advance(10.0)
 	check(job.state==preload("res://scripts/haul_job.gd").State.COMPLETED and porter.data.inventory.amount==0 and world.warehouse_data.resources.get_amount(R.LOG)==1,"Physical Porter unloading completes with exactly one LOG")
+	world.game_time.advance(20.0)
 	check(not actor.needs._meal_active and actor.data.hunger in [before-60,before-59],"Independent outdoor EAT completes with existing fixed-point rounding")
 	check(world.building_uses.inside_count(world.warehouse_data.id)==0 and world.warehouse_data.resources.get_reserved_in(R.LOG)==0,"Both visits leave no occupancy or inbound")
 	world.warehouse_data.resources.changed.disconnect(callback)
@@ -211,9 +207,9 @@ func run() -> void:
 		check(actor.needs.try_eat(8000),"Removal stage starts with owned FOOD")
 		if stage!="reserved": walk(actor)
 		if stage in ["reserved","waiting","eating"]: remove(world,source)
-		if stage in ["release","eating"]:
+		if stage in ["pickup","release","eating"]:
 			check(actor.needs._meal_active and actor.view._marker==null,"Removed source after exit does not cancel paid outside meal")
-			world.game_time.advance(10.0)
+			world.game_time.advance(30.0)
 			check(actor.data.hunger==20 and not actor.needs._meal_active,"Paid meal survives source/view deletion")
 		else:
 			check(actor.needs._active_intent==null and actor.view._marker==null and not actor.view._waiting and actor.data.hunger==80,"Removal during visit cancels safely without free satiety")
@@ -238,12 +234,12 @@ func run() -> void:
 	saved.append(actor.intents.current_intent)
 	walk(actor)
 	actor.decision._deciding=true
-	check(actor.needs._minutes_left==10 and actor.needs._meal_active and actor.view._marker==null,"One timer starts only after critical exit callback returns")
-	world.game_time.advance(10.0)
+	check(actor.needs._minutes_left==30 and actor.needs._meal_active and actor.view._marker==null,"One timer starts only after critical exit callback returns")
+	world.game_time.advance(30.0)
 	check(actor.data.hunger==40 and actor.intents.forced_priority==0,"Critical paid outdoor meal completes normally")
 	world.building_uses.slots_changed.disconnect(critical_on_release)
 	world.free()
-	# Ten-minute meals crossing WORK end and night retain their committed duration.
+	# Thirty-minute meals crossing WORK end and night retain their committed duration.
 	for minute in [1015,1378]:
 		world=fixture()
 		actor=world.resident_runtimes[1]
@@ -251,7 +247,7 @@ func run() -> void:
 		Stacks.create(world.ground_resources,R.FOOD,1,actor.view.get_drop_sim_position()+Vector2(25,0))
 		check(actor.needs.try_eat(8000),"Schedule-boundary Ground meal begins")
 		walk(actor)
-		world.game_time.advance(10.0)
+		world.game_time.advance(30.0)
 		check(not actor.needs._meal_active and actor.data.hunger==20,"Phase boundary does not change committed duration/benefit")
 		world.free()
 	# Saturation clamp and resident lifecycle cleanup use the existing need/Node owners.
@@ -261,7 +257,7 @@ func run() -> void:
 	Stacks.create(world.ground_resources,R.FOOD,1,actor.view.get_drop_sim_position()+Vector2(25,0))
 	check(actor.needs.try_eat(8000,200),"Clamp fixture starts paid Ground meal")
 	walk(actor)
-	world.game_time.advance(10.0)
+	world.game_time.advance(30.0)
 	check(actor.data.hunger==0 and not actor.needs._meal_active,"Outside benefit clamps at existing zero minimum")
 	world.free()
 	for received in [false,true]:

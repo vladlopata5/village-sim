@@ -181,10 +181,11 @@ func _enter_or_wait() -> void:
 			movement.set_target(free[0].global_position)
 			return
 	var arriving := _active
-	var marker: Marker3D = uses.acquire(arriving.building_id,arriving.slot_purpose,resident_data.id,global_position,null,arriving.sleep_household_id)
+	var arrival_building := arriving.building_id
+	var marker: Marker3D = uses.acquire(arriving.building_id,arriving.slot_purpose,resident_data.id,global_position,null,arriving.sleep_household_id,arriving.visitor_reservation)
 	# Occupancy signals can synchronously interrupt this action.
-	if _active!=arriving:
-		if marker!=null: uses.release(arriving.building_id,marker,resident_data.id)
+	if _active!=arriving or arriving.building_id!=arrival_building:
+		if marker!=null: uses.release(arrival_building,marker,resident_data.id)
 		return
 	if marker==null:
 		if _active.slot_purpose in [Slot.Purpose.WORKER,Slot.Purpose.COURIER]:
@@ -205,7 +206,7 @@ func _enter_or_wait() -> void:
 func _slot_changed(id: StringName, purpose: int) -> void:
 	if _waiting and _active!=null and _active.building_id==id and _active.slot_purpose==purpose: call_deferred("_enter_or_wait")
 func _building_removed(id: StringName) -> void:
-	if _invalidate_night_use(id):return
+	if _invalidate_night_use(id) or _invalidate_meal_use(id):return
 	if _building==id or (_active!=null and _active.building_id==id):
 		_exit_building()
 		if _intents!=null: _intents.abort_current(_intents.current_intent)
@@ -224,8 +225,17 @@ func _invalidate_night_use(id: StringName) -> bool:
 	if _active==unavailable:_active=null
 	building_use_unavailable.emit(unavailable)
 	return true
+func _invalidate_meal_use(id: StringName) -> bool:
+	var unavailable: Intent=_intents.current_intent if _intents!=null else null
+	if unavailable==null or unavailable.reason_id!=&"eat" or unavailable.building_id!=id:return false
+	_exit_building()
+	if _intents.current_intent!=unavailable or unavailable.building_id!=id:return true
+	if _active==unavailable:_active=null
+	movement.stop()
+	building_use_unavailable.emit(unavailable)
+	return true
 func interrupt_building_use(id: StringName) -> void:
-	if _invalidate_night_use(id):return
+	if _invalidate_night_use(id) or _invalidate_meal_use(id):return
 	if _building == id or (_active != null and _active.building_id == id) or (_intents != null and _intents.current_intent.building_id == id):
 		if _intents != null: _intents.abort_current(_intents.current_intent)
 		_exit_building() # Existing portal semantics; a future exit may retain inside membership.

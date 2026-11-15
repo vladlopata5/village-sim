@@ -41,8 +41,9 @@ ResourceSources.changed → один общий Ground scan и инвалиди�
 
 Общий свободный запас включает готовые Ground товары всей карты, как прежний notification
 hint, и потому не равен доступному запасу конкретного жителя. Два жителя могут
-получить одинаковую подсказку и разные has_food_action. Kitchen → Other Buildings
-→ Ground остаются прежними tiers. Контейнеры глобальны по действующим правилам,
+получить одинаковую подсказку и разные has_food_action. После добавления столовой:
+Dining с едой и местом → Kitchen → Other Buildings → Ground (см. [DINING.md](DINING.md)).
+Контейнеры глобальны по действующим правилам,
 личная Ground еда допускается только в круге actual position радиуса4 world units.
 Дом, workplace и WorkArea не добавляют кругов личному питанию.
 

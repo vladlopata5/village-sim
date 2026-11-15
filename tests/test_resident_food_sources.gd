@@ -75,7 +75,7 @@ func run() -> void:
 	check(actor.needs._food_building == kitchen,"Farther Kitchen outranks nearer Town Center/Storage/Ground")
 	check(kitchen.resources.get_amount(R.FOOD) == 3 and kitchen.resources.get_reserved_out(R.FOOD) == 1,"Trip reserves, never remotely consumes")
 	walk(actor)
-	check(world.building_uses.occupied_by(kitchen.id,actor.data.id,2),"Kitchen still uses VISITOR")
+	check(actor.view._marker==null and actor.needs.meal_location_id().is_empty(),"Kitchen supplies food but is not an eating place")
 	world.resident_selection.select(actor.data)
 	await capture("kitchen_eating",actor)
 	meal(world,actor)
@@ -136,7 +136,7 @@ func run() -> void:
 	walk(second)
 	check(world.ground_resources.get_by_id(drop.id) == null and second.data.inventory.amount == 0,"Actual consumption removes last Ground without cargo/HaulJob")
 	var active = second.intents.current_intent
-	check(second.needs.try_eat(10000,200) and second.intents.current_intent == active and second.needs._minutes_left == 10,"Critical hunger merges already-paid Ground meal after source removal")
+	check(second.needs.try_eat(10000,200) and second.intents.current_intent == active and second.needs._minutes_left == 30,"Critical hunger merges already-paid Ground meal after source removal")
 	world.resident_selection.select(second.data)
 	await capture("ground_eating",second)
 	meal(world,second)
@@ -175,7 +175,8 @@ func run() -> void:
 	check(actor.view._waiting and not actor.needs._meal_active and world.warehouse_data.resources.get_amount(R.FOOD) == 20,"Wait retains FOOD promise, no remote consumption")
 	world.building_uses.release(world.warehouse_data.id,marker,"courier_test")
 	await process_frame
-	check(actor.needs._meal_active,"Slot release wakes through unchanged executor")
+	walk(actor)
+	check(actor.needs._meal_active,"Slot release wakes pickup, then ordinary movement reaches standing place")
 	meal(world,actor)
 	check(drop.amount == 1,"Ground alternative untouched")
 	world.free()
@@ -289,10 +290,10 @@ func run() -> void:
 		if drop.amount == 0: actor.data.hunger = 100
 	drop.availability_changed.connect(hunger_signal)
 	walk(actor)
-	check(actor.needs._meal_active and actor.intents.current_intent == current and actor.needs._minutes_left == 10 and actor.intents.forced_priority == 200,"Reentrant critical transition does not duplicate timer/consumption")
+	check(actor.needs._meal_active and actor.intents.current_intent == current and actor.needs._minutes_left == 30 and actor.intents.forced_priority == 200,"Reentrant critical transition does not duplicate timer/consumption")
 	check(world.ground_resources.get_by_id(drop.id) == null,"One reentrant Ground consumption only")
 	actor.decision._deciding = true
-	world.game_time.debug_skip_minutes(10)
+	world.game_time.debug_skip_minutes(30)
 	check(actor.data.hunger == 40,"Reentrant critical meal retains original recovery rate")
 	drop.availability_changed.disconnect(hunger_signal)
 	world.free()
@@ -309,7 +310,7 @@ func run() -> void:
 	porter.decision._deciding = true
 	walk(porter)
 	check(porter.needs._meal_active and world.warehouse_data.resources.get_amount(R.FOOD) == 19,"Critical Porter uses actual Town Center FOOD")
-	world.game_time.debug_skip_minutes(10)
+	world.game_time.debug_skip_minutes(30)
 	check(porter.data.hunger == 40 and porter.intents.forced_priority == 0,"Critical meal finishes without queue-driven interference")
 	world.free()
 	# New critical meal must not repeatedly choose a known-full VISITOR pool.
@@ -320,7 +321,7 @@ func run() -> void:
 	for index in range(4): world.building_uses.acquire(kitchen.id,2,"visitor_hold_%d" % index,Vector3.ZERO)
 	actor.decision._deciding = false
 	actor.data.hunger = 100
-	check(actor.needs._food_building == world.warehouse_data and actor.intents.forced_priority == 200,"Critical new meal skips full Kitchen, uses compatible Other Building")
+	check(actor.needs._food_building == kitchen and actor.intents.forced_priority == 200,"Full kitchen visitor slots do not block courier food pickup")
 	var critical_intent = actor.intents.current_intent
 	var attempts: int = actor.needs.food_search_count
 	for frame in range(5): await process_frame
@@ -328,8 +329,8 @@ func run() -> void:
 	actor.decision._deciding = true
 	walk(actor)
 	check(actor.needs._meal_active,"Fallback critical meal enters real courier")
-	world.game_time.debug_skip_minutes(10)
-	check(actor.data.hunger == 40 and kitchen.resources.get_amount(R.FOOD) == 2,"Critical fallback consumes only Other Building portion")
+	world.game_time.debug_skip_minutes(30)
+	check(actor.data.hunger == 40 and kitchen.resources.get_amount(R.FOOD) == 1,"Critical meal consumes only selected kitchen portion")
 	world.free()
 	# Synchronous source removal during reserve must roll back before movement starts.
 	world = fixture()

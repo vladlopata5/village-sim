@@ -139,7 +139,7 @@ func real_chain() -> void:
 	visitor.data.hunger=80
 	check(visitor.needs.try_eat(10000),"Visitor can eat while Cook owns WORKER")
 	arrive(visitor)
-	check(world.building_uses.occupied_by(kitchen.id,visitor.data.id,Slots.Purpose.VISITOR) and world.building_uses.occupied_by(kitchen.id,replacement.data.id,Slots.Purpose.WORKER) and visitor.view._marker!=replacement.view._marker,"VISITOR and WORKER coexist at distinct real markers")
+	check(visitor.needs._meal_active and visitor.view._marker==null and world.building_uses.occupied_by(kitchen.id,replacement.data.id,Slots.Purpose.WORKER),"Visitor takes food and eats outside while Cook keeps the real WORKER marker")
 	await observe(world,"cook_and_visitor")
 	world.game_time.debug_skip_minutes(20)
 	check(batch.state==Batch.State.COMPLETED and kitchen.resources.get_amount(Resources.FRIED_MUSHROOM)==2 and not batch.finish(replacement.data.id),"Kitchen releases exactly two real dishes after 30 working minutes")
@@ -240,7 +240,7 @@ func supply_and_food_edges() -> void:
 	var ready=Stacks.create(world.ground_resources,Resources.FRIED_MUSHROOM,2,visitor.view.get_sim_position()+Vector2(12.5,0))
 	check(ready.capacity==10 and visitor.needs.try_eat(10000) and visitor.needs._meal_selection.concrete_type==Resources.FRIED_MUSHROOM,"Ready ground stack remains edible; raw neighboring stack does not qualify")
 	arrive(visitor)
-	check(ready.amount==1 and ready.reserved_total()==0 and visitor.needs._meal_active and visitor.needs._minutes_left==preload("res://scripts/resident_needs_controller.gd").OUTSIDE_MEAL_MINUTES,"Ground meal takes one concrete portion from a multi-unit stack")
+	check(ready.amount==1 and ready.reserved_total()==0 and visitor.needs._meal_active and visitor.needs._minutes_left==preload("res://scripts/resident_needs_controller.gd").MEAL_MINUTES,"Ground meal takes one concrete portion from a multi-unit stack")
 	world.game_time.debug_skip_minutes(visitor.needs._minutes_left)
 	check(visitor.data.hunger==20,"Ground fried mushroom uses the same outside-meal duration and satiety as FOOD")
 	world.free()

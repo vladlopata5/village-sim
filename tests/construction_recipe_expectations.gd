@@ -3,6 +3,7 @@ extends RefCounted
 const T = preload("res://scripts/building_type.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
 const COSTS = {
+	T.DINING_HALL: {R.LOG:6,R.STONE:2,R.STRAW:4},
 	T.GATHERER_HUT: {R.LOG:6,R.STONE:1,R.STRAW:4},
 	T.LUMBERJACK_HUT: {R.LOG:8,R.STRAW:4},
 	T.CLAY_HUT: {R.LOG:4,R.STONE:2,R.STRAW:4},

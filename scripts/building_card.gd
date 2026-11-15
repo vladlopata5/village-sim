@@ -136,9 +136,13 @@ func _refresh() -> void:
 	var capacity: int = _building.resources.get_capacity(FOOD) if _building.resources != null else 0
 	var resource_lines := PackedStringArray()
 	if _building.resources != null:
+		if _building.type==Types.Type.DINING_HALL:
+			resource_lines.append("Готовая еда простого тира: %d / 20\nВ пути: %d" % [_building.resources.get_total_amount(),_building.resources.get_total_reserved_in()])
 		for resource in ResourceType.Type.values():
 			var limit: int = _building.resources.get_capacity(resource)
-			if limit > 0: resource_lines.append("%s: %d / %d" % [ResourceType.display_name(resource), _building.resources.get_amount(resource), limit])
+			if limit<=0:continue
+			if _building.type==Types.Type.DINING_HALL:resource_lines.append("%s: %d" % [ResourceType.display_name(resource),_building.resources.get_amount(resource)])
+			else:resource_lines.append("%s: %d / %d" % [ResourceType.display_name(resource), _building.resources.get_amount(resource), limit])
 	if _building.type==Types.Type.WELL:resource_lines.append("Источник воды • запас неограничен • набор 10 минут")
 	var workers_snapshot: Array = _control.get_workplace_workers(_building.id).map(func(worker): return worker.id) if _control != null else []
 	var porter_snapshot: Array = _control.get_porters(_building.id).map(func(worker): return worker.id) if _control != null else []
@@ -337,6 +341,11 @@ func _refresh_details(resource_lines: PackedStringArray) -> void:
 	get_node("%StaffSummary").visible = not _presentation_expanded and not counts.is_empty()
 	get_node("%Summary").text = _building.work_status() if not _building.is_built() else ""
 	get_node("%Summary").visible=not _building.is_built()
+	if _building.type==Types.Type.DINING_HALL and _building.is_built():
+		var visitors: Array=visitors_provider.call(_building.id) if visitors_provider.is_valid() else []
+		var seated: int=visitors.filter(func(person):return person.purpose==preload("res://scripts/building_slot_purpose.gd").Type.VISITOR).size()
+		get_node("%Summary").text="Места для еды заняты или зарезервированы: %d / 6"%seated
+		get_node("%Summary").visible=true
 	if _building.type in [Types.Type.GAZEBO,Types.Type.FLOWERBED]:
 		var visitors: Array=visitors_provider.call(_building.id) if visitors_provider.is_valid() else []
 		get_node("%Summary").text=("Беседка • места заняты или зарезервированы: %d / 4\nПостоянных работников нет"%visitors.size() if _building.type==Types.Type.GAZEBO else "Декоративная постройка\nРаботников и производства нет") if _building.is_built() else _building.work_status()

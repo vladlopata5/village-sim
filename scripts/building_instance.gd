@@ -158,8 +158,12 @@ func _configure_resource_buffers() -> void:
 
 	if definition.resource_capacities.is_empty(): return
 	resources.set_allowed_resource_types(definition.resource_capacities.keys())
-	for resource in definition.resource_capacities:
-		resources.set_capacity(resource,definition.resource_capacities[resource])
+	if type==preload("res://scripts/building_type.gd").Type.DINING_HALL:
+		# Current ready foods share one SIMPLE tier, not twenty units per dish.
+		if not resources.is_warehouse(): resources.configure_warehouse(20,{preload("res://scripts/resource_category.gd").Type.SIMPLE_FOOD:20})
+	else:
+		for resource in definition.resource_capacities:
+			resources.set_capacity(resource,definition.resource_capacities[resource])
 
 func prepare_production_batch(worker: String, recipe_id: StringName = &"") -> Batch:
 	var selected := select_production_work(worker)

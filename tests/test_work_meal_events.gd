@@ -170,15 +170,32 @@ func competition_with_existing() -> void:
 		cleanup(f)
 
 func live_scene() -> Node:
-	var scene:=Setup.make_scene(self,false)
-	scene.game_time.total_minutes=420
+	var scene=load("res://scenes/main_3d.tscn").instantiate()
+	root.add_child(scene)
+	scene.game_time.set_process(false);scene.game_logger.console_enabled=false
+	scene.game_time.total_minutes=420;scene.social_events.enabled=false
 	for actor in scene.resident_runtimes:
-		actor.decision._deciding=true
+		actor.decision._deciding=true;actor.view.set_physics_process(false)
+		actor.data.set_traits([])
+		actor.intents.abort_current(actor.intents.current_intent)
 		actor.schedule._phase="День"
+		for need in actor.data.needs.values():need.value=0
 		scene.player_control.assign_profession(actor.data.id,Professions.NONE)
-	scene.warehouse_data.resources.try_take(Goods.FOOD,scene.warehouse_data.resources.get_amount(Goods.FOOD))
+	for building in scene.buildings:building.resources.try_take(Goods.FOOD,building.resources.get_available_amount(Goods.FOOD))
+	var kitchen=preload("res://scripts/building_instance.gd").new(&"live_kitchen",preload("res://scripts/building_definition.gd").for_type(preload("res://scripts/building_type.gd").Type.FOOD),preload("res://scripts/world_3d/world_coordinates.gd").to_sim(Vector3(-18,0,5)))
+	scene.buildings.append(kitchen);scene._show_building(kitchen)
 	scene.kitchen_data.resources.add(Goods.FOOD,4)
+	var dining=preload("res://scripts/building_instance.gd").new(&"meal_dining",preload("res://scripts/building_definition.gd").for_type(preload("res://scripts/building_type.gd").Type.DINING_HALL),preload("res://scripts/world_3d/world_coordinates.gd").to_sim(Vector3(-10,0,16)))
+	scene.buildings.append(dining);scene._show_building(dining)
 	return scene
+
+func arrive(actor: Node) -> void:
+	for step in range(12000):
+		if not actor.view.movement.is_moving() or actor.view._waiting:break
+		actor.view._physics_process(.05)
+
+func live_social_count(scene: Node) -> int:
+	return scene.game_events.completed_events().values().filter(func(event):return event.definition_id.begins_with("social.")).size()
 
 func enable_live(scene: Node, id: String) -> void:
 	var definition: Dictionary=scene.game_events.catalog.definitions_for("social.resolved").filter(func(d):return d.id==id)[0]
@@ -192,19 +209,17 @@ func live_work() -> void:
 	var worker: Node=scene.resident_runtimes[0];var visitor: Node=scene.resident_runtimes[1]
 	visitor.data.hunger=80
 	check(visitor.needs.try_eat(8000),"Visitor starts a real reserved meal")
-	visitor.view._process(100)
-	check(visitor.data.activity==Activity.Type.EATING,"Visitor is actually eating in the shared kitchen")
+	arrive(visitor)
+	check(visitor.data.activity==Activity.Type.EATING,"Visitor eats at a separate allowed dining place")
 	scene.kitchen_data.resources.add(Goods.MUSHROOM,1)
 	check(scene.kitchen_data.consumable_receivers[&"fuel"].reserve_in(Goods.LOG,1) and scene.kitchen_data.consumable_receivers[&"fuel"].add_reserved(Goods.LOG,1),"Real fuel receiver supplies the normal recipe")
 	check(scene.player_control.assign_workplace(worker.data.id,scene.kitchen_data.id,Professions.COOK),"Native assignment makes one cook, not a fictional WORKING state")
 	enable_live(scene,story_id(0,0))
 	check(worker.recipe_work.request_work(),"Normal recipe controller accepts and reserves a real batch")
-	worker.view._process(100)
-	check(worker.recipe_work.phase==worker.recipe_work.Phase.WORKING and scene.game_events.completed_events().size()==1,"The actual work-cycle signal selects the new WORK story")
-	var token: String=scene.game_events.last_occurrence().occurrence_id
-	check(scene.game_events.last_occurrence().payload.tags_2==["EATING","VISITOR"] and worker.recipe_work.batch.progress==0,"WORK supports a visitor; narration adds no work progress")
-	check(scene.social_feed.messages.size()==1 and scene.social_feed.messages.back().text.begins_with(worker.data.resident_name+":"),"First-person message reaches the actual game chat")
-	scene.game_events.replay(token)
+	arrive(worker)
+	check(worker.recipe_work.phase==worker.recipe_work.Phase.WORKING and live_social_count(scene)==0,"Cook starts normally; a diner at another building is not a WORK partner")
+	check(visitor.needs.meal_location_id()==&"meal_dining" and worker.recipe_work.batch.progress==0,"Food source does not create fictional shared social presence")
+
 	scene.game_time.debug_skip_minutes(30)
 	check(scene.kitchen_data.resources.get_amount(Goods.FRIED_MUSHROOM)==2 and worker.data.get_skill_xp(Skill.Type.COOKING)==4 and worker.data.get_skill_xp(Skill.Type.CRAFTING)==0,"Ordinary 30-minute production and existing XP complete unchanged")
 	scene.free();await process_frame
@@ -214,19 +229,16 @@ func live_meal() -> void:
 	var first: Node=scene.resident_runtimes[0];var second: Node=scene.resident_runtimes[1]
 	for actor in [first,second]:actor.data.hunger=80
 	check(first.needs.try_eat(8000),"First diner reserves a normal meal")
-	first.view._process(100)
+	arrive(first)
 	enable_live(scene,story_id(1,0))
+	var chronicle_before: int=scene.game_events.chronicle.size()
+	var messages_before: int=scene.social_feed.messages.size()
 	check(second.needs.try_eat(8000),"Second diner reserves a separate actual meal")
-	second.view._process(100)
-	check(first.data.activity==Activity.Type.EATING and second.data.activity==Activity.Type.EATING and scene.game_events.completed_events().size()==1,"The actual eating hook selects one new MEAL story for two real diners")
+	arrive(second)
+	check(first.data.activity==Activity.Type.EATING and second.data.activity==Activity.Type.EATING and live_social_count(scene)==1,"The actual eating hook selects one new MEAL story for two real diners")
 	check(scene.kitchen_data.resources.get_amount(Goods.FOOD)==2 and first.needs._minutes_left==30 and second.needs._minutes_left==30,"Only two real meal purchases; event does not transfer food or shorten eating")
-	check(scene.game_events.chronicle.size()==1 and scene.social_feed.messages.size()==1,"The live scene displays one chronicle and one resident message")
-	# Restore the production ordering removed by the controlled-needs fixture:
-	# recovery for the final minute precedes successful meal completion.
-	for actor in [first,second]:
-		scene.game_time.minute_changed.disconnect(actor.needs._on_minute_changed)
-		scene.game_time.minute_changed.connect(actor.need_dynamics._on_minute_changed)
-		scene.game_time.minute_changed.connect(actor.needs._on_minute_changed)
+	check(scene.game_events.chronicle.size()==chronicle_before+1 and scene.social_feed.messages.size()==messages_before+1,"The live scene displays one chronicle and one resident message")
+	# Real runtime already connects need recovery before meal completion.
 	scene.game_time.debug_skip_minutes(30)
 	check(first.data.hunger==20 and second.data.hunger==20 and scene.kitchen_data.resources.get_amount(Goods.FOOD)==2,"Both ordinary meals finish without narrative resource changes")
 	scene.free();await process_frame

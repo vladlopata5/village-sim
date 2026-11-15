@@ -18,7 +18,7 @@ static func categories() -> Array:
 			building(Types.POTTERY_WORKSHOP,"pottery","1 глина + 1 топливо → 1 кирпич за 30 рабочих минут."),
 			building(Types.STONEMASON_WORKSHOP,"rock","1 камень → 1 каменный кирпич за 30 рабочих минут. Каменотёс: 1; носильщик: 1.")]},
 		{"id":&"logistics", "title":"Логистика", "entries":[building(Types.STORAGE,"storage","Хранение ресурсов и работа носильщиков."),building(Types.WELL,"well","Общедоступный бесконечный источник воды. Набор — 10 минут.")]},
-		{"id":&"settlement", "title":"Поселение", "entries":[building(Types.HOME,"home","Жильё и отдых жителей."),building(Types.FOOD,"kitchen","Грибы + топливо или мука + топливо + вода → 2 порции за 30 минут. Повар: 1; носильщик: 1.")]},
+		{"id":&"settlement", "title":"Поселение", "entries":[building(Types.HOME,"home","Жильё и отдых жителей."),building(Types.DINING_HALL,"kitchen","6 мест для еды, 20 готовых порций простого тира. Носильщик: 1. Производства нет."),building(Types.FOOD,"kitchen","Грибы + топливо или мука + топливо + вода → 2 порции за 30 минут. Повар: 1; носильщик: 1.")]},
 		{"id":&"social", "title":"Социальные", "entries":[building(Types.GAZEBO,"home","Место для одного обычного разговора, до четырёх посетителей. Без работников и бонусов.")]},
 		{"id":&"decoration", "title":"Декор", "entries":[building(Types.FLOWERBED,"clay","Декоративная клумба. Без работников, производства и бонусов.")]},
 	]

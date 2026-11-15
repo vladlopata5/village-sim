@@ -332,8 +332,8 @@ func real_controllers() -> void:
 	scene.social_events.interaction_committed.connect(func(result): contexts.append(result.confirmed_context()))
 	check(actor.needs.try_eat(8000) and contexts.is_empty(), "Real meal route does not trigger before paid arrival")
 	actor.view._process(100)
-	check(contexts.size() == 1 and contexts[0].payload.interaction == "MEAL" and contexts[0].payload.location_id == String(scene.kitchen_data.id), "Actual meal_begun uses common adapter and real location")
-	check(actor.data.memories.find({"type": "success_envy"}).size() == 1, "Actual meal applies generic consequences")
+	check(contexts.is_empty() and actor.needs.meal_location_id().is_empty(), "Food pickup does not pretend standing diner and kitchen worker share a meal place")
+	check(actor.data.memories.find({"type": "success_envy"}).is_empty(), "No social consequences without an actual shared place; real dining adapter is covered by test_work_meal_events")
 	scene.free(); await process_frame
 	scene = Setup.make_scene(self); configure_original_events(scene)
 	actor = scene.resident_runtimes[1]; target = scene.resident_runtimes[3]

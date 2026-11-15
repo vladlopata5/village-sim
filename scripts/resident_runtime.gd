@@ -110,6 +110,7 @@ func _on_skill_changed(skill: int, amount: int, previous_rank: int) -> void:
 		logger.info(EventLog.AI, "%s: навык «%s» повышен до звания «%s»" % [data.resident_name, label, rank_label])
 
 func _on_building_use_unavailable(intent: RefCounted) -> void:
+	if needs.on_eat_unavailable(intent):return
 	if intent.reason_id in [&"night_home",&"night_outdoor"]:
 		schedule.on_sleep_slot_unavailable(intent)
 		return

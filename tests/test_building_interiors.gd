@@ -52,6 +52,9 @@ func spawn(index: int) -> Node:
 	world.get_node("Residents").add_child(actor)
 	world.resident_runtimes.append(actor)
 	actor.setup(data,presentation,world.game_time,world.world_locations,world.buildings,world.fallback_housing)
+	actor.needs.position_provider=world._food_position_2d
+	actor.needs.ground_position_provider=world._production_position_2d
+	actor.needs.bind_sources(world.logistics.sources)
 	world.social_world.register(actor)
 	world.player_control.register_resident(data)
 	world.player_control.register_intents(data.id,actor.intents)
@@ -184,22 +187,20 @@ func run() -> void:
 	reset(courier)
 	check(Stacks.total(world.ground_resources)==drops_before+1 and courier.data.inventory.amount==0 and center.resources.get_amount(Resources.FOOD)==stock_before-1 and kitchen.resources.get_reserved_in(Resources.FOOD)==0,"After-pickup waiting interrupt drops resource without restoring source")
 	world.building_uses.release(kitchen.id,held_courier,"transient_courier")
-	# Visitors acquire on arrival; fifth meal cancels without consuming FOOD.
-	kitchen.resources.add(Resources.FOOD,10)
-	for index in range(5):
+	# Eating uses shared visitor reservations; excess diners stand.
+	var dining=building(Types.DINING_HALL,Vector3(30,0,-5))
+	dining.resources.add(Resources.FOOD,10)
+	for index in range(7):
 		var visitor=population[index]
-		reset(visitor)
-		visitor.data.hunger=70
-		check(visitor.needs.try_eat_at(kitchen.id,5000),"Meal reserves FOOD and travels without slot reservation")
+		reset(visitor);visitor.data.hunger=70
+		check(visitor.needs.try_eat_at(dining.id,5000),"Meal reserves food before visitor place")
 		walk(visitor)
-		check(visitor.data.activity==Activity.EATING if index<4 else visitor.data.activity==Activity.IDLE,"Four visitors enter; fifth unavailable without stacking")
-	check(kitchen.resources.get_amount(Resources.FOOD)==7 and kitchen.resources.get_reserved_out(Resources.FOOD)==0,"Only four arrivals consume FOOD; fifth releases reservation")
-	for actor in population.slice(0,4): reset(actor)
-	var retry=population[4]
-	check(retry.needs.try_eat_at(kitchen.id,5000),"Visitor can try later after free places")
-	walk(retry)
-	check(world.building_uses.occupied_by(kitchen.id,retry.data.id,2),"Visitor retry enters")
-	reset(retry)
+		check(visitor.data.activity==Activity.EATING,"All diners eat, including standing fallback")
+	check(dining.resources.get_amount(Resources.FOOD)==3 and dining.resources.get_reserved_out(Resources.FOOD)==0,"Seven diners consume seven portions")
+	check(world.building_uses.inside_count(dining.id)==6,"Exactly six seated diners; no slot stacking")
+	for visitor in population:reset(visitor)
+	check(world.building_uses.inside_count(dining.id)==0,"Reset releases all dining slots")
+
 	# HOME priority, actual distinct Sleep positions and outdoor eleventh arrival.
 	var sleeper=population[0]
 	check(world.player_control.assign_home(sleeper.data.id,home.id),"Ordinary HOME assignment unchanged")

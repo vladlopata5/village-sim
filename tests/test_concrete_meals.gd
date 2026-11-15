@@ -124,7 +124,7 @@ func geometry_and_ground() -> void:
 	check(actor.needs._meal_active and world.ground_resources.get_by_id(drop.id)==null and intent.meal_concrete_type==R.LOG,"Paid ground dish retains identity after last stack removal")
 	world.game_time.debug_skip_minutes(3)
 	actor.commands.move_to(Vector2(0,500))
-	check(actor.data.hunger==62 and intent.meal_concrete_type==R.LOG and world.ground_resources.get_by_id(drop.id)==null,"Interruption preserves benefit and does not refund consumed dish")
+	check(actor.data.hunger==74 and intent.meal_concrete_type==R.LOG and world.ground_resources.get_by_id(drop.id)==null,"Interruption preserves benefit and does not refund consumed dish")
 	world.free()
 
 func kitchen_and_reentrancy() -> void:
@@ -139,7 +139,7 @@ func kitchen_and_reentrancy() -> void:
 	actor.needs.meal_begun.connect(func(id): outcomes.append(id))
 	check(actor.needs.try_eat(8000) and actor.needs._food_building==kitchen and actor.needs._meal_selection.concrete_type==R.LOG,"Kitchen tier applies to every ready concrete dish")
 	walk(actor)
-	check(actor.needs._minutes_left==30 and world.building_uses.occupied_by(kitchen.id,actor.data.id,2) and outcomes==[kitchen.id],"Second dish retains VISITOR and original meal signal")
+	check(actor.needs._minutes_left==30 and actor.view._marker==null and outcomes==[&""],"Second dish uses ordinary standing meal, without kitchen visitor context")
 	meal(world,actor)
 	actor.data.hunger = 80
 	var nested: Array = []

@@ -660,6 +660,7 @@ func _on_movement_failed(intent: RefCounted, data: ResidentData) -> void:
 	var runtime = get_resident_runtime(data)
 	if runtime == null or runtime.intents.current_intent != intent: return
 	game_logger.info(GameLogger.AI, "%s: маршрут недоступен — %s" % [data.resident_name, intent.reason_id])
+	if runtime.needs.on_eat_unavailable(intent): return
 	if runtime.schedule.on_sleep_slot_unavailable(intent): return
 	if runtime.commands.active_command != null: runtime.commands.cancel_current()
 	else: runtime.intents.abort_current(intent)
@@ -1343,7 +1344,7 @@ func _ui_visitors(building_id: StringName) -> Array:
 	var view = building_uses.view(building_id)
 	if view == null: return []
 	var slot = preload("res://scripts/world_3d/building_slot_3d.gd")
-	return view.get_markers(slot).filter(func(marker): return marker.purpose != slot.Purpose.CONSTRUCTION and not marker.occupant.is_empty()).map(func(marker): return {"id":marker.occupant,"purpose":marker.purpose})
+	return view.get_markers(slot).filter(func(marker): return marker.purpose != slot.Purpose.CONSTRUCTION and (not marker.occupant.is_empty() or not marker.reserved_by.is_empty())).map(func(marker): return {"id":marker.occupant if not marker.occupant.is_empty() else marker.reserved_by,"purpose":marker.purpose})
 func _ui_slots_changed(id: StringName, _purpose: int) -> void:
 	if resident_selection.selected_building != null and resident_selection.selected_building.id == id: building_card_view()._refresh()
 

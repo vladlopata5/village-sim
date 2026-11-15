@@ -152,9 +152,9 @@ func _outdoor_meal() -> void:
 	for step in 12000:
 		if actor.intents.current_intent != intent or actor.needs._meal_active: break
 		actor.view._physics_process(0.05)
-	check(actor.needs._meal_active and actor.needs._minutes_left == 10 and drop.amount == 3, "Ground meal consumes one unit and retains its ten-minute duration")
+	check(actor.needs._meal_active and actor.needs._minutes_left == 30 and drop.amount == 3, "Ground meal consumes one unit and uses thirty-minute duration")
 	check(world.ground_resources.remove_drop(drop), "Paid meal source may be removed")
-	world.game_time.advance(9)
+	world.game_time.advance(29)
 	check(actor.data.moodlets.size() == 0, "Outdoor meal is not rewarded early")
 	world.game_time.advance(1)
 	check(actor.data.hunger == 20 and actor.data.moodlets.is_active("well_fed", world.game_time.total_minutes), "Actual outdoor completion grants well_fed even after source removal")
