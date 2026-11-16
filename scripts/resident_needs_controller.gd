@@ -20,6 +20,8 @@ var sources: RefCounted
 var position_provider: Callable
 var ground_position_provider: Callable # Actual center, distinct from walkable portal route origin.
 var exit_building_provider: Callable
+var standing_target_provider: Callable # Same world target picker as WANDER, after food pickup/exit.
+var _standing_rng := RandomNumberGenerator.new()
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 var _meal_place: StringName = &""
 var _meal_has_started := false
@@ -68,6 +70,7 @@ var _exiting := false
 func setup(clock: Node, data: Data, buildings: Array, locations: RefCounted, intents: Node, _schedule: Node) -> void:
 	_clock = clock
 	_data = data
+	_standing_rng.seed = data.id.hash() ^ 0x4d45414c
 	_buildings = buildings
 	_locations = locations
 	_intents = intents
@@ -302,16 +305,13 @@ func _move_to_meal_place(intent: Intent) -> void:
 		_abort_unavailable()
 		return
 	_standing_attempted=true
-	var origin: Variant=_food_origin()
-	# Bounded local search. No seat or stock waiting; the safe portal is fallback.
-	if origin is Vector2 and _locations.get("navigation")!=null:
-		for offset in [Vector2(32,0),Vector2(0,32),Vector2(-32,0),Vector2(0,-32)]:
-			var point: Vector2=origin+offset
-			if is_finite(_meal_path_cost(point)):
-				intent.target_position=point
-				_choosing_place=false
-				_intents.continue_intent(intent,intent)
-				return
+	# Reuse WANDER's bounded random search and navigation rules, not its action/RNG.
+	var target: Variant=standing_target_provider.call(_standing_rng) if standing_target_provider.is_valid() else null
+	if target!=null and is_finite(_meal_path_cost(target.position)):
+		intent.target_position=target.position
+		_choosing_place=false
+		_intents.continue_intent(intent,intent)
+		return
 	_choosing_place=false
 	_start_eating(intent)
 

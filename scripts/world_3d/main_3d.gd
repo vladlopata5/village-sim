@@ -833,6 +833,9 @@ func _on_navigation_changed(_revision: int) -> void:
 func _wander_available_2d(resident_id: String) -> bool:
 	var origin: Variant = _production_position_2d(resident_id)
 	return origin is Vector2 and navigation.is_world_walkable(Coordinates.to_world(origin))
+func _bind_resident_social(runtime: ResidentRuntime) -> void:
+	super._bind_resident_social(runtime)
+	runtime.needs.standing_target_provider = _wander_target_2d.bind(runtime.data.id)
 func _wander_target_2d(rng: RandomNumberGenerator, resident_id: String):
 	var origin: Variant = _production_position_2d(resident_id)
 	if not origin is Vector2: return null
