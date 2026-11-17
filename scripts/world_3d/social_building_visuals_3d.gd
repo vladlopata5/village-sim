@@ -15,6 +15,11 @@ static func create(type: int) -> Node3D:
 		# A light roof keeps four visitors visible from the current overhead camera.
 		roof.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		roof.material_override.albedo_color.a=.3
+	elif type==Types.BENCH:
+		box(root,Vector3(2.3,.14,.6),Vector3(0,.45,0),"a4815a")
+		box(root,Vector3(2.3,.4,.12),Vector3(0,.8,-.25),"a4815a")
+		for x in [-.85,.85]:
+			for z in [-.2,.2]:box(root,Vector3(.14,.4,.14),Vector3(x,.2,z),"705139")
 	else:
 		box(root,Vector3(.85,.12,.85),Vector3(0,.06,0),"604b36")
 		for x in [-.45,.45]:box(root,Vector3(.1,.22,1),Vector3(x,.11,0),"b29b78")

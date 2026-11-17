@@ -4,19 +4,19 @@ var ui_observer: Callable
 func capture(world: Node,label: String,site: RefCounted) -> void:
 	if ui_observer.is_valid():await ui_observer.call(world,label,site)
 func run() -> void:
-	for type in [T.GAZEBO,T.FLOWERBED]:
-		var definition=D.for_type(type);var pavilion: bool=type==T.GAZEBO
-		check(definition.footprint_cells==(Vector2i(6,6) if pavilion else Vector2i(2,2)),"Approved3x3/1x1m footprints")
-		check(definition.construction_requirements==({R.LOG:4,R.PLANK:2,R.STRAW:4} if pavilion else {R.PLANK:1,R.STONE:1}) and definition.construction_work_required==(120 if pavilion else 30) and definition.validate_construction_stages(),"Exact B1 cost and finite stages")
+	for type in [T.GAZEBO,T.FLOWERBED,T.BENCH]:
+		var definition=D.for_type(type);var pavilion: bool=type==T.GAZEBO;var bench: bool=type==T.BENCH
+		check(definition.footprint_cells==(Vector2i(6,6) if pavilion else Vector2i(6,4) if bench else Vector2i(2,2)),"Approved3x3/1x1m footprints")
+		check(definition.construction_requirements==({R.LOG:4,R.PLANK:2,R.STRAW:4} if pavilion else {R.LOG:1,R.PLANK:1} if bench else {R.PLANK:1,R.STONE:1}) and definition.construction_work_required==(120 if pavilion else 30) and definition.validate_construction_stages(),"Exact B1 cost and finite stages")
 		check(definition.worker_capacity==0 and definition.porter_capacity==0 and definition.worker_profession==P.NONE and definition.production_recipes.is_empty() and definition.consumable_definitions.is_empty() and definition.resource_capacities.is_empty() and definition.upgrades.is_empty(),"No permanent jobs, stocks, recipes, consumables, or upgrades")
-		check(definition.visitor_capacity==(4 if pavilion else 0),"Only gazebo has four visitors")
+		check(definition.visitor_capacity==(4 if pavilion else 2 if bench else 0),"Only gazebo has four visitors")
 		var layout=preload("res://scripts/world_3d/building_layouts_3d.gd").create(definition)
 		check(preload("res://scripts/world_3d/building_layouts_3d.gd").validate(layout,definition),"Authored layout and construction/courier/visitor slots match")
 		layout.free()
 		var world=F.create(self)
 		world.construction_panel.set_collapsed(false)
 		var catalog=world.construction_panel.catalogue
-		catalog.select_category(&"social" if pavilion else &"decoration")
+		catalog.select_category(&"social" if pavilion or bench else &"decoration")
 		await process_frame;await process_frame
 		var tile: Button=catalog.tile_for_type(type)
 		F.click(self,tile);check(world.placement.is_active() and world.placement.selected_definition.type==type,"Actual social/decor category tile selects its B1 tool")
@@ -31,10 +31,10 @@ func run() -> void:
 		check(site.is_built() and site.construction_progress==definition.construction_work_required and site.construction_delivered==definition.construction_requirements,"Physical builder trips deliver exact approved cost and finish all stages")
 		var card=world.building_card_view();card._refresh()
 		check(card.available_tabs()==[&"info"] and card.staffing_buttons.is_empty() and card.recipe_views.is_empty() and not card.resources_label.visible and not card.upgrade_section.visible and not card.production_section.visible,"Info-only card without empty manufacturing/stock/jobs")
-		check(card.get_node("%Summary").text.contains("Постоянных работников нет") if pavilion else card.get_node("%Summary").text.contains("Работников и производства нет"),"Card explicitly explains social/decor function")
-		if pavilion:
+		check(card.get_node("%Summary").text.contains("Постоянных работников нет") if pavilion or bench else card.get_node("%Summary").text.contains("Работников и производства нет"),"Card explicitly explains social/decor function")
+		if pavilion or bench:
 			var markers: Array=world.building_uses.choices(site.id,2,Vector3(-15,0,18))
-			check(markers.size()==4 and markers.all(func(marker):return world.navigation.is_world_walkable(marker.global_position)),"All four open gazebo positions lie on walkable geometry")
+			check(markers.size()==definition.visitor_capacity and markers.all(func(marker):return world.navigation.is_world_walkable(marker.global_position)),"All four open gazebo positions lie on walkable geometry")
 			for first in markers:
 				for second in markers:
 					if first!=second:check(first.global_position.distance_to(second.global_position)>=.8,"Visitor body radii never overlap")

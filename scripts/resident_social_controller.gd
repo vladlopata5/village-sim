@@ -14,6 +14,14 @@ var world: Node
 var runtime: Node
 var clock: Node
 var rng := RandomNumberGenerator.new()
+var leisure_options_provider: Callable
+var exit_building_provider: Callable
+var locations: RefCounted
+var leisure_rng:=RandomNumberGenerator.new()
+var _leisure_place: StringName=&""
+var _leisure_started:=false
+var _leisure_planning:=false
+const Purpose=preload("res://scripts/building_slot_purpose.gd").Type
 var _active: Intent
 var _option: Dictionary = {}
 var _planning: Dictionary = {}
@@ -23,6 +31,7 @@ func setup(owner_runtime: Node, game_clock: Node) -> void:
 	runtime = owner_runtime
 	clock = game_clock
 	rng.seed = runtime.data.id.hash()
+	leisure_rng.seed=runtime.data.id.hash() ^ 0x4c454953
 	clock.minute_changed.connect(_on_minute)
 	runtime.intents.intent_arrived.connect(_on_arrival)
 	runtime.intents.intent_changed.connect(_on_intent_changed)
@@ -46,6 +55,10 @@ func cancel_social() -> void:
 	_finish()
 func cancel_departed_contact(id: String) -> void:
 	var own_id: String = runtime.data.id
+	if own_id==id and _active!=null and _active.reason_id==&"leisure":
+		var previous:=_active
+		if not runtime.intents.abort_current(previous):_finish()
+		return
 	if not _planning.is_empty() and (own_id == id or _planning.target_id == id):
 		_planning.cancelled = true
 	if _active == null or _active.reason_id != &"social": return
@@ -88,16 +101,79 @@ func _start_social(option: Dictionary, priority: int) -> bool:
 	if logger != null: logger.sync_activity(runtime.data)
 	return true
 func try_leisure(priority: int) -> bool:
-	_active = Intent.new(Intent.Type.NONE, &"leisure", Vector2.ZERO, priority, false)
-	if not runtime.intents.submit(_active):
-		_active = null
+	if _leisure_planning:return false
+	if is_instance_valid(world) and world.get_runtime(runtime.data.id)!=runtime:return false
+	_leisure_planning=true
+	var options: Array=leisure_options_provider.call() if leisure_options_provider.is_valid() else []
+	var option: Dictionary=Choice.pick(options,leisure_rng) if options.size()>1 else (options[0] if not options.is_empty() else {"id":&""})
+	var intent:=Intent.new(Intent.Type.NONE,&"leisure",Vector2.ZERO,priority,false)
+	_active=intent
+	_leisure_place=option.id
+	_leisure_started=false
+	if not _leisure_place.is_empty():
+		intent.type=Intent.Type.MOVE_TO
+		intent.target_position=option.point
+		intent.prepared_path=option.get("prepared",{})
+		intent.building_id=_leisure_place
+		intent.slot_purpose=Purpose.VISITOR
+		intent.visitor_reservation=intent.get_instance_id()
+		var uses: RefCounted=locations.get("uses")
+		var reserved: bool=uses!=null and uses.reserve_visitor(_leisure_place,runtime.data.id,intent.visitor_reservation)
+		if _active!=intent:
+			if uses!=null:uses.release_visitor_reservation(option.id,runtime.data.id,intent.get_instance_id())
+			_leisure_planning=false
+			return false
+		if not reserved:
+			_release_leisure_place(intent)
+			_stationary_leisure_intent(intent)
+	_leisure_planning=false
+	if not runtime.intents.submit(intent) or runtime.intents.current_intent!=intent:
+		if runtime.intents.pending_intent==intent:runtime.intents.pending_intent=Intent.new()
+		if _active==intent:
+			_active=null
+			_release_leisure_place(intent)
 		return false
-	_started_at = clock.total_minutes
-	runtime.data.activity = Activity.Type.RELAXING
-	if logger != null:
+	if intent.type==Intent.Type.NONE:_begin_relaxing(intent)
+	return _active==intent
+
+func leisure_location_id() -> StringName:
+	return _leisure_place if _leisure_started else &""
+func _stationary_leisure_intent(intent: Intent) -> void:
+	intent.type=Intent.Type.NONE;intent.target_position=Vector2.ZERO
+	intent.building_id=&"";intent.slot_purpose=-1;intent.visitor_reservation=0
+	intent.prepared_path={}
+func _release_leisure_place(intent: Intent) -> void:
+	var id:=_leisure_place
+	_leisure_place=&""
+	if intent==null or id.is_empty():return
+	var uses: RefCounted=locations.get("uses") if locations!=null else null
+	if uses!=null:uses.release_visitor_reservation(id,runtime.data.id,intent.get_instance_id())
+func _begin_relaxing(intent: Intent) -> void:
+	if intent!=_active or intent!=runtime.intents.current_intent or _leisure_started:return
+	_leisure_started=true
+	_started_at=clock.total_minutes
+	runtime.data.activity=Activity.Type.RELAXING
+	if intent!=_active:return
+	if logger!=null:
 		logger.sync_activity(runtime.data)
-		logger.info(EventLog.LEISURE, "%s: начал отдыхать (LEISURE=%d, priority=%d)" % [runtime.data.resident_name, runtime.data.get_need(NeedType.Type.LEISURE).value, runtime.data.get_need(NeedType.Type.LEISURE).get_priority()])
+		logger.info(EventLog.LEISURE, "%s: начал отдыхать (LEISURE=%d, priority=%d)" % [runtime.data.resident_name,runtime.data.get_need(NeedType.Type.LEISURE).value,runtime.data.get_need(NeedType.Type.LEISURE).get_priority()])
+func on_leisure_unavailable(intent: Intent) -> bool:
+	if intent==null or intent!=_active or intent.reason_id!=&"leisure":return false
+	if intent!=runtime.intents.current_intent:return false
+	if _leisure_started:
+		runtime.intents.abort_current(intent) # Demolition interrupts an already begun visit.
+		return true
+	var exited: bool=exit_building_provider.call(intent) if exit_building_provider.is_valid() else locations.get("uses")==null
+	if intent!=_active or intent!=runtime.intents.current_intent:return true
+	_release_leisure_place(intent)
+	if intent!=_active or intent!=runtime.intents.current_intent:return true
+	if not exited:
+		runtime.intents.abort_current(intent)
+		return true
+	_stationary_leisure_intent(intent)
+	if runtime.intents.continue_intent(intent,intent):_begin_relaxing(intent)
 	return true
+
 func begin_talking() -> void:
 	# The waiting IDLE participant also owns an independent current action.
 	if _active == null:
@@ -113,12 +189,20 @@ func begin_talking() -> void:
 		logger.sync_activity(runtime.data)
 		logger.info(EventLog.SOCIAL, "%s: начал разговор (SOCIAL=%d, priority=%d)" % [runtime.data.resident_name, runtime.data.get_need(NeedType.Type.SOCIAL).value, runtime.data.get_need(NeedType.Type.SOCIAL).get_priority()])
 func _on_arrival(intent: Intent) -> void:
+	if intent==_active and intent.reason_id==&"leisure":
+		var uses: RefCounted=locations.get("uses")
+		if not _leisure_place.is_empty() and uses!=null and uses.occupied_by(_leisure_place,runtime.data.id,Purpose.VISITOR):_begin_relaxing(intent)
+		else:on_leisure_unavailable(intent)
+		return
 	if intent != _active or intent.reason_id != &"social": return
 	if _option.has("venue_group"):intent.interruptible=false
 	if not world.arrive(runtime.data.id, _option) and _active == intent: _finish()
 func _on_minute(minute: int) -> void:
 	if _active == null: return
 	var activity = runtime.data.activity
+	if _active.reason_id==&"leisure":
+		if activity==Activity.Type.RELAXING and _leisure_started and minute-_started_at>=Balance.RELAX_DURATION_MINUTES:_finish()
+		return
 	if activity == Activity.Type.MOVING:
 		if not world.valid_option(_option): _finish()
 	elif activity == Activity.Type.TALKING:
@@ -127,18 +211,24 @@ func _on_minute(minute: int) -> void:
 		if minute - _started_at >= Balance.RELAX_DURATION_MINUTES: _finish()
 func _on_intent_changed(intent: Intent) -> void:
 	if _active != null and intent != _active:
-		_log_relax_end(_active, true)
+		var previous:=_active
 		_active = null
+		_leisure_started=false
 		_option = {}
-		if world != null: world.leave(runtime.data.id)
+		_release_leisure_place(previous)
+		_log_relax_end(previous,true)
+		if world != null and previous.reason_id==&"social": world.leave(runtime.data.id)
 		social_ended.emit()
 func _finish() -> void:
 	var previous := _active
-	_log_relax_end(previous, false)
+	if previous==null:return
 	_active = null
+	_leisure_started=false
 	_option = {}
+	_release_leisure_place(previous)
+	_log_relax_end(previous, false)
 	if previous != null and runtime.intents.pending_intent == previous: runtime.intents.pending_intent = Intent.new()
-	if world != null: world.leave(runtime.data.id)
+	if world != null and previous.reason_id==&"social": world.leave(runtime.data.id)
 	social_ended.emit()
 	if previous != null: runtime.intents.clear_completed(previous)
 func _log_relax_end(intent: Intent, interrupted: bool) -> void:
@@ -147,6 +237,9 @@ func _log_relax_end(intent: Intent, interrupted: bool) -> void:
 func group_dissolved() -> void:
 	if runtime.data.activity == Activity.Type.TALKING and world.group_of(runtime.data.id) == null: _finish()
 func _exit_tree() -> void:
+	var previous:=_active
+	_active=null
+	_release_leisure_place(previous)
 	if is_instance_valid(world): world.leave(runtime.data.id)
 
 func _recheck_conversation(minute: int) -> void:

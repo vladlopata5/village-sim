@@ -168,6 +168,7 @@ func _forced_exit(_intent: Intent) -> void:
 func _check_activity() -> void:
 	if not _reporting_arrival: _release_finished()
 func _release_finished() -> void:
+	if _intents!=null and resident_data.activity==preload("res://scripts/resident_activity.gd").Type.RELAXING and _intents.current_intent.reason_id==&"leisure" and _intents.current_intent.building_id==_building and is_instance_valid(_marker) and _marker.purpose==Slot.Purpose.VISITOR:return
 	if _intents!=null and not _intents.current_intent.resource_handling.is_empty(): return
 	if resident_data.activity not in [preload("res://scripts/resident_activity.gd").Type.WORKING,preload("res://scripts/resident_activity.gd").Type.EATING,preload("res://scripts/resident_activity.gd").Type.SLEEPING] and (_active==null or _active.type==Intent.Type.NONE): _exit_building()
 func _enter_or_wait() -> void:
@@ -206,7 +207,7 @@ func _enter_or_wait() -> void:
 func _slot_changed(id: StringName, purpose: int) -> void:
 	if _waiting and _active!=null and _active.building_id==id and _active.slot_purpose==purpose: call_deferred("_enter_or_wait")
 func _building_removed(id: StringName) -> void:
-	if _invalidate_night_use(id) or _invalidate_meal_use(id):return
+	if _invalidate_night_use(id) or _invalidate_visitor_action(id):return
 	if _building==id or (_active!=null and _active.building_id==id):
 		_exit_building()
 		if _intents!=null: _intents.abort_current(_intents.current_intent)
@@ -225,9 +226,9 @@ func _invalidate_night_use(id: StringName) -> bool:
 	if _active==unavailable:_active=null
 	building_use_unavailable.emit(unavailable)
 	return true
-func _invalidate_meal_use(id: StringName) -> bool:
+func _invalidate_visitor_action(id: StringName) -> bool:
 	var unavailable: Intent=_intents.current_intent if _intents!=null else null
-	if unavailable==null or unavailable.reason_id!=&"eat" or unavailable.building_id!=id:return false
+	if unavailable==null or unavailable.reason_id not in [&"eat",&"leisure"] or unavailable.building_id!=id:return false
 	_exit_building()
 	if _intents.current_intent!=unavailable or unavailable.building_id!=id:return true
 	if _active==unavailable:_active=null
@@ -235,7 +236,7 @@ func _invalidate_meal_use(id: StringName) -> bool:
 	building_use_unavailable.emit(unavailable)
 	return true
 func interrupt_building_use(id: StringName) -> void:
-	if _invalidate_night_use(id) or _invalidate_meal_use(id):return
+	if _invalidate_night_use(id) or _invalidate_visitor_action(id):return
 	if _building == id or (_active != null and _active.building_id == id) or (_intents != null and _intents.current_intent.building_id == id):
 		if _intents != null: _intents.abort_current(_intents.current_intent)
 		_exit_building() # Existing portal semantics; a future exit may retain inside membership.

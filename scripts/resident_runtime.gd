@@ -66,7 +66,9 @@ func setup(resident: RefCounted, presentation: Node, clock: Node, locations: Ref
 		view.building_use_unavailable.connect(_on_building_use_unavailable)
 	intents.intent_changed.connect(view.apply_intent)
 	view.apply_intent(intents.current_intent)
-	if view.has_method("exit_for_action"): needs.exit_building_provider = view.exit_for_action
+	if view.has_method("exit_for_action"):
+		needs.exit_building_provider = view.exit_for_action
+		social.exit_building_provider = view.exit_for_action
 	need_dynamics.eating_rate_provider = needs.get_hunger_eating_rate
 	need_dynamics.ordinary_idle_provider = intents.is_ordinary_idle
 	need_dynamics.active_work_provider = is_actively_working
@@ -77,6 +79,7 @@ func setup(resident: RefCounted, presentation: Node, clock: Node, locations: Ref
 	assignments.setup(data, needs, intents, social, clock)
 	decision.assignments = assignments
 	decision.clothing = clothing
+	social.locations=locations
 	social.setup(self, clock)
 	social.conversation_position_requested.connect(view.move_to)
 	wander.setup(self, clock)
@@ -111,6 +114,7 @@ func _on_skill_changed(skill: int, amount: int, previous_rank: int) -> void:
 
 func _on_building_use_unavailable(intent: RefCounted) -> void:
 	if needs.on_eat_unavailable(intent):return
+	if social.on_leisure_unavailable(intent):return
 	if intent.reason_id in [&"night_home",&"night_outdoor"]:
 		schedule.on_sleep_slot_unavailable(intent)
 		return

@@ -8,7 +8,7 @@ func check(ok: bool, message: String) -> void:
 func _initialize() -> void:call_deferred("run")
 func run() -> void:
 	var u=U.new();var a=D.new("discoverer","Анна",25)
-	check(U.INITIAL.size()==11 and U.CONDITIONS.size()==8,"Eleven initial including dining hall and eight discoveries")
+	check(U.INITIAL.size()==12 and U.CONDITIONS.size()==8,"Twelve initial including dining hall and bench and eight discoveries")
 	for type in U.INITIAL:check(u.is_unlocked(type),"Initial type")
 	for type in U.CONDITIONS.values():check(not u.is_unlocked(type),"Closed type")
 	check(not u.is_unlocked(T.TOWN_CENTER),"Town center never buildable")

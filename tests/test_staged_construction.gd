@@ -2,7 +2,7 @@ extends "res://tests/test_textile_production.gd"
 const Stage=preload("res://scripts/construction_stage.gd")
 const View=preload("res://scripts/world_3d/building_view_3d.gd")
 const Expected=preload("res://tests/construction_recipe_expectations.gd")
-const TIMES=[240,240,180,180,180,240,240,180,180,180,240,240,180,120,180,180,180,120,30,240]
+const TIMES=[240,240,180,180,180,240,240,180,180,180,240,240,180,120,180,180,180,120,30,240,30]
 func run() -> void:
 	definitions_and_execution()
 	validation()
@@ -14,7 +14,7 @@ func definitions_and_execution() -> void:
 	for type in T.values():
 		var definition=D.for_type(type)
 		check(definition.validate_construction_stages() and definition.construction_requirements==costs[type] and definition.construction_work_required==TIMES[type],"Every current type retains independently expected cost/time")
-		check(definition.construction_stages.size()==(1 if type in [T.TOWN_CENTER,T.FLOWERBED] else 2 if type==T.GAZEBO else 3),"Individual finite stage counts, including one-step special definition")
+		check(definition.construction_stages.size()==(1 if type in [T.TOWN_CENTER,T.FLOWERBED,T.BENCH] else 2 if type==T.GAZEBO else 3),"Individual finite stage counts, including one-step special definition")
 		var site=B.new(&"staged",definition,Vector2.ZERO,B.State.UNDER_CONSTRUCTION)
 		var view=View.new();root.add_child(view);view.setup(site)
 		check(view.construction_visual!=null and view.construction_visual.visual_id==&"site" and view.construction_visual.multimesh.instance_count==1,"Initial site is a single temporary batch, not the finished building")

@@ -346,9 +346,9 @@ func _refresh_details(resource_lines: PackedStringArray) -> void:
 		var seated: int=visitors.filter(func(person):return person.purpose==preload("res://scripts/building_slot_purpose.gd").Type.VISITOR).size()
 		get_node("%Summary").text="Места для еды заняты или зарезервированы: %d / 6"%seated
 		get_node("%Summary").visible=true
-	if _building.type in [Types.Type.GAZEBO,Types.Type.FLOWERBED]:
+	if _building.type in [Types.Type.GAZEBO,Types.Type.FLOWERBED,Types.Type.BENCH]:
 		var visitors: Array=visitors_provider.call(_building.id) if visitors_provider.is_valid() else []
-		get_node("%Summary").text=("Беседка • места заняты или зарезервированы: %d / 4\nПостоянных работников нет"%visitors.size() if _building.type==Types.Type.GAZEBO else "Декоративная постройка\nРаботников и производства нет") if _building.is_built() else _building.work_status()
+		get_node("%Summary").text=("%s • места заняты или зарезервированы: %d / %d\nПостоянных работников нет"%[_building.display_name,visitors.filter(func(person):return person.purpose==2).size(),_building.definition.visitor_capacity] if _building.type in [Types.Type.GAZEBO,Types.Type.BENCH] else "Декоративная постройка\nРаботников и производства нет") if _building.is_built() else _building.work_status()
 		get_node("%Summary").visible=true
 	if _image_type!=_building.type:
 		_image_type=_building.type

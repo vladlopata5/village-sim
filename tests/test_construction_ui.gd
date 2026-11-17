@@ -55,7 +55,7 @@ func run() -> void:
 	var names:=[]
 	for category in catalog.categories: names.append(category.title)
 	check(names==["Производство","Логистика","Поселение","Социальные","Декор"],"Five ordered building categories; no free road brush")
-	var expected:=[[T.LUMBERJACK_HUT,T.QUARRY,T.GATHERER_HUT,T.SAWMILL,T.SHEPHERD_HUT,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP,T.WINDMILL,T.FARM,T.CLAY_HUT,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP],[T.STORAGE,T.WELL],[T.HOME,T.DINING_HALL,T.FOOD],[T.GAZEBO],[T.FLOWERBED]]
+	var expected:=[[T.LUMBERJACK_HUT,T.QUARRY,T.GATHERER_HUT,T.SAWMILL,T.SHEPHERD_HUT,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP,T.WINDMILL,T.FARM,T.CLAY_HUT,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP],[T.STORAGE,T.WELL],[T.HOME,T.DINING_HALL,T.FOOD],[T.GAZEBO,T.BENCH],[T.FLOWERBED]]
 	for index in range(5):
 		var category: Dictionary=catalog.categories[index]
 		var types:=[]
@@ -64,7 +64,7 @@ func run() -> void:
 			var tile: Button=catalog.tiles[entry.id]
 			check(not tile.get_node("Content/Title").text.is_empty() and tile.get_node("Content/Icon").texture!=null,"Permanent title and real icon: "+entry.name)
 		check(types==expected[index],"Correct category contents "+category.title)
-	check(catalog.tiles.size()==19 and catalog.tile_for_type(T.TOWN_CENTER)==null,"Nineteen buildings including social/decorative types; no manual road or Town Center")
+	check(catalog.tiles.size()==20 and catalog.tile_for_type(T.TOWN_CENTER)==null,"Twenty buildings including social/decorative types; no manual road or Town Center")
 	check(not catalog.entries.has(&"dirt_road"),"No free manual road in ordinary catalogue")
 	click(panel.collapse_button)
 	await process_frame

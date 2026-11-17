@@ -4,7 +4,7 @@ const T = preload("res://scripts/building_type.gd").Type
 signal ready(type: int)
 @warning_ignore("unused_signal") # Published by the event executor after its transaction.
 signal unlocked(type: int)
-const INITIAL = [T.HOME,T.FOOD,T.STORAGE,T.WELL,T.GATHERER_HUT,T.LUMBERJACK_HUT,T.QUARRY,T.CLAY_HUT,T.GAZEBO,T.FLOWERBED,T.DINING_HALL]
+const INITIAL = [T.HOME,T.FOOD,T.STORAGE,T.WELL,T.GATHERER_HUT,T.LUMBERJACK_HUT,T.QUARRY,T.CLAY_HUT,T.GAZEBO,T.FLOWERBED,T.DINING_HALL,T.BENCH]
 const CONDITIONS = {"grain":T.FARM,"log":T.SAWMILL,"clay":T.POTTERY_WORKSHOP,"stone":T.STONEMASON_WORKSHOP,"sheaf":T.WINDMILL,"sheep":T.SHEPHERD_HUT,"wool":T.WEAVER_WORKSHOP,"cloth":T.TAILOR_WORKSHOP}
 const LIMITS = {"log":10,"clay":5,"stone":5}
 var _opened: Dictionary = {}

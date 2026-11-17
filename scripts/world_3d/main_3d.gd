@@ -275,7 +275,7 @@ func _create_building_presentation(building: BuildingInstance) -> Node:
 	mycelium.clear_cells(cells) # Only after successful footprint ownership.
 	natural_grass.clear_cells(cells)
 	# The gazebo is an open walkable pavilion; its footprint still prevents placement.
-	if building.type!=BuildingType.Type.GAZEBO:navigation.add_blocker(building.id, Geometry.footprint(building))
+	if building.type not in [BuildingType.Type.GAZEBO,BuildingType.Type.BENCH]:navigation.add_blocker(building.id, Geometry.footprint(building))
 	social_venues.register(building)
 	roads.edit(cells,true) # Actual footprint only; cancellation never restores roads.
 	roads.clear_trampling(cells)
@@ -661,6 +661,7 @@ func _on_movement_failed(intent: RefCounted, data: ResidentData) -> void:
 	if runtime == null or runtime.intents.current_intent != intent: return
 	game_logger.info(GameLogger.AI, "%s: маршрут недоступен — %s" % [data.resident_name, intent.reason_id])
 	if runtime.needs.on_eat_unavailable(intent): return
+	if runtime.social.on_leisure_unavailable(intent): return
 	if runtime.schedule.on_sleep_slot_unavailable(intent): return
 	if runtime.commands.active_command != null: runtime.commands.cancel_current()
 	else: runtime.intents.abort_current(intent)
@@ -836,6 +837,10 @@ func _wander_available_2d(resident_id: String) -> bool:
 func _bind_resident_social(runtime: ResidentRuntime) -> void:
 	super._bind_resident_social(runtime)
 	runtime.needs.standing_target_provider = _wander_target_2d.bind(runtime.data.id)
+	runtime.social.leisure_options_provider = _leisure_options.bind(runtime.data.id)
+func _leisure_options(resident_id: String) -> Array:
+	var origin: Variant=_food_position_2d(resident_id)
+	return preload("res://scripts/world_3d/leisure_places_3d.gd").collect(buildings,world_locations,building_uses,navigation,Coordinates.to_world(origin)) if origin is Vector2 else []
 func _wander_target_2d(rng: RandomNumberGenerator, resident_id: String):
 	var origin: Variant = _production_position_2d(resident_id)
 	if not origin is Vector2: return null

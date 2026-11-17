@@ -7,13 +7,13 @@ const Layouts=preload("res://scripts/world_3d/building_layouts_3d.gd")
 const Slot=preload("res://scripts/world_3d/building_slot_3d.gd")
 const Skill=preload("res://scripts/skill_type.gd").Type
 func definitions() -> void:
-	var times: Dictionary={T.HOME:180,T.FOOD:240,T.STORAGE:240,T.GATHERER_HUT:180,T.LUMBERJACK_HUT:180,T.SAWMILL:240,T.QUARRY:180,T.SHEPHERD_HUT:180,T.WEAVER_WORKSHOP:180,T.TAILOR_WORKSHOP:240,T.FARM:240,T.WINDMILL:180,T.WELL:120,T.CLAY_HUT:180,T.POTTERY_WORKSHOP:180,T.STONEMASON_WORKSHOP:180,T.GAZEBO:120,T.FLOWERBED:30,T.DINING_HALL:240}
-	check(Expected.COSTS.size()==19,"All19 buildable types have approved independent recipes")
+	var times: Dictionary={T.HOME:180,T.FOOD:240,T.STORAGE:240,T.GATHERER_HUT:180,T.LUMBERJACK_HUT:180,T.SAWMILL:240,T.QUARRY:180,T.SHEPHERD_HUT:180,T.WEAVER_WORKSHOP:180,T.TAILOR_WORKSHOP:240,T.FARM:240,T.WINDMILL:180,T.WELL:120,T.CLAY_HUT:180,T.POTTERY_WORKSHOP:180,T.STONEMASON_WORKSHOP:180,T.GAZEBO:120,T.FLOWERBED:30,T.DINING_HALL:240,T.BENCH:30}
+	check(Expected.COSTS.size()==20,"All20 buildable types have approved independent recipes")
 	for type in Expected.COSTS:
 		var definition=D.for_type(type)
 		check(definition.construction_requirements==Expected.COSTS[type] and definition.validate_construction_stages(),"Exact approved quantities, all stages balance")
 		check(definition.construction_work_required==times[type] and definition.max_builders==2,"Work volumes and builder counts unchanged")
-		var count:=1 if type==T.FLOWERBED else 2 if type==T.GAZEBO else 3
+		var count:=1 if type in [T.FLOWERBED,T.BENCH] else 2 if type==T.GAZEBO else 3
 		check(definition.construction_stages.size()==count,"Approved variable stage count")
 		var instance=B.new(&"probe",definition,Vector2.ZERO,B.State.UNDER_CONSTRUCTION)
 		for stage in definition.construction_stages:

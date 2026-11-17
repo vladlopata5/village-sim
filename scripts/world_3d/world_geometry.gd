@@ -14,6 +14,7 @@ static func footprint(building: RefCounted) -> Rect2:
 	return Rect2(Coordinates.world_plane(Coordinates.to_world(building.position)) - size / 2.0, size)
 static func building_height(building: RefCounted) -> float:
 	if building.type == Types.GAZEBO:return 2.5
+	if building.type == Types.BENCH:return 1.0
 	if building.type == Types.FLOWERBED:return 0.4
 	if building.type == Types.WELL:return 2.05
 	if building.type == Types.TOWN_CENTER: return 4.0

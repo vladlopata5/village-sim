@@ -17,7 +17,7 @@ func setup(world: Node) -> void:
 	world.building_uses.removed.connect(_removed)
 	world.tree_exiting.connect(_shutdown)
 func register(building: RefCounted) -> void:
-	if building.type!=Types.GAZEBO or _buildings.has(building.id):return
+	if building.type not in [Types.GAZEBO,Types.BENCH] or _buildings.has(building.id):return
 	_buildings[building.id]=building
 	building.construction_changed.connect(_building_changed.bind(building.id))
 func _building_changed(id: StringName) -> void:

@@ -6,6 +6,7 @@ const ResourceType = preload("res://scripts/resource_type.gd")
 const BuildingType = preload("res://scripts/building_type.gd")
 const Recipe = preload("res://scripts/production_recipe.gd")
 const CONSTRUCTION_BALANCE = {
+	BuildingType.Type.BENCH: {"requirements":{ResourceType.Type.LOG:1,ResourceType.Type.PLANK:1},"minutes":30,"builders":2},
 	BuildingType.Type.DINING_HALL: {"requirements":{ResourceType.Type.LOG:6,ResourceType.Type.STONE:2,ResourceType.Type.STRAW:4},"minutes":240,"builders":2},
 	BuildingType.Type.GAZEBO: {"requirements":{ResourceType.Type.LOG:4,ResourceType.Type.PLANK:2,ResourceType.Type.STRAW:4},"minutes":120,"builders":2},
 	BuildingType.Type.FLOWERBED: {"requirements":{ResourceType.Type.PLANK:1,ResourceType.Type.STONE:1},"minutes":30,"builders":2},
@@ -29,6 +30,7 @@ const CONSTRUCTION_BALANCE = {
 }
 # Explicit 3D physical area in build cells; size remains the shared logical footprint in simulation coordinates.
 const FOOTPRINT_CELLS = {
+	BuildingType.Type.BENCH: Vector2i(6,4),
 	BuildingType.Type.DINING_HALL: Vector2i(12,8),
 	BuildingType.Type.GAZEBO: Vector2i(6,6),
 	BuildingType.Type.FLOWERBED: Vector2i(2,2),
@@ -110,6 +112,7 @@ const LOGISTICS_FLOW = {
 }
 const Stage = preload("res://scripts/construction_stage.gd")
 const CONSTRUCTION_STAGES = {
+	BuildingType.Type.BENCH: [[&"assemble","Сборка",{ResourceType.Type.LOG:1,ResourceType.Type.PLANK:1},30,&"complete"]],
 	BuildingType.Type.DINING_HALL: [
 		[&"base","Основание",{ResourceType.Type.STONE:2},60,&"base"],
 		[&"frame","Каркас",{ResourceType.Type.LOG:6},100,&"frame"],
@@ -237,13 +240,15 @@ var construction_work_required: int
 var max_builders: int
 var housing_capacity: int
 var is_storage := false
+var allows_leisure := false
+var leisure_bonus := 0.0
 var allows_eating := false # Uses ordinary VISITOR places, including future decorations.
 var fallback_housing_capacity := 0
 var player_buildable := true
 func _init(type_id: StringName, category: BuildingType.Type, label: String, footprint_size: Vector2, requirements: Dictionary = {}, work_minutes: int = 0, builder_limit: int = 0, resident_capacity: int = 0) -> void:
 	id = type_id
 	type = category
-	porter_capacity = 0 if category in [BuildingType.Type.HOME,BuildingType.Type.WELL,BuildingType.Type.GAZEBO,BuildingType.Type.FLOWERBED,BuildingType.Type.GATHERER_HUT] else (2 if category in [BuildingType.Type.STORAGE,BuildingType.Type.TOWN_CENTER] else 1)
+	porter_capacity = 0 if category in [BuildingType.Type.BENCH,BuildingType.Type.HOME,BuildingType.Type.WELL,BuildingType.Type.GAZEBO,BuildingType.Type.FLOWERBED,BuildingType.Type.GATHERER_HUT] else (2 if category in [BuildingType.Type.STORAGE,BuildingType.Type.TOWN_CENTER] else 1)
 	logistics_flow = LOGISTICS_FLOW.get(category,{}).duplicate(true)
 	footprint_cells = FOOTPRINT_CELLS[category]
 	display_name = label
@@ -254,8 +259,8 @@ func _init(type_id: StringName, category: BuildingType.Type, label: String, foot
 	max_builders = maxi(builder_limit, 0)
 	housing_capacity = maxi(resident_capacity, 0)
 static func for_type(category: BuildingType.Type, label: String = ""):
-	var ids := [&"kitchen", &"warehouse", &"gatherer_hut", &"home", &"lumberjack_hut", &"sawmill", &"town_center", &"quarry", &"shepherd_hut", &"weaver_workshop", &"tailor_workshop", &"farm", &"windmill", &"well", &"clay_hut", &"pottery_workshop", &"stonemason_workshop", &"gazebo", &"flowerbed", &"dining_hall"]
-	var labels := ["Кухня", "Склад", "Хижина собирателя", "Дом", "Хижина лесоруба", "Лесопилка", "Городской центр", "Каменоломня", "Хижина пастуха", "Мастерская ткача", "Швейная мастерская", "Ферма", "Мельница", "Колодец", "Хижина глинокопа", "Гончарная мастерская", "Каменотёсная мастерская", "Беседка", "Клумба", "Столовая"]
+	var ids := [&"kitchen", &"warehouse", &"gatherer_hut", &"home", &"lumberjack_hut", &"sawmill", &"town_center", &"quarry", &"shepherd_hut", &"weaver_workshop", &"tailor_workshop", &"farm", &"windmill", &"well", &"clay_hut", &"pottery_workshop", &"stonemason_workshop", &"gazebo", &"flowerbed", &"dining_hall", &"bench"]
+	var labels := ["Кухня", "Склад", "Хижина собирателя", "Дом", "Хижина лесоруба", "Лесопилка", "Городской центр", "Каменоломня", "Хижина пастуха", "Мастерская ткача", "Швейная мастерская", "Ферма", "Мельница", "Колодец", "Хижина глинокопа", "Гончарная мастерская", "Каменотёсная мастерская", "Беседка", "Клумба", "Столовая", "Скамейка"]
 	var footprint_size := Vector2(64, 48) if category == BuildingType.Type.HOME else Vector2(144, 96)
 	var construction: Dictionary = CONSTRUCTION_BALANCE.get(category,{"requirements":{},"minutes":0,"builders":0})
 	var result = load("res://scripts/building_definition.gd").new(ids[category], category, labels[category] if label.is_empty() else label, footprint_size, construction.requirements, construction.minutes, construction.builders, Balance.HOUSE_RESIDENT_CAPACITY if category == BuildingType.Type.HOME else 0)
@@ -270,7 +275,12 @@ static func for_type(category: BuildingType.Type, label: String = ""):
 		result.resource_capacities = {ResourceType.Type.MUSHROOM:Balance.GATHERER_OUTPUT_CAPACITY}
 		result.internal_resources = [ResourceType.Type.MUSHROOM]
 		result.work_radius = Balance.LUMBERJACK_WORK_RADIUS
-	result.allows_eating = category in [BuildingType.Type.GAZEBO,BuildingType.Type.DINING_HALL]
+	result.allows_eating = category in [BuildingType.Type.GAZEBO,BuildingType.Type.DINING_HALL,BuildingType.Type.BENCH]
+	result.allows_leisure = category in [BuildingType.Type.GAZEBO,BuildingType.Type.BENCH]
+	result.leisure_bonus = 1200.0 if category==BuildingType.Type.GAZEBO else 1000.0 if category==BuildingType.Type.BENCH else 0.0
+	if category == BuildingType.Type.BENCH:
+		result.visitor_capacity=2
+		result.size=Vector2(75,50)
 	if category == BuildingType.Type.GAZEBO:result.visitor_capacity=4
 	if category == BuildingType.Type.DINING_HALL:
 		result.visitor_capacity=6
