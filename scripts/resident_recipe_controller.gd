@@ -114,6 +114,8 @@ func _on_arrival(intent: Intent) -> void:
 	_last_minute = _clock.total_minutes
 	_runtime.data.activity = Activity.Type.WORKING
 	if phase != Phase.WORKING: return
+	preload("res://scripts/operation_event_start.gd").announce(_runtime,batch,"RECIPE",0,{"recipe_id":String(batch.recipe_id)})
+	if phase!=Phase.WORKING:return
 	work_cycle_started.emit(building.id)
 	if phase == Phase.WORKING and logger != null: logger.info(EventLog.PRODUCTION,"%s: начал партию %s — %s (%d/%d мин)" % [_runtime.data.resident_name,batch.id,building.display_name,batch.progress,batch.work_required])
 

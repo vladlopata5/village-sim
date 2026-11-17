@@ -18,6 +18,7 @@ const EFFECT_FIELDS := {
 }
 var errors: Array = []
 var _by_trigger: Dictionary = {}
+var _fact_dependencies: Dictionary = {}
 var _catalogs: Dictionary = {}
 var definition_count := 0
 
@@ -79,6 +80,11 @@ func load_data(data: Variant, facts: RefCounted) -> bool:
 	if not errors.is_empty(): return false
 	for bucket in index.values(): bucket.sort_custom(func(a, b): return a.id < b.id)
 	_by_trigger = index
+	_fact_dependencies.clear()
+	for trigger in index:
+		var requests: Dictionary={}
+		for definition in index[trigger]:_collect_requests(definition,definition.roles,requests)
+		_fact_dependencies[trigger]=requests
 	_catalogs = tables.duplicate(true)
 	definition_count = data.definitions.size()
 	return true
@@ -88,6 +94,33 @@ func definitions_for(trigger: String) -> Array:
 
 func get_tables() -> Dictionary:
 	return _catalogs.duplicate(true)
+
+func requested_facts(trigger: String, context: Dictionary) -> Dictionary:
+	var result: Dictionary={}
+	var requests: Dictionary=_fact_dependencies.get(trigger,{})
+	for key in requests:
+		var ids: Array=[]
+		for path in requests[key]:
+			var entity_ref: Variant=context.get(path)
+			var id: String=entity_ref.id if Facts.is_ref(entity_ref) else "*"
+			if id not in ids:ids.append(id)
+		result[key]=ids
+	return result
+
+func _collect_requests(value: Variant, roles: Dictionary, result: Dictionary) -> void:
+	if value is Dictionary:
+		if value.get("op")=="link.transition":result["link.revision"]=["*"]
+		if value.size()==1 and value.get("fact") is Array and value.fact.size()>=2 and value.fact[1] is String:
+			var key: String=value.fact[1]
+			var paths: Array=result.get(key,[])
+			var entity: Variant=value.fact[0]
+			var path: String=roles.get(entity.get("role",""),{}).get("from","").trim_prefix("ctx.") if entity is Dictionary else "*"
+			if path.is_empty():path="*"
+			if path not in paths:paths.append(path)
+			result[key]=paths
+		for item in value.values():_collect_requests(item,roles,result)
+	elif value is Array:
+		for item in value:_collect_requests(item,roles,result)
 
 func _validate_definition(raw: Dictionary, base_names: Dictionary, facts: RefCounted) -> void:
 	var label: String = str(raw.get("id", "<missing id>"))

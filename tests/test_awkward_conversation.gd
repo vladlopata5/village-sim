@@ -19,7 +19,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func conditions_and_chance() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for first in [0,50,100]:
 			for second in [0,50,100]:
 				var f:=awkward_fixture();f.social.rng.rolls=[first,second]

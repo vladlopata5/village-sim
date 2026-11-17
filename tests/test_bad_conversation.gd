@@ -17,7 +17,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func conditions_and_competition() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for first in [0,50,100]:
 			for second in [0,50,100]:
 				var f:=bad_fixture();f.social.rng.rolls=[first,second]
@@ -31,7 +31,7 @@ func conditions_and_competition() -> void:
 		var f:=bad_fixture();f.service.selector.set_chance("social.resolved",Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE);f.rng.value=roll
 		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.5 and (fire(f).status=="completed")==(roll<.5),"Existing 50 percent gate and exact boundary preserved");cleanup(f)
 	for mood in [19,20,21]:
-		for context in SocialResult.Context.values():
+		for context in LEGACY_STORY_CONTEXTS:
 			for roll in [0.0,.499999,.5,1.0]:
 				var f:=bad_fixture();f.service._load_catalogs();MoodSetup.set_value(f.a,mood);f.rng.value=roll
 				var result:=fire(f,context);var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())

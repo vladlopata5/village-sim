@@ -13,6 +13,13 @@ signal event_completed(result: Dictionary)
 signal resident_message(resident_id: String, resident_name: String, text: String)
 var building_unlocks: RefCounted
 var enabled := true
+var operation_rng: RefCounted=RandomNumberGenerator.new()
+var participant_rng: RefCounted=RandomNumberGenerator.new()
+var context_builder=preload("res://scripts/event_context_builder.gd").new()
+var operation_observed: Callable # Optional diagnostics; aggregate externally, never a second event dispatcher.
+var operation_statistics: Dictionary={"started":0,"social_possible":0,"contacts":0,"ordinary_attempts":0,"nothing":0,"cancelled":0,"microseconds":0}
+const Operation=preload("res://scripts/operation_event_start.gd")
+const Activity=preload("res://scripts/resident_activity.gd").Type
 var facts := Facts.new()
 var catalog := Catalog.new()
 var selector := DryRunner.new(catalog, facts)
@@ -35,10 +42,14 @@ var _history: Dictionary = {}
 var _last_occurrence: Dictionary = {}
 var _social_source: Node
 var _processing_social: SocialResult
+var _processing_operation: Dictionary = {}
 var _construction_sources: Array = [] # Weak building refs; no worker history.
 var _meal_sources: Array = [] # Weak controllers; no separate meal history.
 
 func _init() -> void:
+	operation_rng.randomize()
+	participant_rng.randomize()
+	selector.set_chance("operation.started",1.0)
 	selector.rng.randomize() # Own stream; never consumes social or resident RNG.
 	selector.set_chance("skill.raised", Balance.SKILL_RAISED_EVENT_CHANCE)
 	selector.set_chance("construction.completed", Balance.CONSTRUCTION_COMPLETED_EVENT_CHANCE)
@@ -48,6 +59,9 @@ func _init() -> void:
 	# Schemas for validation only. Live values are short-lived pair snapshots.
 	var schema := ResidentFacts.snapshot_schema()
 	for key in schema: facts.register_fact(key, "resident", schema[key][0], schema[key][1])
+	facts.register_fact("building.type","building","string")
+	facts.register_fact("building.built","building","bool")
+	facts.register_fact("building.state","building","string")
 	_load_catalogs()
 
 func _load_catalogs() -> void:
@@ -106,7 +120,115 @@ func _active(data: RefCounted) -> bool:
 func attach_social(source: Node) -> void:
 	assert(_social_source == null or _social_source == source, "One social producer per event-service session")
 	_social_source = source
+	source.operation_started=_on_conversation_started
 	if not source.interaction_committed.is_connected(_on_social_committed): source.interaction_committed.connect(_on_social_committed)
+
+func _on_conversation_started(runtime: Node) -> void:
+	# Intentional conversations use their real group even outdoors, not a random street pool.
+	var intent: RefCounted=runtime.social._active
+	if intent!=null:submit_operation(runtime,intent,"CONVERSATION")
+
+func submit_operation(runtime: Node, progress_owner: Object, kind: String, generation: int = 0, parameters: Dictionary = {}) -> void:
+	if not enabled or not is_instance_valid(runtime) or not _active(runtime.data):return
+	if kind.is_empty() or not Facts.plain(parameters):return
+	var receipt: RefCounted=Operation.capture(progress_owner,generation)
+	if receipt==null or receipt.submitted:return
+	receipt.submitted=true # Reserve before providers, RNG or callbacks can reenter.
+	var minimal: Dictionary=context_builder.minimal(runtime,kind,parameters)
+	if kind=="CONVERSATION" and minimal.place.is_empty() and is_instance_valid(_social_source) and is_instance_valid(_social_source.world):
+		minimal.people=_social_source.participant_pool(runtime,SocialResult.Context.CONVERSATION).map(func(other):return other.data)
+	var context: Dictionary={"trigger":"operation.started","occurrence_id":receipt.id,"minute":_clock.total_minutes,"actor":{"kind":"resident","id":runtime.data.id},"payload":{"operation":{"id":receipt.id,"kind":kind,"moment":"started","parameters":parameters.duplicate(true)},"place":minimal.place}}
+	if not minimal.place.is_empty():context["object"]={"kind":"building","id":minimal.place.id}
+	_queue.append({"context":context,"source":runtime.data,"other":null,"candidates":null,"social":null,"operation":receipt,"people":minimal.people,"runtime":weakref(runtime),"intent":runtime.intents.current_intent})
+	_drain_queue()
+
+func _process_operation(item: Dictionary) -> Dictionary:
+	var started: int=Time.get_ticks_usec()
+	_processing_operation=item
+	operation_statistics.started+=1
+	var result: Dictionary=_choose_operation_branch(item)
+	operation_statistics.microseconds+=Time.get_ticks_usec()-started
+	item.operation.outcome=result.duplicate(true)
+	_processing_operation={}
+	if operation_observed.is_valid():operation_observed.call(item.context.duplicate(true),result.duplicate(true))
+	return result
+
+func _choose_operation_branch(item: Dictionary) -> Dictionary:
+	if not _operation_current(item):
+		operation_statistics.cancelled+=1
+		return {"status":"inactive_operation"}
+	var context: Dictionary=item.context
+	var kind: String=context.payload.operation.kind
+	var pool: Array=[]
+	if item.source.activity!=Activity.SLEEPING and is_instance_valid(_social_source) and _social_source.enabled:
+		for person in item.people:
+			if person!=item.source and _active(person) and person.activity!=Activity.SLEEPING and person not in pool:pool.append(person)
+	if not pool.is_empty():
+		operation_statistics.social_possible+=1
+		var contact_roll: float=operation_rng.randf()
+		if not _valid_roll(contact_roll):return {"status":"invalid_rng"}
+		if contact_roll<Balance.OPERATION_SOCIAL_CONTACT_CHANCE:
+			var partner_roll: float=participant_rng.randf()
+			if not _valid_roll(partner_roll):return {"status":"invalid_rng"}
+			var other: RefCounted=pool[mini(floori(partner_roll*pool.size()),pool.size()-1)]
+			if not _operation_current(item):return {"status":"inactive_operation"}
+			var location: StringName=context.payload.place.get("id",&"")
+			var reaction_context: int=_operation_interaction(kind)
+			var tags_a: Array=_operation_tags(item.source)
+			var tags_b: Array=_operation_tags(other)
+			var guard:=func():return _contact_current(item,other)
+			var operation: Dictionary=context.payload.operation.duplicate(true)
+			operation["place"]=context.payload.place.duplicate(true)
+			var attempt: Dictionary={"payload":operation,"guard":guard}
+			var contact: RefCounted=_social_source.resolve(item.source,other,reaction_context,tags_a,tags_b,location,attempt)
+			if attempt.get("committed",false):
+				operation_statistics.contacts+=1
+				return {"status":"contact","other":other.id,"social_occurrence":contact.confirmed_context().get("occurrence_id","") if contact!=null else ""}
+			# No mechanical contact occurred: the approved ordinary fallback may run,
+			# but never with an invalid source and never after installed opinions.
+			if not _operation_current(item):return {"status":"inactive_operation"}
+	var ordinary_roll: float=operation_rng.randf()
+	if not _valid_roll(ordinary_roll):return {"status":"invalid_rng"}
+	if ordinary_roll>=Balance.OPERATION_ORDINARY_EVENT_CHANCE:
+		operation_statistics.nothing+=1
+		return {"status":"nothing"}
+	operation_statistics.ordinary_attempts+=1
+	if catalog.definitions_for("operation.started").is_empty():return {"status":"ordinary","story":"no_match"}
+	if not _operation_current(item):return {"status":"inactive_operation"}
+	var runtime: Node=item.runtime.get_ref()
+	var present: Dictionary=context_builder.minimal(runtime,kind,context.payload.operation.parameters)
+	var people: Array=present.people.filter(func(person):return _active(person))
+	var result: Dictionary=_process_occurrence(context,item.source,null,null,true,people)
+	if result.status=="completed":executor.publish(context.occurrence_id);event_completed.emit(result.duplicate(true))
+	return {"status":"ordinary","story":result.status}
+
+func _operation_current(item: Dictionary) -> bool:
+	var runtime: Node=item.runtime.get_ref()
+	if not item.operation.is_owner_live() or not is_instance_valid(runtime) or not _active(item.source) or runtime.intents.current_intent!=item.intent:return false
+	var place: Dictionary=item.context.payload.place
+	if not place.is_empty():
+		var building: RefCounted=_control.get_building(place.id)
+		if building==null or building.get_instance_id()!=place.instance:return false
+	return true
+
+func _contact_current(item: Dictionary, other: RefCounted) -> bool:
+	if not _operation_current(item) or not _active(other) or other.activity==Activity.SLEEPING:return false
+	var runtime: Node=item.runtime.get_ref()
+	if item.context.payload.operation.kind=="CONVERSATION" and item.context.payload.place.is_empty():
+		return is_instance_valid(_social_source.world) and _social_source.participant_pool(runtime,SocialResult.Context.CONVERSATION).any(func(actor):return actor.data==other)
+	var minimal: Dictionary=context_builder.minimal(runtime,item.context.payload.operation.kind,{})
+	return other in minimal.people and minimal.place==item.context.payload.place
+
+static func _valid_roll(value: float) -> bool:return is_finite(value) and value>=0.0 and value<=1.0
+static func _operation_tags(person: RefCounted) -> Array:
+	var tags: Array=[Activity.keys()[person.activity]]
+	if person.activity==Activity.WORKING:tags.append("WORKER")
+	elif person.activity in [Activity.EATING,Activity.TALKING,Activity.RELAXING,Activity.RESTING]:tags.append("VISITOR")
+	return tags
+static func _operation_interaction(kind: String) -> int:
+	if kind in SocialResult.Context:return SocialResult.Context[kind]
+	if kind in ["RECIPE","CONSTRUCTION","CHOP_TREE","PLANT_TREE","MINE_STONE","MINE_CLAY","SHEARING","CAPTURE_SHEEP","GATHER_MUSHROOM"] or kind.begins_with("FARM_"):return SocialResult.Context.WORK
+	return SocialResult.Context.OTHER
 
 func cancel_social_contacts(id: String) -> void:
 	if _processing_social != null and _processing_social.involves_resident(id):
@@ -204,10 +326,16 @@ func _enqueue(context: Dictionary, source: RefCounted, other: RefCounted = null,
 	_last_occurrence = context.duplicate(true)
 	_pending_ids[id] = true
 	_queue.append({"context": context, "source": source, "other": other, "candidates": candidates, "social": social})
+	_drain_queue()
+
+func _drain_queue() -> void:
 	if _draining: return
 	_draining = true
 	while not _queue.is_empty():
 		var item: Dictionary = _queue.pop_front()
+		if item.has("operation"):
+			_process_operation(item)
+			continue
 		_processing_social = item.social
 		var result := _process_occurrence(item.context, item.source, item.other, item.candidates)
 		_processing_social = null
@@ -219,7 +347,7 @@ func _enqueue(context: Dictionary, source: RefCounted, other: RefCounted = null,
 			event_completed.emit(result.duplicate(true))
 	_draining = false
 
-func _process_occurrence(context: Dictionary, source: RefCounted, expected_other: RefCounted = null, candidates: Variant = null) -> Dictionary:
+func _process_occurrence(context: Dictionary, source: RefCounted, expected_other: RefCounted = null, candidates: Variant = null, admitted: bool = false, people: Array = []) -> Dictionary:
 	if context.trigger=="building.unlock_ready":return _process_unlock(context,source)
 	if not enabled: return {"status": "disabled"}
 	var required_main: Variant = null
@@ -234,23 +362,37 @@ func _process_occurrence(context: Dictionary, source: RefCounted, expected_other
 	if _processing_social != null and _processing_social.cancelled: return {"status": "inactive_social_pair"}
 	if not _active(source): return {"status": "inactive_source"}
 	facts.register_entity(context.actor, true)
+	if context.trigger=="social.resolved":
+		# The sole follow-up gate precedes any journal/skill snapshot.
+		var admission: Dictionary=selector.admit(context.trigger)
+		if admission.status!="admitted":return admission
+		admitted=true
 	var evaluation_facts: RefCounted
 	if context.trigger == "social.resolved":
 		var second: RefCounted = _control.get_resident(context.other.id)
 		if second != expected_other or not _active(second): return {"status": "inactive_social_pair"}
-		evaluation_facts = ResidentFacts.snapshot(source, second, _clock.total_minutes, _control.social_links)
+		if context.payload.has("operation"):
+			var runtime: Node=_social_source.world.get_runtime(source.id) if is_instance_valid(_social_source.world) else null
+			var present: Array=[]
+			if runtime!=null:present=context_builder.minimal(runtime,context.payload.operation.kind,{}).people
+			if second not in present:present.append(second)
+			evaluation_facts=context_builder.build(context,source,present,catalog,_clock.total_minutes,_control.social_links)
+		else:evaluation_facts = ResidentFacts.snapshot(source, second, _clock.total_minutes, _control.social_links)
+	elif context.trigger=="operation.started":
+		evaluation_facts=context_builder.build(context,source,people,catalog,_clock.total_minutes,_control.social_links)
+		evaluation_facts.include_entity_registry(facts) # Identity only, without copying absent residents' state.
 	else:
 		evaluation_facts = ResidentFacts.snapshot(source, null, _clock.total_minutes, _control.social_links)
 		evaluation_facts.include_entity_registry(facts)
 	selector.facts = evaluation_facts
 	executor.setup(_control, evaluation_facts, _active)
-	var result := _select_and_commit(context, source, required_main, expected_other)
+	var result := _select_and_commit(context, source, required_main, expected_other, admitted)
 	selector.facts = facts
 	executor.setup(_control, facts, _active)
 	return result
 
-func _select_and_commit(context: Dictionary, source: RefCounted, required_main: Variant = null, expected_other: RefCounted = null) -> Dictionary:
-	var selection: Dictionary = selector.run(context, _history, true)
+func _select_and_commit(context: Dictionary, source: RefCounted, required_main: Variant = null, expected_other: RefCounted = null, admitted: bool = false) -> Dictionary:
+	var selection: Dictionary = selector.run(context, _history, true, admitted, context.trigger!="operation.started")
 	if selection.status != "selected": return {"status": selection.status}
 	if required_main != null and selection.main != required_main: return {"status": "invalid_candidate_main"}
 	if context.trigger == "social.resolved" and not _social_pair_active(source, expected_other): return {"status": "inactive_social_pair"}
@@ -258,6 +400,9 @@ func _select_and_commit(context: Dictionary, source: RefCounted, required_main: 
 	var commit_guard := Callable()
 	if context.trigger == "social.resolved":
 		commit_guard = func(): return _social_pair_active(source, expected_other)
+	elif context.trigger=="operation.started":
+		var operation: Dictionary=_processing_operation
+		commit_guard=func():return _operation_current(operation)
 	var result := executor.execute(selection, context, minute, source, _clock, commit_guard)
 	if result.status != "completed": return result
 	_completed[context.occurrence_id] = result.duplicate(true)
@@ -265,12 +410,16 @@ func _select_and_commit(context: Dictionary, source: RefCounted, required_main: 
 	return result
 
 func _social_pair_active(source: RefCounted, other: RefCounted) -> bool:
-	return (_processing_social == null or not _processing_social.cancelled) and _active(source) and _active(other)
+	return (_processing_social == null or (not _processing_social.cancelled and (not _processing_social.operation_guard.is_valid() or _processing_social.operation_guard.call()))) and _active(source) and _active(other)
 
 func replay(occurrence_id: String) -> Dictionary:
 	if _outcomes.has(occurrence_id):
 		var result: Dictionary = _outcomes[occurrence_id].duplicate(true)
 		result.duplicate = true
+		return result
+	if _completed.has(occurrence_id):
+		var result: Dictionary=_completed[occurrence_id].duplicate(true)
+		result.duplicate=true
 		return result
 	return {"status": "pending" if _pending_ids.has(occurrence_id) else "unknown_occurrence"}
 

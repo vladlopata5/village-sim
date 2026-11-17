@@ -39,6 +39,19 @@ func _for(id: String):
 	for group in _world.social_world.groups.values():
 		if group.venue_claims.has(id):return group
 	return null
+
+func physical_location_id(id: String) -> StringName:
+	# Venue claims occupy ordinary markers before the walking participants arrive.
+	# Read the existing arrival ledger; an occupied claim alone is not presence.
+	var group: RefCounted=_for(id)
+	if group==null or not _valid(group):return &""
+	var arrived: bool=id in group.participants or group.pending.get(id,{}).get("arrived",false)
+	if not arrived:return &""
+	var marker: Marker3D=group.venue_claims.get(id)
+	var actor: Node=_world.social_world.get_runtime(id)
+	if not is_instance_valid(marker) or marker.occupant!=id or actor==null:return &""
+	if actor.view.global_position.distance_to(marker.global_position)>.1:return &""
+	return group.venue_id
 func can_join(group: RefCounted,id: String) -> bool:
 	if group.venue_id.is_empty():return true
 	if not _valid(group) or not group.venue_started or group.venue_claims.has(id):return false

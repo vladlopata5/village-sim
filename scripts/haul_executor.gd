@@ -71,8 +71,10 @@ func start(claimed: Job) -> bool:
 		_haul_intent = null
 		claimed.state = Job.State.ASSIGNED
 		return false
+	if claimed.source_ref.kind!=preload("res://scripts/resource_source_ref.gd").Kind.NATURAL_MUSHROOM:
+		preload("res://scripts/operation_event_start.gd").announce(intents.get_parent(),claimed,"LOGISTICS",0,{"job_id":String(claimed.id),"resource":int(claimed.resource_type)})
 	if service.logger != null: service.logger.sync_activity(resident)
-	return true
+	return job==claimed
 
 func validate_job() -> bool:
 	if job == null: return false
@@ -115,6 +117,9 @@ func _on_arrival(intent: Intent) -> void:
 		cancel("некорректные правила погрузки")
 		return
 	resident.activity = Activity.Type.HAULING
+	if operation==&"gather_loading":
+		preload("res://scripts/operation_event_start.gd").announce(intents.get_parent(),job,"GATHER_MUSHROOM",0,{"job_id":String(job.id),"target_id":String(job.source_ref.id)})
+		if job==null:return
 	if service.logger != null: service.logger.info(EventLog.LOGISTICS, "%s: %s (%d игровых минут)" % [resident.resident_name,"погрузка" if intent.resource_handling==&"loading" else "разгрузка",Balance.RESOURCE_LOADING_MINUTES if loading else Balance.RESOURCE_UNLOADING_MINUTES])
 
 func is_actively_gathering() -> bool:

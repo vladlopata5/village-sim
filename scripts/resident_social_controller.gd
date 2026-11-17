@@ -153,6 +153,7 @@ func _begin_relaxing(intent: Intent) -> void:
 	_leisure_started=true
 	_started_at=clock.total_minutes
 	runtime.data.activity=Activity.Type.RELAXING
+	preload("res://scripts/operation_event_start.gd").announce(runtime,intent,"LEISURE",0,{"duration_minutes":Balance.RELAX_DURATION_MINUTES})
 	if intent!=_active:return
 	if logger!=null:
 		logger.sync_activity(runtime.data)

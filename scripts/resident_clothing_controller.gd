@@ -102,6 +102,8 @@ func _at_source() -> bool:
 func _arrived(arrived: RefCounted) -> void:
 	if not _active or arrived!=_intent or _mutating:return
 	if not _valid() or not _at_source():cancel();return
+	preload("res://scripts/operation_event_start.gd").announce(runtime,_intent,"CLOTHING",0,{})
+	if not _active:return
 	_mutating=true;_committing=true
 	var obtained: bool=runtime.data.equipment.receive(_resource,sources.pickup.bind(_source,_resource,_identity))
 	_committing=false;_mutating=false

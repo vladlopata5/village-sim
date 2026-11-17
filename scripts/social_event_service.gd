@@ -12,6 +12,7 @@ var logger: EventLog
 var world: Node
 var clock: Node
 var buildings: Array = []
+var operation_started: Callable
 var _attempt_sequence := 0
 var _resolve_depth := 0
 var _publishing_commits := false
@@ -28,12 +29,6 @@ func setup(social_world: Node, game_clock: Node, locations: Array, resident_acti
 	clock = game_clock
 	buildings = locations
 	world.conversation_joined.connect(_on_conversation_joined)
-	for runtime in world.residents.values(): register(runtime)
-func register(runtime: Node) -> void:
-	runtime.needs.meal_begun.connect(_on_meal.bind(runtime))
-	runtime.decision.work_cycle_started.connect(_on_work.bind(runtime))
-	runtime.builder.work_cycle_started.connect(_on_work.bind(runtime))
-	runtime.recipe_work.work_cycle_started.connect(_on_work.bind(runtime))
 func chance_for(context: Event.Context) -> float:
 	match context:
 		Event.Context.CONVERSATION: return Balance.SOCIAL_EVENT_CHANCE_CONVERSATION
@@ -89,6 +84,7 @@ func participant_pool(runtime: Node, context: Event.Context, location_id: String
 			var state := presence(other)
 			if not location_id.is_empty() and state.get("building_id", &"") == location_id: pool.append(other)
 	return pool
+# Explicit mechanical probe used by isolated regression/diagnostics, never a live action hook.
 func trigger(runtime: Node, context: Event.Context, location_id: StringName = &"") -> Event:
 	if not enabled or not is_instance_valid(runtime) or world.get_runtime(runtime.data.id) != runtime: return null
 	var chance := chance_for(context)
@@ -100,13 +96,19 @@ func trigger(runtime: Node, context: Event.Context, location_id: StringName = &"
 	var first := presence(runtime)
 	var second := presence(other)
 	return resolve(runtime.data, other.data, context, first.get("tags", []), second.get("tags", []), location_id if not location_id.is_empty() else first.get("building_id", &""))
-func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array = [], tags_b: Array = [], location_id: StringName = &"") -> Event:
-	if not _active_pair(a, b): return null
+func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array = [], tags_b: Array = [], location_id: StringName = &"", operation: Dictionary = {}) -> Event:
+	# The receipt distinguishes a refused contact from committed opinions whose
+	# later callbacks cancelled the narrative. Existing six-argument callers stay unchanged.
+	if operation.is_empty():operation={} # Never mutate a shared empty default container.
+	operation["committed"]=false
+	var operation_guard: Callable=operation.get("guard",Callable())
+	if not _active_pair(a, b) or (operation_guard.is_valid() and not operation_guard.call()): return null
 	_attempt_sequence += 1
 	var attempt := _attempt_sequence
 	var minute: int = clock.total_minutes if is_instance_valid(clock) else 0
 	_resolve_depth += 1
 	var result := Event.new()
+	result.operation_guard=operation_guard
 	result.context = context
 	result.resident_1_id = a.id
 	result.resident_2_id = b.id
@@ -126,12 +128,13 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 		return null
 	var applied_1: Dictionary = a._prepare_opinion_change(b.id, result.opinion_delta_1)
 	var applied_2: Dictionary = b._prepare_opinion_change(a.id, result.opinion_delta_2)
-	if result.cancelled or not _active_pair(a, b) or a.get_opinion(b.id) != applied_1.before or b.get_opinion(a.id) != applied_2.before:
+	if result.cancelled or not _active_pair(a, b) or (operation_guard.is_valid() and not operation_guard.call()) or a.get_opinion(b.id) != applied_1.before or b.get_opinion(a.id) != applied_2.before:
 		_finish_resolution(result)
 		return null
 	# Install both directions before allowing relationship listeners to run.
 	var first_change = a.get_relationship(b.id) if a._write_opinion(b.id, applied_1.after, false) else null
 	var second_change = b.get_relationship(a.id) if b._write_opinion(a.id, applied_2.after, false) else null
+	operation["committed"]=true # Both directed writes exist before any external notification.
 	if first_change != null: first_change.opinion_changed.emit()
 	if second_change != null and b.get_relationship(a.id) == second_change and second_change.opinion == applied_2.after:
 		second_change.opinion_changed.emit()
@@ -158,6 +161,12 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 			"tags_1": tags_a.duplicate(), "tags_2": tags_b.duplicate()
 		}
 	}
+	var operation_payload: Dictionary=operation.get("payload",{})
+	if not operation_payload.is_empty():
+		result._confirmed_context.payload["operation"]=operation_payload.duplicate(true)
+		var place: Dictionary=operation_payload.get("place",{})
+		result._confirmed_context.payload["place"]=place.duplicate(true)
+		if not place.is_empty():result._confirmed_context["object"]={"kind":"building","id":place.id}
 	_committed.append(result)
 	if logger != null:
 		var first_log := _reaction_log(result.attitude_1_to_2, result.roll_1, result.reaction_1, result.opinion_delta_1, applied_1.after - applied_1.before)
@@ -195,14 +204,10 @@ func _publish_commits() -> void:
 	_publishing_commits = true
 	while not _committed.is_empty():
 		var result: Event = _committed.front()
-		if not result.cancelled and _active_pair(result._participant_sources[0].get_ref(), result._participant_sources[1].get_ref()):
+		if not result.cancelled and _active_pair(result._participant_sources[0].get_ref(), result._participant_sources[1].get_ref()) and (not result.operation_guard.is_valid() or result.operation_guard.call()):
 			interaction_committed.emit(result)
 		_committed.pop_front()
 	_publishing_commits = false
 func _on_conversation_joined(id: String) -> void:
 	var runtime = world.get_runtime(id)
-	if runtime != null: trigger(runtime, Event.Context.CONVERSATION)
-func _on_meal(building_id: StringName, runtime: Node) -> void:
-	trigger(runtime, Event.Context.MEAL, building_id)
-func _on_work(building_id: StringName, runtime: Node) -> void:
-	trigger(runtime, Event.Context.WORK, building_id)
+	if runtime != null and operation_started.is_valid():operation_started.call(runtime)

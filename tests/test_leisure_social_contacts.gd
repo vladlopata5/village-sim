@@ -13,6 +13,7 @@ func run() -> void:
 			var actors: Array=world.resident_runtimes
 			var first: Node=actors[0];var second: Node=actors[1]
 			world.social_events.enabled=true;world.social_events.rng=PassingSocialRng.new()
+			world.game_events.operation_rng=PassingSocialRng.new();world.game_events.participant_rng=PassingSocialRng.new()
 			var contacts: Array=[]
 			world.social_events.interaction_committed.connect(func(result):contacts.append(result.confirmed_context()))
 			var talk_group: RefCounted
@@ -40,7 +41,7 @@ func run() -> void:
 			var pair_contacts:=0
 			for contact in contacts:
 				if (contact.actor.id==first.data.id and contact.other.id==second.data.id) or (contact.actor.id==second.data.id and contact.other.id==first.data.id):pair_contacts+=1
-			check(pair_contacts==(1 if mode=="eat_eat" else 2 if mode=="talk_talk" else 0),"Only existing MEAL or conversation-joined hooks create contacts for this pair")
+			check(pair_contacts==(1 if mode in ["eat_eat","relax_relax","relax_eat"] or (mode=="relax_talk" and type==T.GAZEBO) else 2 if mode=="talk_talk" else 0),"Common operation starts create one contact for this physical pair")
 			audit.append({"type":"bench" if type==T.BENCH else "gazebo","mode":mode,"pair_contacts":pair_contacts,"all_contacts":contacts.size(),"venue":String(talk_group.venue_id) if talk_group!=null else "","occupied":world.building_uses.inside_count(object.id),"contexts":contacts.map(func(c):return c.payload.interaction)})
 			world.free();await process_frame
 	print("LEISURE_SOCIAL_AUDIT ",JSON.stringify(audit))

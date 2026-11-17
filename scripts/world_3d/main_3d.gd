@@ -838,6 +838,25 @@ func _bind_resident_social(runtime: ResidentRuntime) -> void:
 	super._bind_resident_social(runtime)
 	runtime.needs.standing_target_provider = _wander_target_2d.bind(runtime.data.id)
 	runtime.social.leisure_options_provider = _leisure_options.bind(runtime.data.id)
+	game_events.context_builder.presence_provider=_operation_presence
+func _operation_presence(runtime: Node) -> Dictionary:
+	var id: StringName=_physical_operation_location(runtime)
+	var people: Array=[]
+	var place: Dictionary={}
+	if not id.is_empty():
+		var view: Node=building_uses.view(id)
+		if view!=null:
+			place={"id":String(id),"type":BuildingType.Type.keys()[view.building_data.type],"instance":view.building_data.get_instance_id(),"built":view.building_data.is_built(),"state":preload("res://scripts/building_instance.gd").State.keys()[view.building_data.state]}
+			for marker in view.get_markers(preload("res://scripts/world_3d/building_slot_3d.gd")):
+				if marker.occupant.is_empty():continue
+				var other: Node=social_world.get_runtime(marker.occupant)
+				if other!=null and _physical_operation_location(other)==id and other.data.activity!=preload("res://scripts/resident_activity.gd").Type.SLEEPING and other.data not in people:people.append(other.data)
+	return {"place":place,"people":people}
+
+func _physical_operation_location(runtime: Node) -> StringName:
+	var id: StringName=runtime.view.physical_building_id()
+	return id if not id.is_empty() else social_venues.physical_location_id(runtime.data.id)
+
 func _leisure_options(resident_id: String) -> Array:
 	var origin: Variant=_food_position_2d(resident_id)
 	return preload("res://scripts/world_3d/leisure_places_3d.gd").collect(buildings,world_locations,building_uses,navigation,Coordinates.to_world(origin)) if origin is Vector2 else []
@@ -1309,7 +1328,6 @@ func register_spawned_resident(data: ResidentData, point: Vector3) -> ResidentRu
 	_bind_resident_logistics(runtime)
 	_bind_lumberjack(runtime)
 	_bind_miner(runtime)
-	social_events.register(runtime)
 	player_control.register_resident(data)
 	_update_population()
 	return runtime

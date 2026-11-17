@@ -179,6 +179,7 @@ func try_rest(priority: int, critical_priority: int = 0) -> bool:
 		if logger != null: logger.debug(EventLog.NEED, "%s: критическая усталость — уснул на месте, quality=%.2f" % [_data.resident_name, _data.current_sleep_quality])
 	else:
 		_data.activity = Activity.Type.RESTING
+	preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),_active_intent,"SLEEP" if critical_priority>0 else "REST",0,{})
 	if logger != null: logger.sync_activity(_data)
 	return true
 
@@ -222,6 +223,8 @@ func _start_eating(intent: Intent) -> void:
 	_meal_has_started = true
 	_data.activity = Activity.Type.EATING
 	if _active_intent != intent or _intents.current_intent != intent: return
+	preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),intent,"MEAL",0,{"duration_minutes":MEAL_MINUTES,"source_id":String(_food_source.id),"resource_type":ResourceType.Type.keys()[_meal_selection.concrete_type].to_lower()})
+	if _active_intent != intent or _intents.current_intent != intent:return
 	meal_begun.emit(meal_location_id())
 	if _active_intent != intent or _intents.current_intent != intent: return
 	if logger != null:

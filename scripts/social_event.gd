@@ -1,6 +1,6 @@
 extends RefCounted
 ## Transient directed mechanical result and its immutable confirmed context.
-enum Context { CONVERSATION, MEAL, WORK }
+enum Context { CONVERSATION, MEAL, WORK, LEISURE, REST, SLEEP, WANDER, LOGISTICS, VENT_ANGER, CLOTHING, OTHER }
 enum Reaction { NEGATIVE, NEUTRAL, POSITIVE }
 var context: Context
 var resident_1_id: StringName
@@ -14,6 +14,7 @@ var reaction_2: Reaction
 var opinion_delta_1: int
 var opinion_delta_2: int
 var cancelled := false
+var operation_guard: Callable # Optional liveness check for a confirmed operation source.
 var _confirmed_context: Dictionary = {}
 var _participant_sources: Array = [] # Weak data identities, never retained runtimes.
 

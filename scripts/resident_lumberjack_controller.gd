@@ -223,6 +223,8 @@ func _arrived(intent: RefCounted) -> void:
 	work_minutes = 0
 	_last_minute = clock.total_minutes
 	runtime.data.activity = Activity.Type.WORKING
+	preload("res://scripts/operation_event_start.gd").announce(runtime,tree if chopping else _intent,"CHOP_TREE" if chopping else "PLANT_TREE",0,{"target_id":String(tree.id) if chopping else String(hut.id)})
+	if _intent==null:return
 	if logger != null: logger.info(EventLog.AI,"%s: начал %s" % [runtime.data.resident_name,"рубку" if chopping else "посадку"])
 func _valid() -> bool:
 	return tree != null and tree in trees and tree.state==TreeData.State.STANDING and tree.reservation_owner_id==StringName(runtime.data.id) and locations.is_available(target) and locations.in_range(tree,target)

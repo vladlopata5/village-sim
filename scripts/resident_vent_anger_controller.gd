@@ -50,6 +50,7 @@ func _on_arrival(intent: RefCounted) -> void:
 	_active=Intent.new(Intent.Type.NONE,&"vent_anger",Vector2.ZERO,previous.priority,true)
 	_ends_at=clock.total_minutes+Balance.VENT_ANGER_MINUTES
 	if not runtime.intents.continue_intent(previous,_active): _reset()
+	elif _active!=null:preload("res://scripts/operation_event_start.gd").announce(runtime,_active,"VENT_ANGER",0,{"duration_minutes":Balance.VENT_ANGER_MINUTES,"target_id":String(_tree.id)})
 	# Existing stationary idle pose is the animation placeholder, as for a WANDER stay.
 	# Owned intent prevents this from counting as ordinary idle/RESTLESS boredom.
 func _on_minute(minute: int) -> void:

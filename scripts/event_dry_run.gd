@@ -1,5 +1,5 @@
 extends RefCounted
-## Deliberately disconnected from the game. Never executes effects or writes history.
+## Shared live/test selector. Never executes effects or writes cooldown history.
 const Facts = preload("res://scripts/event_facts.gd")
 const Evaluator = preload("res://scripts/event_expression.gd")
 var catalog: RefCounted
@@ -21,7 +21,7 @@ func set_chance(trigger: String, chance: float) -> bool:
 func clear_session() -> void:
 	_seen.clear()
 
-func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false) -> Dictionary:
+func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false, admitted: bool = false, remember: bool = true) -> Dictionary:
 	var result := {"status": "invalid_context", "chance_passed": false, "eligible": [], "selected": {}, "roles": {}, "bindings": {}, "main": null, "rejected": [], "definitions_checked": 0, "duplicate": false}
 	if not Facts.plain(context) or not context.get("occurrence_id") is String or context.occurrence_id.is_empty(): return result
 	if not context.get("trigger") is String or not _chances.has(context.trigger) or not _minute(context.get("minute")): return result
@@ -30,15 +30,12 @@ func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false
 		result = _seen[token].duplicate(true)
 		result.duplicate = true
 		return result
-	# Only valid opportunities consume a draw. Even chance 0/1 uses exactly one.
-	var roll: float = rng.randf()
-	if not _random_valid(roll):
-		result.status = "invalid_rng"
-		return _remember(token, result)
-	var chance: float = _chances[context.trigger]
-	if chance < 1.0 and roll >= chance:
-		result.status = "chance_failed"
-		return _remember(token, result)
+	var roll := 0.0
+	if not admitted:
+		var admission:=admit(context.trigger)
+		if admission.status!="admitted":
+			result.status=admission.status
+			return _remember(token,result) if remember else result
 	result.chance_passed = true
 	var candidates: Array = []
 	var tables: Dictionary = catalog.get_tables()
@@ -49,13 +46,13 @@ func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false
 			if diagnostic: result.rejected.append({"id": definition.id, "reason": match_result.reason})
 			if "budget" in match_result.reason:
 				result.status = "evaluation_error"
-				return _remember(token, result)
+				return _remember(token, result) if remember else result
 			continue
 		result.eligible.append(definition.id)
 		if definition.weight > 0: candidates.append({"definition": definition, "match": match_result})
 	if candidates.is_empty():
 		result.status = "no_match"
-		return _remember(token, result)
+		return _remember(token, result) if remember else result
 	# Normalize before adding, so finite very large weights cannot overflow the sum.
 	var maximum := 0.0
 	for item in candidates: maximum = maxf(maximum, item.definition.weight)
@@ -64,7 +61,7 @@ func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false
 	roll = rng.randf()
 	if not _random_valid(roll):
 		result.status = "invalid_rng"
-		return _remember(token, result)
+		return _remember(token, result) if remember else result
 	var threshold := roll * total
 	var chosen: Dictionary = candidates.back()
 	for item in candidates:
@@ -80,7 +77,13 @@ func run(context: Dictionary, history: Dictionary = {}, diagnostic: bool = false
 	result.main = chosen.match.main
 	result.cooldown_key = chosen.match.cooldown_key
 	result.cooldown_keys = chosen.match.cooldown_keys
-	return _remember(token, result)
+	return _remember(token, result) if remember else result
+
+func admit(trigger: String) -> Dictionary:
+	if not _chances.has(trigger):return {"status":"invalid_context"}
+	var roll: float=rng.randf() # Preserve the legacy draw even at 0/100%.
+	if not _random_valid(roll):return {"status":"invalid_rng"}
+	return {"status":"admitted" if _chances[trigger]>=1.0 or roll<_chances[trigger] else "chance_failed"}
 
 func _remember(token: String, result: Dictionary) -> Dictionary:
 	_seen[token] = result.duplicate(true)

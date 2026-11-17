@@ -30,7 +30,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func ground_eligibility() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for side in [false, true]:
 			var f := common_ground()
 			f.social.rng.rolls = [0, 100] if side else [100, 0]

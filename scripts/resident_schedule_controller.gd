@@ -227,6 +227,7 @@ func _start_sleep(quality: float, context: String) -> void:
 			return
 	if not _owns_night_attempt(attempt,true):return # claim notification may force a new action.
 	_intents.resident_data.start_sleep(quality)
+	preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),attempt,"SLEEP",0,{"quality":quality,"context":context})
 	if logger != null:
 		logger.debug(EventLog.SCHEDULE, "%s: начал спать %s, quality=%.2f" % [_intents.resident_data.resident_name, context, quality])
 
@@ -259,6 +260,7 @@ func on_sleep_slot_unavailable(intent: ResidentIntent, completed_arrival: bool =
 	# Releasing a claim can synchronously hand ownership to a critical/player action.
 	if not _owns_night_attempt(intent,completed_arrival):return true
 	var next := ResidentIntent.new(ResidentIntent.Type.NONE,&"night_outdoor",Vector2.ZERO,HOME_PRIORITY,true)
+	preload("res://scripts/operation_event_start.gd").carry(intent,next)
 	_sleep_candidate=next_candidate as SleepCandidate
 	_night_intent=next
 	_night_started=false

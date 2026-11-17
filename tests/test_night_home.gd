@@ -113,13 +113,14 @@ func _run() -> void:
 	clock.total_minutes = 1379
 	clock.advance(1.0)
 	clock.toggle_pause()
+	var paused_minute: int=clock.total_minutes # toggle_pause correctly synchronizes elapsed wall time first.
 	var paused_position: Vector2 = view.global_position
 	view.set_process(true)
 	await create_timer(0.1, true).timeout
 	view.set_process(false)
 	check(view.global_position == paused_position, "Automatic movement stops during actual paused frames")
 	clock.advance(1000.0)
-	check(clock.get_clock_text() == "23:00", "Clock does not leave night on pause")
+	check(clock.total_minutes==paused_minute and clock.get_phase()=="Ночь", "Clock stays exactly frozen on pause after its wall-time synchronization")
 	clock.set_speed(4)
 	schedule_move(Vector2(-100, 180))
 	check(view.target_position == home.global_position, "Night priority holds on pause")

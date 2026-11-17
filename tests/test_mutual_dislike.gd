@@ -29,7 +29,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func dislike_eligibility() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for mask in [1, 2, 3]:
 			var f := dislike()
 			if mask & 1: dislike_memory(f)

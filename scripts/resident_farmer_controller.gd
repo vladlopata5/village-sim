@@ -244,6 +244,7 @@ func _arrived(intent: RefCounted) -> void:
 	_work_rate=Modifiers.work_rate(runtime.data,Skills.for_operation(StringName(String(_kind).to_lower())))
 	if _work_rate<0.0:cancel();return
 	phase=Phase.WORKING;_last_minute=world.game_time.total_minutes;runtime.data.activity=Activity.WORKING
+	preload("res://scripts/operation_event_start.gd").announce(runtime,_intent,"FARM_"+String(_kind),0,{"cell_x":_target.x,"cell_y":_target.y})
 func _pay_seed() -> bool:
 	if _paid:return true
 	if not _seed_reserved:return false

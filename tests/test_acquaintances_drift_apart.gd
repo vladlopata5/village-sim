@@ -30,7 +30,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func drift_eligibility() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for side in [false, true]:
 			var f := drift()
 			f.social.rng.rolls = [100, 0] if side else [0, 100]

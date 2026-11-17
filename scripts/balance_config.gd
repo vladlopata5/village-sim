@@ -145,6 +145,8 @@ const SKILL_RANK_XP := [0, 400, 1000, 1800, 3000]
 const SKILL_RAISED_EVENT_CHANCE := 1.0
 const CONSTRUCTION_COMPLETED_EVENT_CHANCE := 1.0 # Technical test balance.
 const SOCIAL_FOLLOWUP_EVENT_CHANCE := 0.50 # Independent test balance, not legacy reaction chances.
+const OPERATION_SOCIAL_CONTACT_CHANCE := 0.50
+const OPERATION_ORDINARY_EVENT_CHANCE := 0.50
 
 # First behavior modifier source: permanent traits. Base constants stay unchanged.
 const SOCIABLE_SOCIAL_UTILITY_MULTIPLIER = 1.25

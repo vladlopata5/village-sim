@@ -389,6 +389,7 @@ func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRun
 	return runtime
 
 func _bind_resident_control(runtime: ResidentRuntime) -> void:
+	runtime.operation_event_provider=game_events.submit_operation
 	game_events.observe_meals(runtime.needs, runtime.data)
 	runtime.schedule.housing_control = player_control
 	runtime.shepherd.setup(runtime,self)

@@ -113,6 +113,7 @@ func _runtime_tests() -> void:
 	var scene=Setup.make_scene(self, false)
 	var service: Node=scene.social_events
 	service.enabled=true
+	scene.game_events.operation_rng=FixedRng.new();scene.game_events.participant_rng=FixedRng.new()
 	service.event_resolved.connect(func(_value): event_count+=1)
 	var actor=scene.resident_runtimes[1]
 	var target=scene.resident_runtimes[3]
@@ -125,7 +126,7 @@ func _runtime_tests() -> void:
 	target.data.get_need(Need.Type.SOCIAL).value=100
 	check(actor.social.try_social_at(StringName(target.data.id),8000),"Existing conversation starts")
 	actor.view._process(100)
-	check(random.draws==starting_draws+2,"One roll per participant start; both present before rolls")
+	check(scene.game_events.operation_statistics.contacts==2 and random.draws==starting_draws,"Two common operation gates do not consume the reaction RNG for admission")
 	check(event_count==2,"Both initial participants can trigger independently")
 	check(service.participant_pool(actor,Event.Context.CONVERSATION)==[target],"Same group pool excludes self")
 	var old_events:=event_count
@@ -150,9 +151,9 @@ func _runtime_tests() -> void:
 	check(actor.needs.try_eat(8000),"Existing eat starts")
 	check(random.draws==starting_draws,"Meal route does not roll")
 	actor.view._process(100)
-	check(random.draws==starting_draws+1,"Paid eating start rolls once")
+	check(scene.game_events.operation_statistics.started==1 and random.draws==starting_draws,"Paid eating starts one common opportunity without a legacy MEAL roll")
 	actor.needs._on_arrival(actor.intents.current_intent)
-	check(random.draws==starting_draws+1,"Duplicate eating arrival does not roll")
+	check(scene.game_events.operation_statistics.started==1 and random.draws==starting_draws,"Duplicate eating arrival does not reroll the common opportunity")
 	# Stationary committed worker in same kitchen is eligible to eater.
 	target.data.activity=Activity.Type.WORKING
 	target.decision._work_cycle_active=true
@@ -237,9 +238,9 @@ func _runtime_tests() -> void:
 	actor.decision.work_available=func(): return true # Generic work-cycle social hook; natural gathering has its own physical test.
 	actor.schedule.request_work()
 	actor.view._process(100)
-	check(random.draws==1,"Gatherer actual cycle start hooked")
+	check(random.draws==0,"A generic WORK shell is not a natural gathering operation")
 	actor.view._process(100)
-	check(random.draws==1,"Repeated executor frame does not duplicate work start")
+	check(random.draws==0,"Repeated shell frames do not create contacts")
 
 	starting_draws=random.draws
 	actor.decision._on_completed(Intent.new(Intent.Type.MOVE_TO,&"unrelated",Vector2.ZERO,0,true))
@@ -247,7 +248,7 @@ func _runtime_tests() -> void:
 	actor.decision._end_work_cycle("test boundary")
 	actor.data.activity=Activity.Type.IDLE
 	actor.schedule.request_work(); actor.view._process(100)
-	check(random.draws==starting_draws+1,"Next gatherer work cycle rolls again")
+	check(random.draws==starting_draws,"A new generic shell still does not impersonate a gathering operation")
 	scene.free()
 	scene=Setup.make_scene(self, false); service=scene.social_events; service.enabled=true
 	random=fixed(service)
@@ -261,5 +262,5 @@ func _runtime_tests() -> void:
 		site.add_delivered_material(resource,site.get_required_amount(resource))
 	check(actor.builder.request_work(),"Builder real task starts")
 	actor.view._process(100)
-	check(random.draws==1,"Builder building cycle start rolls once; transport not hooked")
+	check(random.draws==0 and scene.game_events.operation_statistics.started>=1,"Builder cycle enters the common operation mechanism; exterior construction does not create a random contact")
 	scene.free()

@@ -1,6 +1,8 @@
 extends "res://tests/test_event_effects.gd"
 const SocialService = preload("res://scripts/social_event_service.gd")
 const SocialResult = preload("res://scripts/social_event.gd")
+# Existing stories retain their three original contexts; new contexts have separate coverage.
+const LEGACY_STORY_CONTEXTS=[SocialResult.Context.CONVERSATION,SocialResult.Context.MEAL,SocialResult.Context.WORK]
 const PairFacts = preload("res://scripts/resident_event_facts.gd")
 const Traits = preload("res://scripts/trait_type.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
@@ -246,6 +248,7 @@ func configure_world(scene: Node) -> void:
 	scene.game_logger.console_enabled = false
 	scene.social_events.enabled = true
 	scene.social_events.rng = SocialRng.new()
+	scene.game_events.operation_rng=CountingRng.new();scene.game_events.participant_rng=CountingRng.new()
 	scene.game_events.selector.set_chance("social.resolved", 1)
 	scene.game_events.executor.rng = SequenceRng.new()
 
@@ -318,7 +321,7 @@ func real_controllers() -> void:
 	actor.data.get_need(Need.Type.SOCIAL).value = 100; target.data.get_need(Need.Type.SOCIAL).value = 100
 	check(actor.social.try_social_at(StringName(target.data.id), 8000), "Actual social controller begins conversation")
 	actor.view._process(100)
-	check(contexts.size() == 2 and contexts[0].occurrence_id != contexts[1].occurrence_id and scene.social_events.rng.chances == 2, "Both original conversation start attempts remain independent")
+	check(contexts.size() == 2 and contexts[0].occurrence_id != contexts[1].occurrence_id and scene.game_events.operation_statistics.contacts == 2, "Both confirmed conversation operations enter the common branch once")
 	check(actor.data.memories.find({"type": "success_envy"}).size() == 1 and actor.data.memories.find().size() == 1, "Actual conversation reaches universal JSON/effects")
 	actor.social._on_minute(636)
 	check(contexts.size() == 2, "Conversation minute ticks do not create new universal triggers")
@@ -350,8 +353,8 @@ func real_controllers() -> void:
 	scene.social_events.interaction_committed.connect(func(result): contexts.append(result.confirmed_context()))
 	check(actor.builder.request_work(), "Initiator accepts another actual builder slot")
 	preload("res://tests/handling_test_step.gd").move_domain(actor, 100)
-	check(contexts.any(func(context): return context.actor.id == actor.data.id and context.payload.interaction == "WORK" and context.payload.location_id == String(site.id)), "Actual work_cycle_started reaches common post-commit adapter")
-	check(actor.data.memories.find({"type": "success_envy"}).size() == 1 and actor.data.memories.find({"type": "success_envy"})[0].topic == "construction", "Real work uses peer's actual construction pride")
+	check(contexts.is_empty() and scene.game_events.operation_statistics.started>=2, "Outdoor construction cycles enter the common mechanism without random street contacts")
+	check(actor.data.memories.find({"type":"success_envy"}).is_empty(), "A peer's pride does not fabricate an outdoor social contact")
 	scene.free(); await process_frame
 
 func configure_original_events(scene: Node) -> void:

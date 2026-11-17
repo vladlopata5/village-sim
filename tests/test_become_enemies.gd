@@ -28,7 +28,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func enemy_eligibility() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		var f := enemies()
 		enemy_memories(f)
 		check(fire(f, context).status == "completed", "Mutual memories of different types and a prior occurrence in the same minute qualify")

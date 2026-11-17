@@ -27,6 +27,7 @@ func move_to(destination: Vector2) -> bool:
 		logger.debug(EventLog.PLAYER, "%s: прервано %s из-за PlayerCommand" % [_data.resident_name, Activity.Type.keys()[_data.activity]])
 	# Listener ownership is established before a synchronous arrival at the same point.
 	var accepted: bool = _intents.begin_player_intent(_intent)
+	if accepted and _intent!=null:preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),_intent,"PLAYER_MOVE")
 	if logger != null: logger.sync_activity(_data)
 	return accepted
 func _on_completed(intent: Intent) -> void:

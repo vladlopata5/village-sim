@@ -19,7 +19,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func conditions_and_chance() -> void:
-	for context in SocialResult.Context.values():
+	for context in LEGACY_STORY_CONTEXTS:
 		for first in [0,50,100]:
 			for second in [0,50,100]:
 				var f:=interest_fixture();f.social.rng.rolls=[first,second]
@@ -38,7 +38,7 @@ func conditions_and_chance() -> void:
 
 func competition() -> void:
 	for reverse in [false,true]:
-		for context in SocialResult.Context.values():
+		for context in LEGACY_STORY_CONTEXTS:
 			for roll in [0.0,.499999,.5,1.0]:
 				var f:=interest_fixture(reverse);f.service._load_catalogs()
 				if reverse:f.a.add_trait(Traits.Type.SOCIABLE);f.b.add_trait(Traits.Type.INTROVERTED)

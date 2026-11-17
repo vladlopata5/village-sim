@@ -217,6 +217,10 @@ func _exit_tree() -> void:
 	_exit_building()
 	if uses!=null: uses.executors.erase(resident_data.id)
 
+func physical_building_id() -> StringName:
+	if _building.is_empty() or not is_inside_building(_building):return &""
+	if _intents!=null and _intents.current_intent.courier_outside:return &""
+	return _building
 func is_inside_building(id: StringName) -> bool:
 	return _building == id and is_instance_valid(_marker) and _marker.purpose != Slot.Purpose.CONSTRUCTION
 func _invalidate_night_use(id: StringName) -> bool:

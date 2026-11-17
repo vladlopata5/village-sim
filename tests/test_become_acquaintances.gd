@@ -47,7 +47,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func eligibility() -> void:
-	for interaction in SocialResult.Context.values():
+	for interaction in LEGACY_STORY_CONTEXTS:
 		for mask in [1, 2, 3]:
 			var f := acquaintances()
 			if mask & 1: prior(f)

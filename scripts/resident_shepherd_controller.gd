@@ -142,7 +142,9 @@ func _arrived(arrived: RefCounted) -> void:
 			_work_rate=Modifiers.work_rate(runtime.data,Skills.for_operation(&"capture_sheep"))
 			if _work_rate<0.0:cancel();return
 			phase=Phase.CAPTURING;_last_minute=world.game_time.total_minutes
-			if _stage(Intent.new(Intent.Type.NONE,&"shepherd_capture",Vector2.ZERO,Balance.WORK_PRIORITY,false)):runtime.data.activity=Activity.WORKING
+			if _stage(Intent.new(Intent.Type.NONE,&"shepherd_capture",Vector2.ZERO,Balance.WORK_PRIORITY,false)):
+				runtime.data.activity=Activity.WORKING
+				preload("res://scripts/operation_event_start.gd").announce(runtime,self,"CAPTURE_SHEEP",_serial,{})
 		else:_escort()
 	elif phase==Phase.ENTERING:
 		if not animal.home.enter_service(identity):cancel("Место обслуживания недоступно");return
@@ -154,6 +156,7 @@ func _arrived(arrived: RefCounted) -> void:
 		if not accepted or _cancel_pending:cancel("Стрижка прервана");return
 		phase=Phase.SHEARING;_last_minute=world.game_time.total_minutes
 		runtime.data.activity=Activity.WORKING
+		preload("res://scripts/operation_event_start.gd").announce(runtime,batch,"SHEARING",0,{})
 func _escort() -> void:
 	if not _valid():cancel("Работа стала недоступна");return
 	var entrance: Variant=world.building_uses.entrance(building.id)

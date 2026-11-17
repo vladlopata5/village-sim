@@ -31,6 +31,9 @@ var decision = Decision.new()
 var needs = Needs.new()
 var food_availability: RefCounted
 var gathering_work_provider: Callable # Bound to this resident's existing natural-gathering executor.
+var operation_event_provider: Callable
+func begin_operation(progress_owner: Object, kind: String, generation: int = 0, parameters: Dictionary = {}) -> void:
+	if operation_event_provider.is_valid():operation_event_provider.call(self,progress_owner,kind,generation,parameters)
 
 func is_actively_working() -> bool:
 	if data.activity == preload("res://scripts/resident_activity.gd").Type.HAULING:

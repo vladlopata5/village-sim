@@ -15,6 +15,7 @@ const ResourceType = preload("res://scripts/resource_type.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
 enum Phase { NONE, GOING_TO_SOURCE, CARRYING_TO_SITE, GOING_TO_SITE, BUILDING, GOING_TO_WAIT, WAITING_FOR_MATERIALS }
 signal work_cycle_started(building_id: StringName)
+var _operation_epoch:=0
 signal cargo_dropped(resource: ResourceType.Type, amount: int)
 var logger: EventLog
 var position_provider: Callable
@@ -330,6 +331,8 @@ func _set_task_intent(next: Intent) -> bool:
 		elif site!=null: _locations.configure_intent(_intent,site.id,Purpose.COURIER if phase==Phase.CARRYING_TO_SITE else Purpose.CONSTRUCTION,_data.id)
 	var accepted: bool = _intents.submit(_intent) if previous == null else _intents.continue_intent(previous, _intent)
 	if not accepted: abort("маршрут не принят")
+	elif phase==Phase.GOING_TO_SOURCE and _intent==next:
+		preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),next,"LOGISTICS",0,{"purpose":"construction","site_id":String(site.id)})
 	return accepted
 
 func _on_arrival(intent: Intent) -> void:
@@ -406,6 +409,8 @@ func _complete_arrival(intent: Intent) -> void:
 		# Preserve labour-cycle contribution across this site's material stages.
 		_last_work_minute = _clock.total_minutes
 		_data.activity = Activity.Type.WORKING
+		preload("res://scripts/operation_event_start.gd").announce(_intents.get_parent(),self,"CONSTRUCTION",_operation_epoch,{"building_id":String(site.id)})
+		if phase!=Phase.BUILDING:return
 		work_cycle_started.emit(site.id)
 		if logger != null: logger.info(EventLog.BUILDING, "%s: начал строительный цикл (%d мин)" % [_data.resident_name, Balance.BUILDER_WORK_CYCLE_MINUTES])
 
@@ -505,6 +510,7 @@ func _cleanup(reason: String) -> Intent:
 	source_ref = null
 	phase = Phase.NONE
 	work_minutes = 0
+	_operation_epoch+=1
 	_exiting = false
 	if logger != null: logger.debug(EventLog.BUILDING, "%s: строительство cleanup — %s" % [_data.resident_name, reason])
 	return old

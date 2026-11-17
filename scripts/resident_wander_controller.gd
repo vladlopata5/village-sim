@@ -27,6 +27,8 @@ func try_wander(priority: int) -> bool:
 	_active = Intent.new(Intent.Type.MOVE_TO, &"wander", target.position, priority, true)
 	_stay_ends_at = 0
 	if runtime.intents.submit(_active):
+		preload("res://scripts/operation_event_start.gd").announce(runtime,_active,"WANDER",0,{"target_x":_active.target_position.x,"target_y":_active.target_position.y,"stay_minutes":Balance.WANDER_STAY_MINUTES})
+		if _active==null:return false
 		if logger != null:
 			logger.info(EventLog.AI, "%s: начинает прогулку" % runtime.data.resident_name)
 			logger.debug(EventLog.AI, "%s WANDER target=%s" % [runtime.data.resident_name, target.position])
