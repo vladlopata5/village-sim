@@ -197,7 +197,7 @@ func _queue_availability() -> void:
 	call_deferred("_refresh_availability")
 func _refresh_availability() -> void:
 	_availability_queued = false
-	if _clock.get_phase() == "День" and has_work() and not _runtime.intents.has_current_action() and _runtime.data.activity == Activity.Type.IDLE:
+	if _clock.get_phase() == "День" and not _runtime.intents.has_current_action() and _runtime.data.activity == Activity.Type.IDLE and has_work():
 		_runtime.decision.request_decision("recipe_available")
 func _exit_tree() -> void:
 	if building != null: _cleanup()

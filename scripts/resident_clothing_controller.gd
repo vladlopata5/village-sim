@@ -39,9 +39,9 @@ func setup(actor: Node, owner_world: Node) -> void:
 	runtime.view.tree_exiting.connect(cancel)
 	world.player_control.resident_unregistered.connect(_resident_removed)
 func _origin() -> Vector2:return world._food_position_2d(runtime.data.id)
-func _stamp() -> Array:
+func _stamp(clothing_types: Array[int]) -> Array:
 	var navigation: RefCounted=world.world_locations.get("navigation")
-	return [sources.revision,world.logistics.availability_revision(),navigation.revision if navigation!=null else 0,_origin(),runtime.view.get_sim_position()]
+	return [sources.revision,world.logistics.availability_revision(),navigation.revision if navigation!=null else 0,_origin(),runtime.view.get_sim_position(),clothing_types]
 func _first(candidates: Array, origin: Vector2) -> Dictionary:
 	candidates=candidates.filter(func(row):return sources.available(row.source,row.resource))
 	candidates.sort_custom(func(a,b):
@@ -52,12 +52,19 @@ func _first(candidates: Array, origin: Vector2) -> Dictionary:
 	return {}
 func offer() -> Dictionary:
 	if not _alive or not is_instance_valid(runtime.view) or _active or not runtime.data.equipment.needs_clothing():return {}
-	var stamp:=_stamp()
+	# One catalog snapshot per read, also part of the existing offer cache identity.
+	var clothing_types: Array[int] = []
+	for resource: int in Catalog.equipment_types(&"clothing"):
+		if Equipment.allowed(resource): clothing_types.append(resource)
+	var stamp:=_stamp(clothing_types)
 	if stamp==_probe_stamp and (_offer.is_empty() or sources.available(_offer.source,_offer.resource)):return _offer.duplicate()
 	var candidates: Array=[]
 	for building in sources.buildings.values():
-		for resource in Catalog.equipment_types(&"clothing"):
-			if Equipment.allowed(resource):candidates.append({"source":Source.new(Source.Kind.CONTAINER,building.id),"resource":resource})
+		for resource: int in clothing_types:
+			# Empty local contents cannot pass _first's live availability filter.
+			# Keep its full policy, reserve, location and route checks for survivors.
+			if building.resources.get_amount(resource)>0:
+				candidates.append({"source":Source.new(Source.Kind.CONTAINER,building.id),"resource":resource})
 	_offer=_first(candidates,_origin())
 	if _offer.is_empty():
 		candidates=[]

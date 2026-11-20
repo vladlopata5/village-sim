@@ -166,16 +166,40 @@ func _pairs() -> Array:
 						pairs.append({"source":source,"destination":destination,"resource":resource,"receiver":endpoint,"export":not source.definition.is_storage})
 	return pairs
 func _pairs_for_workplace(base: BuildingInstance) -> Array:
-	# Same source/destination/resource enumeration order, only own endpoints.
+	# Read-only, call-local snapshots. Never retain eligibility across world changes.
 	var pairs: Array = []
-	for source in _buildings.values():
-		var destinations: Array = _buildings.values() if source == base else [base]
+	if base == null or _buildings.get(base.id) != base or not base.is_built(): return pairs
+	var buildings: Array = _buildings.values()
+	var export_types: Array[int] = []
+	var import_types: Array[int] = []
+	var imports: Dictionary = {}
+	for resource: int in ResourceType.Type.values():
+		if base.definition.allows_external_export(resource) and base.resources.allows_resource(resource) and (base.definition.is_storage or base.resources.get_capacity(resource)>0):
+			export_types.append(resource)
+		if base.definition.allows_external_import(resource):
+			var receivers: Array = base.import_receivers(resource,false)
+			if not receivers.is_empty():
+				import_types.append(resource)
+				imports[resource] = receivers
+	# Keep source, destination, resource and receiver order from the exhaustive scan.
+	for source in buildings:
+		if _buildings.get(source.id) != source or not source.is_built(): continue
+		var from_base: bool = source == base
+		var destinations: Array = buildings if from_base else [base]
+		var types: Array[int] = export_types if from_base else import_types
 		for destination in destinations:
-			if source == destination: continue
-			for resource in ResourceType.Type.values():
-				if allows_external_delivery(source,destination,resource):
-					for endpoint in destination.import_receivers(resource,false):
-						pairs.append({"source":source,"destination":destination,"resource":resource,"receiver":endpoint,"export":not source.definition.is_storage})
+			if source == destination or _buildings.get(destination.id) != destination or not destination.is_built(): continue
+			if source.definition.is_storage and destination.definition.is_storage: continue
+			for resource: int in types:
+				var receivers: Array
+				if from_base:
+					if not destination.definition.allows_external_import(resource): continue
+					receivers = destination.import_receivers(resource,false)
+				else:
+					if not source.definition.allows_external_export(resource) or not source.resources.allows_resource(resource) or (not source.definition.is_storage and source.resources.get_capacity(resource)<=0): continue
+					receivers = imports[resource]
+				for endpoint in receivers:
+					pairs.append({"source":source,"destination":destination,"resource":resource,"receiver":endpoint,"export":not source.definition.is_storage})
 	return pairs
 func _valid_pair(pair: Dictionary) -> bool:
 	var source: BuildingInstance = pair.source
