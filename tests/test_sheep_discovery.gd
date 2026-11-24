@@ -24,15 +24,13 @@ class World extends Node:
 	var authors: Array=[]
 	func _observe_work_result(kind: String,op: String,person: RefCounted,amount: int,snapshot: Dictionary) -> void:
 		authors.append(person.id);building_unlocks.observe(kind,op,person,amount,360,snapshot)
-	func ready(type: int) -> void:
-		building_unlocks.commit_unlock(building_unlocks.pending(type));building_unlocks.unlocked.emit(type)
 var failures:=0
 func check(ok: bool,message: String) -> void:
 	if not ok:failures+=1;push_error(message)
 func _initialize() -> void:call_deferred("run")
 func run() -> void:
 	for mode in ["initial","pass","boundary","outside","domestic","animal_pass","removed","portal"]:
-		var case_w=World.new();root.add_child(case_w);case_w.building_unlocks.ready.connect(case_w.ready)
+		var case_w=World.new();root.add_child(case_w)
 		var person=Body.new();case_w.add_child(person);person.resident_data=Data.new("walker","Анна",20)
 		person.global_position=Vector3(-10,0,0)
 		var sheep=Body.new();case_w.add_child(sheep);sheep.data=Animal.new(&"wild",Vector3.ZERO,Vector3.ZERO)
@@ -59,7 +57,7 @@ func run() -> void:
 		print(mode,": distance checks=",case_observer.distance_checks)
 		case_observer.stop();case_w.free()
 		if mode=="removed":sheep.free()
-	var w=World.new();root.add_child(w);w.building_unlocks.ready.connect(w.ready)
+	var w=World.new();root.add_child(w)
 	for i in 100:
 		var body=Body.new();w.add_child(body);body.resident_data=Data.new(str(i),"Иван",20);body.global_position=Vector3(i*10,0,0)
 		w.player_control.people[str(i)]=body.resident_data;w.resident_runtimes.append({"view":body,"data":body.resident_data})

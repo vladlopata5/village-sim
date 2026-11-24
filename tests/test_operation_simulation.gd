@@ -43,7 +43,7 @@ func run() -> void:
 	world.game_events.selector.rng.seed=simulation_seed+456
 	world.game_events.executor.rng.seed=simulation_seed+654
 	var definitions: Array=[]
-	for trigger in ["social.resolved","skill.raised","construction.completed","meal.completed","building.unlock_ready"]:definitions.append_array(world.game_events.catalog.definitions_for(trigger))
+	for trigger in ["social.resolved","skill.raised","construction.completed","meal.completed","building.unlocked"]:definitions.append_array(world.game_events.catalog.definitions_for(trigger))
 	var test_story: Dictionary=preload("res://tests/event_test_setup.gd").definition("test.operation.simulation","operation.started")
 	test_story.text={"chronicle":"{actor.name} начинает {payload.operation.kind}."}
 	test_story.when={"lt":[{"fact":[{"role":"actor"},"need.value","hunger"]},100]}

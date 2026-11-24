@@ -13,7 +13,6 @@ const EFFECT_FIELDS := {
 	"memory.reinforce": ["owner", "entry_id", "expected_version", "amount"],
 	"link.transition": ["owner", "target", "level"],
 	"chat.say": ["owner", "text"],
-	"building.unlock": [],
 	"none": []
 }
 var errors: Array = []
@@ -242,7 +241,6 @@ func _validate_descriptions(effects: Variant, names: Dictionary, facts: RefCount
 		if not effect is Dictionary or not EFFECT_FIELDS.has(effect.get("op", "")):
 			errors.append(label + ": unsupported effect description")
 			continue
-		if effect.op == "building.unlock" and effect.size()!=1:errors.append(label+": building.unlock takes no arguments")
 		if effect.op == "none" and not allow_none: errors.append(label + ": none is an exclusive option only")
 		if effect.op == "link.transition":
 			if not allow_link or has_link: errors.append(label + ": only one top-level social link transition is supported")

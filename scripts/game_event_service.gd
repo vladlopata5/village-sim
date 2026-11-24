@@ -93,22 +93,26 @@ func setup(control: RefCounted, clock: Node, active_guard: Callable) -> void:
 	_sync_residents()
 
 func bind_unlocks(state: RefCounted) -> void:
-	building_unlocks=state;executor.building_unlocks=state
-	state.ready.connect(_on_unlock_ready)
-func _on_unlock_ready(type: int) -> void:
-	var proof: Dictionary=building_unlocks.pending(type)
-	if proof.is_empty():return
-	var person: RefCounted=_control.get_resident(proof.actor.id)
-	if person!=null and person.get_instance_id()!=proof.instance:person=null
-	_enqueue({"trigger":"building.unlock_ready","occurrence_id":proof.occurrence_id,"minute":proof.minute,"actor":proof.actor,"payload":{"building_type":type}},person)
-func _process_unlock(context: Dictionary, source: RefCounted) -> Dictionary:
-	if building_unlocks==null:return {"status":"unconfirmed_unlock"}
-	var proof: Dictionary=building_unlocks.prepare_unlock(context.payload.building_type,context.occurrence_id)
-	if proof.is_empty():return {"status":"unconfirmed_unlock"}
-	# Guaranteed discovery: one definition for this type, no competing story roll.
-	for definition in catalog.definitions_for("building.unlock_ready"):
-		if not definition.enabled or definition.get("params",{}).get("building_type")!=proof.type:continue
-		var selection: Dictionary={"status":"selected","selected":definition,"roles":{"actor":proof.actor},"bindings":{},"main":proof.actor,"tables":catalog.get_tables()}
+	assert(building_unlocks==null or building_unlocks==state,"One discovery source per world")
+	building_unlocks=state
+	executor.building_unlocks=state # Read-only proof of an already committed discovery.
+	if not state.discovered.is_connected(_on_building_discovered):state.discovered.connect(_on_building_discovered)
+
+func _on_building_discovered(type: int) -> void:
+	var record: Dictionary=building_unlocks.discovery(type)
+	if record.is_empty():return
+	var person: RefCounted=_control.get_resident(record.actor.id)
+	if person!=null and person.get_instance_id()!=record.instance:person=null
+	_enqueue({"trigger":"building.unlocked","occurrence_id":record.occurrence_id,"minute":record.minute,"actor":record.actor,"payload":{"building_type":type}},person)
+
+func _process_discovery(context: Dictionary, source: RefCounted) -> Dictionary:
+	if building_unlocks==null:return {"status":"unconfirmed_discovery"}
+	var record: Dictionary=building_unlocks.discovery(context.payload.building_type)
+	if record.is_empty() or record.occurrence_id!=context.occurrence_id:return {"status":"unconfirmed_discovery"}
+	# Presentation has no admission/competition roll and cannot veto gameplay.
+	for definition in catalog.definitions_for("building.unlocked"):
+		if not definition.enabled or definition.get("params",{}).get("building_type")!=record.type:continue
+		var selection: Dictionary={"status":"selected","selected":definition,"roles":{"actor":record.actor},"bindings":{},"main":record.actor,"tables":catalog.get_tables()}
 		var result:=executor.execute(selection,context,_clock.total_minutes,source,_clock)
 		if result.status=="completed":_completed[context.occurrence_id]=result.duplicate(true)
 		return result
@@ -348,7 +352,7 @@ func _drain_queue() -> void:
 	_draining = false
 
 func _process_occurrence(context: Dictionary, source: RefCounted, expected_other: RefCounted = null, candidates: Variant = null, admitted: bool = false, people: Array = []) -> Dictionary:
-	if context.trigger=="building.unlock_ready":return _process_unlock(context,source)
+	if context.trigger=="building.unlocked":return _process_discovery(context,source)
 	if not enabled: return {"status": "disabled"}
 	var required_main: Variant = null
 	if candidates != null:
@@ -428,6 +432,7 @@ func completed_events() -> Dictionary: return _completed.duplicate(true)
 func cooldown_history() -> Dictionary: return _history.duplicate(true)
 
 func _exit_tree() -> void:
+	if building_unlocks!=null and building_unlocks.discovered.is_connected(_on_building_discovered):building_unlocks.discovered.disconnect(_on_building_discovered)
 	for row in _meal_sources:
 		var controller: Node = row.reference.get_ref()
 		if controller != null and controller.meal_completed.is_connected(row.callback): controller.meal_completed.disconnect(row.callback)

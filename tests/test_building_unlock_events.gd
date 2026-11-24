@@ -9,6 +9,8 @@ class DepartureRng extends RefCounted:
 		var callback:=leave;leave=Callable()
 		if callback.is_valid():callback.call()
 		return 0.0
+class InvalidRng extends RefCounted:
+	func randf() -> float:return -1.0
 var failures:=0
 func check(ok: bool, message: String) -> void:
 	if not ok:failures+=1;push_error(message)
@@ -42,14 +44,20 @@ func run() -> void:
 	check(w.building_unlocks.is_unlocked(T.FARM) and messages.is_empty() and a.moodlets.get_entry("progress_driver").is_empty(),"Departure opens without chat or moodlet")
 	check(w.game_events.chronicle.entries()[-1].text.contains(name),"Archived frozen name")
 	w.free()
-	# A nested unlock notification observes the entire transaction, never partial state.
+	# Mechanical listeners run first; story notifications keep their own atomic packet.
 	w=Setup.make_scene(self,false);a=w.residents[0]
-	var seen: Array=[]
-	w.building_unlocks.unlocked.connect(func(_type):
-		seen.append(w.game_events.chronicle.size()>0 and a.moodlets.is_active("progress_driver",w.game_time.total_minutes))
+	var order: Array=[]
+	w.building_unlocks.unlocked.connect(func(type):
+		check(w.building_unlocks.is_unlocked(type),"UI sees committed gameplay")
+		order.append("unlocked")
 		w.building_unlocks.observe("grain","nested",a,1,w.game_time.total_minutes))
+	a.moodlets.changed.connect(func(_id):
+		check(w.game_events.chronicle.size()==1,"Narrative stores commit together")
+		order.append("moodlet"))
+	w.game_events.chronicle.changed.connect(func(_id):order.append("chronicle"))
+	w.game_events.resident_message.connect(func(_id,_name,_text):order.append("chat"))
 	w.building_unlocks.observe("grain","first",a,1,w.game_time.total_minutes)
-	check(seen==[true] and w.game_events.chronicle.size()==1,"Atomic and reentrant notification")
+	check(order==["unlocked","moodlet","chronicle","chat"],"Gameplay notification precedes narrative notices and chat")
 	w.free()
 	# A real event callback queues discovery and removes the actor before draining it.
 	w=Setup.make_scene(self,false);a=w.residents[0];snapshot=U.identity(a);name=a.resident_name
@@ -65,11 +73,38 @@ func run() -> void:
 	w.building_unlocks.observe("grain","departure during preparation",a,1,w.game_time.total_minutes)
 	check(w.building_unlocks.is_unlocked(T.FARM) and a.moodlets.get_entry("progress_driver").is_empty() and w.game_events.chronicle.size()==1,"Departure during preparation cannot lose opening")
 	w.free()
-	# A bad presentation must never leave an unlocked type or partial moodlet/chat.
+	# A bad presentation cannot veto gameplay or partially apply narrative effects.
 	w=Setup.make_scene(self,false);a=w.residents[0]
-	for definition in w.game_events.catalog._by_trigger["building.unlock_ready"]:
+	for definition in w.game_events.catalog._by_trigger["building.unlocked"]:
 		if definition.params.building_type==T.FARM:definition.text.chronicle="{actor.invalid}"
 	w.building_unlocks.observe("grain","invalid text",a,1,w.game_time.total_minutes)
-	check(not w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.size()==0 and a.moodlets.get_entry("progress_driver").is_empty(),"Preparation error has no partial writes")
+	check(w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.size()==0 and a.moodlets.get_entry("progress_driver").is_empty(),"Text failure leaves gameplay open and no partial narrative")
+	w.building_unlocks.observe("grain","after failed text",a,1,w.game_time.total_minutes+1)
+	check(w.game_events.replay("building.unlock:%d"%T.FARM).duplicate and w.game_events.chronicle.size()==0,"Failed narrative is not retried by another result")
+	w.free()
+	# Missing catalogs, disabled service, failed RNG and an entirely removed service.
+	for mode in ["empty","disabled","removed","bad_rng"]:
+		w=Setup.make_scene(self,false);a=w.residents[0]
+		if mode=="empty":check(w.game_events.catalog.load_data({"definitions":[]},w.game_events.facts),"Empty narrative catalog is valid")
+		elif mode=="disabled":w.game_events.enabled=false
+		elif mode=="removed":w.game_events.free()
+		else:w.game_events.executor.rng=InvalidRng.new()
+		for kind in U.CONDITIONS:
+			w.building_unlocks.observe(kind,mode+kind,a,10,w.game_time.total_minutes)
+			check(w.building_unlocks.is_unlocked(U.CONDITIONS[kind]),"Independent opening "+mode+":"+kind)
+		if mode in ["empty","bad_rng"]:check(w.game_events.chronicle.size()==0 and a.moodlets.size()==0,"No partial unavailable narration "+mode)
+		w.free()
+	# Reject old mechanical effect and avoid catching up missed stories on later bind.
+	w=Setup.make_scene(self,false);a=w.residents[0]
+	var state=U.new();state.observe("grain","offline",a,1,w.game_time.total_minutes)
+	var service=load("res://scripts/game_event_service.gd").new();w.add_child(service)
+	service.setup(w.player_control,w.game_time,func(_person):return true)
+	service.bind_unlocks(state);service.bind_unlocks(state)
+	check(service.chronicle.size()==0,"Binding does not replay old gameplay")
+	state.observe("clay","new after bind",a,5,w.game_time.total_minutes)
+	check(service.chronicle.size()==1,"Idempotent binding has one narrative listener")
+	var obsolete=preload("res://tests/event_test_setup.gd").definition("obsolete","building.unlocked")
+	obsolete.effects=[{"op":"building.unlock"}]
+	check(not service.catalog.load_data({"definitions":[obsolete]},service.facts),"Obsolete opening effect is rejected")
 	w.free()
 	print("Unlock event failures: ",failures);quit(1 if failures else 0)

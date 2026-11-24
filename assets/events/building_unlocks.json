@@ -6,7 +6,7 @@
       "id": "building.open.farm",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -24,9 +24,6 @@
         "chronicle": "{actor.name} хочет развивать сельское хозяйство. Теперь мы можем построить ферму."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -62,7 +59,7 @@
       "id": "building.open.sawmill",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -80,9 +77,6 @@
         "chronicle": "{actor.name} предлагает пилить добытые брёвна. Теперь можно построить лесопилку."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -118,7 +112,7 @@
       "id": "building.open.pottery_workshop",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -136,9 +130,6 @@
         "chronicle": "{actor.name} предлагает обжигать добытую глину. Открыта гончарная мастерская."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -174,7 +165,7 @@
       "id": "building.open.stonemason_workshop",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -192,9 +183,6 @@
         "chronicle": "{actor.name} предлагает обрабатывать добытый камень. Открыта каменотёсная мастерская."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -230,7 +218,7 @@
       "id": "building.open.windmill",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -248,9 +236,6 @@
         "chronicle": "{actor.name} {actor.gender:собрал|собрала} первый урожай. Теперь можно построить мельницу."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -286,7 +271,7 @@
       "id": "building.open.shepherd_hut",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -305,9 +290,6 @@
       },
       "effects": [
         {
-          "op": "building.unlock"
-        },
-        {
           "op": "chat.say",
           "owner": {
             "role": "actor"
@@ -321,7 +303,7 @@
       "id": "building.open.weaver_workshop",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -339,9 +321,6 @@
         "chronicle": "{actor.name} {actor.gender:получил|получила} первую шерсть. Открыта ткацкая мастерская."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {
@@ -377,7 +356,7 @@
       "id": "building.open.tailor_workshop",
       "revision": 1,
       "enabled": true,
-      "trigger": "building.unlock_ready",
+      "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
         "actor": {
@@ -395,9 +374,6 @@
         "chronicle": "{actor.name} {actor.gender:изготовил|изготовила} первую ткань. Открыта швейная мастерская."
       },
       "effects": [
-        {
-          "op": "building.unlock"
-        },
         {
           "op": "chat.say",
           "owner": {

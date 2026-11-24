@@ -49,7 +49,6 @@ func publish(occurrence_id: String) -> void:
 		if write.kind == "opinion.add":
 			if write.changed and _opinion_current(write, false) and write.person.get_opinion(write.target.id) == write.prepared.after:
 				write.relation.opinion_changed.emit()
-		elif write.kind == "building.unlock": write.store.unlocked.emit(write.prepared.type)
 		elif write.kind == "chronicle": write.store.changed.emit(write.prepared.id)
 		elif write.kind != "chat.say": write.store.changed.emit(write.prepared.id)
 	# Presentation happens only after the whole transaction and its store notices.
@@ -59,22 +58,18 @@ func publish(occurrence_id: String) -> void:
 func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, source: RefCounted, clock: Node, commit_guard: Callable) -> Dictionary:
 	if selection.get("status") != "selected" or minute < 0: return _error("invalid_selection", "selection/minute")
 	if not Facts.plain(context) or not selection.get("selected") is Dictionary or not selection.get("roles") is Dictionary or not selection.get("bindings") is Dictionary: return _error("invalid_selection", "expected resolved JSON selection")
-	var unlock:=_unlock_proof(context,selection.selected)
-	if not unlock.is_empty() and (selection.get("main")!=unlock.actor or selection.roles.get("actor")!=unlock.actor):return _error("prepare_failed","discovery actor mismatch")
-	if not _active(source) and unlock.is_empty(): return _error("inactive_source", "source no longer active")
+	var discovery:=_discovery_record(context,selection.selected)
+	if context.get("trigger")=="building.unlocked" and discovery.is_empty():return _error("prepare_failed","unconfirmed discovery")
+	if not discovery.is_empty() and (selection.get("main")!=discovery.actor or selection.roles.get("actor")!=discovery.actor):return _error("prepare_failed","discovery actor mismatch")
+	if not _active(source) and discovery.is_empty(): return _error("inactive_source", "source no longer active")
 	var definition: Dictionary = selection.selected
 	var env := {"ctx": context, "role": selection.roles, "binding": selection.bindings, "param": definition.get("params", {}), "catalog": selection.get("tables", {}), "local": {}}
 	var link: Dictionary = {}
 	# A probability must never conceal an unsupported operation, including an
 	# unchosen reserved R2-B1 opinion/XP description.
 	var effects: Array = definition.get("effects", [])
-	var unlock_count:=0
 	for index in effects.size():
 		var effect: Dictionary = effects[index]
-		if effect.get("op") == "building.unlock":
-			if unlock.is_empty() or effect.size()!=1:return _error("prepare_failed","unconfirmed building unlock")
-			unlock_count+=1
-			continue
 		if effect.get("op") == "link.transition":
 			if not link.is_empty(): return _error("prepare_failed", "multiple link transitions")
 			link = _prepare_link(effect, env, context, minute, source)
@@ -88,23 +83,18 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 	for group in definition.get("effect_groups", []):
 		for effect in group.effects:
 			if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
-	if not unlock.is_empty() and unlock_count!=1:return _error("prepare_failed","expected one building unlock")
 	var chosen := _choose(definition)
 	if not chosen.ok: return _error("invalid_rng", chosen.error)
 	var main := _person(selection.get("main"))
-	if main == null and unlock.is_empty(): return _error("inactive_main", "main must be an active resident")
+	if main == null and discovery.is_empty(): return _error("inactive_main", "main must be an active resident")
 	var rendered := _render(selection, context)
 	if not rendered.ok: return _error("text_failed", str(rendered.errors))
 	var writes: Array = []
 	var applied: Array = []
-	if not unlock.is_empty():
-		writes.append({"kind":"building.unlock","store":building_unlocks,"prepared":unlock})
-		applied.append({"op":"building.unlock","type":unlock.type,"owner":unlock.actor.id,"id":unlock.occurrence_id})
 	if not link.is_empty(): applied.append({"slot": link.slot, "op": "link.transition", "owner": link.owner.id, "target": link.target.id, "level": link.prepared.level, "id": link.slot})
 	for item: Dictionary in chosen.items:
-		if item.description.op=="building.unlock":continue
 		# Archived discoverers retain only the confirmed world change and chronicle.
-		if not unlock.is_empty() and not _active(source):
+		if not discovery.is_empty() and not _active(source):
 			if item.description.op in ["chat.say","moodlet.add"]:continue
 			return _error("prepare_failed","unsupported archived discovery effect")
 		var prepared := _effect(item, env, definition, context, minute, rendered.values)
@@ -127,7 +117,7 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 	# Opinion rounding uses the resident's existing personal stream. It prepares
 	# values only; even a late refusal still leaves both directed opinions intact.
 	var opinions: Array = writes.filter(func(write): return write.kind == "opinion.add")
-	if not unlock.is_empty() and not link.is_empty():return _error("prepare_failed","link and unlock cannot share a transaction")
+	if not discovery.is_empty() and not link.is_empty():return _error("prepare_failed","link and discovery cannot share a transaction")
 	if not opinions.is_empty() and not link.is_empty(): return _error("prepare_failed", "opinion and link effects cannot share a transaction")
 	var opinion_destinations := {}
 	for write in opinions:
@@ -141,12 +131,9 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			"after": delta.after, "applied_delta": delta.after - delta.before})
 	# Pure validation hooks only. No await, RNG, signals or gameplay calls between
 	# this last check and ALL writes. Internal apply primitives cannot reject.
-	if not _active(source) and unlock.is_empty(): return _error("inactive_source", "source changed during preparation")
+	if not _active(source) and discovery.is_empty(): return _error("inactive_source", "source changed during preparation")
 	var destinations: Dictionary = {}
 	for write: Dictionary in writes:
-		if write.kind == "building.unlock":
-			if building_unlocks.prepare_unlock(unlock.type,context.occurrence_id)!=unlock:return _error("prepare_failed","stale unlock")
-			continue
 		if write.kind == "chronicle":
 			if write.store != chronicle or chronicle.prepare_add(write.raw) != write.prepared: return _error("chronicle_failed", "stale history")
 			continue
@@ -171,10 +158,8 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 	# writes have already passed validation and use the silent commit primitives.
 	if not link.is_empty() and not _commit_link(link, definition, env, minute, clock):
 		return _error("prepare_failed", "stale link or transition conditions")
-	if not unlock.is_empty() and not building_unlocks.commit_unlock(unlock):return _error("prepare_failed","stale unlock commit")
 	var result := {"status": "completed", "event_id": "event:" + context.occurrence_id, "definition_id": definition.id, "main": selection.main, "minute": minute, "effects": applied, "exclusive_groups": chosen.groups}
 	for write: Dictionary in writes:
-		if write.kind=="building.unlock":continue # Already committed before guaranteed silent writes.
 		if write.kind == "opinion.add":
 			write.changed = write.person._write_opinion(write.target.id, write.prepared.after, false)
 			write.relation = write.person.get_relationship(write.target.id)
@@ -342,7 +327,7 @@ func _effect(item: Dictionary, env: Dictionary, definition: Dictionary, context:
 			if not _whole(expiry): return _error("prepare_failed", item.slot + ": invalid expiry")
 			expiry = int(expiry)
 		record.merge({"expires_at_minute": expiry, "modifiers": effect.get("modifiers", [])})
-		if not _unlock_proof(context,definition).is_empty():
+		if not _discovery_record(context,definition).is_empty():
 			record.context.erase("_event")
 			record.source_occurrence_id="discovery:"+context.occurrence_id.sha256_text()
 		store = person.moodlets
@@ -388,17 +373,17 @@ func _resolve(value: Variant, env: Dictionary) -> Dictionary:
 		return Facts.known(array)
 	return Facts.known(value)
 
-func _unlock_proof(context: Dictionary, definition: Dictionary) -> Dictionary:
-	if building_unlocks==null or context.get("trigger")!="building.unlock_ready":return {}
+func _discovery_record(context: Dictionary, definition: Dictionary) -> Dictionary:
+	if building_unlocks==null or context.get("trigger")!="building.unlocked":return {}
 	var type: Variant=context.get("payload",{}).get("building_type")
 	if not type is int:return {}
-	var proof: Dictionary=building_unlocks.prepare_unlock(type,context.get("occurrence_id",""))
-	if proof.is_empty() or proof.actor!=context.get("actor") or definition.get("params",{}).get("building_type")!=type:return {}
+	var proof: Dictionary=building_unlocks.discovery(type)
+	if proof.is_empty() or proof.occurrence_id!=context.get("occurrence_id") or proof.actor!=context.get("actor") or definition.get("params",{}).get("building_type")!=type:return {}
 	return proof
 
 func _render(selection: Dictionary, context: Dictionary) -> Dictionary:
 	var labels: Dictionary = {}
-	var proof:=_unlock_proof(context,selection.selected)
+	var proof:=_discovery_record(context,selection.selected)
 	if not proof.is_empty():labels[Facts.ref_key(proof.actor)]=proof.identity
 	for value in selection.roles.values() + selection.bindings.values():
 		var person := _person(value)

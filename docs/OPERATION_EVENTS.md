@@ -126,9 +126,10 @@ Memories и presence используют EventFactCollection, без усече
 ## Совместимость и атомарность
 
 Пять результатных triggers сохранены: skill.raised, social.resolved,
-construction.completed, meal.completed, building.unlock_ready. Последние четыре
+construction.completed, meal.completed, building.unlocked. Последние четыре
 названия не являются новым «operation completed» и не зависят от стартовой лотереи.
-Восемь открытий остаются гарантированными proof-backed транзакциями. Well_fed,
+Восемь открытий самостоятельно фиксируются BuildingUnlocks; этот trigger описывает
+только необязательное повествование о готовом открытии (24.11.2026). Well_fed,
 память/мудлеты и последствия 49 определений не изменены.
 
 Реакции B10+, opinion bounds/округление, link transitions и их сроки прежние.
