@@ -1,6 +1,10 @@
 # Начало операций и социальные контакты
 
-Актуальный контракт, 17 ноября 2026. Используются существующие GameEventService,
+Актуальный контракт, 17 ноября 2026.
+
+С 24.11.2026 восемь старых переходных историй disabled: 49 определений загружены,
+41 активно. Социальные контакты не меняют link_level автоматически; их реакции
+и opinion прежние. См. [SOCIAL_RELATIONSHIPS.md](SOCIAL_RELATIONSHIPS.md). Используются существующие GameEventService,
 EventDryRun, EventCatalog, EventExpression/EventFacts и EventEffectExecutor.
 Другого EventEngine, диспетчера заданий или владельца рабочего прогресса нет.
 

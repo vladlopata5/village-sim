@@ -2877,7 +2877,7 @@
       "schema_version": 1,
       "id": "social.become_acquaintances",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -3353,7 +3353,7 @@
       "schema_version": 1,
       "id": "social.become_friends",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -3827,7 +3827,7 @@
       "schema_version": 1,
       "id": "social.friendship_decline",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -4338,7 +4338,7 @@
       "schema_version": 1,
       "id": "social.acquaintances_drift_apart",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -4847,7 +4847,7 @@
       "schema_version": 1,
       "id": "social.mutual_dislike",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -5323,7 +5323,7 @@
       "schema_version": 1,
       "id": "social.find_common_ground",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -5832,7 +5832,7 @@
       "schema_version": 1,
       "id": "social.become_enemies",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -6306,7 +6306,7 @@
       "schema_version": 1,
       "id": "social.enmity_weakens",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
