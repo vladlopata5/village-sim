@@ -2,12 +2,7 @@ extends RefCounted
 ## Read-only context assembled at an operation boundary. No action ownership.
 const Activity=preload("res://scripts/resident_activity.gd").Type
 const Snapshot=preload("res://scripts/resident_event_facts.gd")
-var presence_provider: Callable
 var full_snapshots := 0
-
-func minimal(runtime: Node, kind: String, parameters: Dictionary) -> Dictionary:
-	var place: Dictionary=presence_provider.call(runtime) if presence_provider.is_valid() else {}
-	return {"kind":kind,"parameters":parameters.duplicate(true),"place":place.get("place",{}),"people":place.get("people",[])}
 
 func build(context: Dictionary, source: RefCounted, people: Array, catalog: RefCounted, minute: int, links: RefCounted) -> RefCounted:
 	full_snapshots+=1

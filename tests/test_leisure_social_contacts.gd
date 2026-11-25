@@ -13,7 +13,7 @@ func run() -> void:
 			var actors: Array=world.resident_runtimes
 			var first: Node=actors[0];var second: Node=actors[1]
 			world.social_events.enabled=true;world.social_events.rng=PassingSocialRng.new()
-			world.game_events.operation_rng=PassingSocialRng.new();world.game_events.participant_rng=PassingSocialRng.new()
+			world.social_contacts.operation_rng=PassingSocialRng.new();world.social_contacts.participant_rng=PassingSocialRng.new()
 			var contacts: Array=[]
 			world.social_events.interaction_committed.connect(func(result):contacts.append(result.confirmed_context()))
 			var talk_group: RefCounted

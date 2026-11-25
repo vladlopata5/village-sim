@@ -838,7 +838,7 @@ func _bind_resident_social(runtime: ResidentRuntime) -> void:
 	super._bind_resident_social(runtime)
 	runtime.needs.standing_target_provider = _wander_target_2d.bind(runtime.data.id)
 	runtime.social.leisure_options_provider = _leisure_options.bind(runtime.data.id)
-	game_events.context_builder.presence_provider=_operation_presence
+	social_contacts.presence_provider=_operation_presence
 func _operation_presence(runtime: Node) -> Dictionary:
 	var id: StringName=_physical_operation_location(runtime)
 	var people: Array=[]

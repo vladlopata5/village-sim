@@ -248,7 +248,7 @@ func configure_world(scene: Node) -> void:
 	scene.game_logger.console_enabled = false
 	scene.social_events.enabled = true
 	scene.social_events.rng = SocialRng.new()
-	scene.game_events.operation_rng=CountingRng.new();scene.game_events.participant_rng=CountingRng.new()
+	scene.social_contacts.operation_rng=CountingRng.new();scene.social_contacts.participant_rng=CountingRng.new()
 	scene.game_events.selector.set_chance("social.resolved", 1)
 	scene.game_events.executor.rng = SequenceRng.new()
 
@@ -321,7 +321,7 @@ func real_controllers() -> void:
 	actor.data.get_need(Need.Type.SOCIAL).value = 100; target.data.get_need(Need.Type.SOCIAL).value = 100
 	check(actor.social.try_social_at(StringName(target.data.id), 8000), "Actual social controller begins conversation")
 	actor.view._process(100)
-	check(contexts.size() == 2 and contexts[0].occurrence_id != contexts[1].occurrence_id and scene.game_events.operation_statistics.contacts == 2, "Both confirmed conversation operations enter the common branch once")
+	check(contexts.size() == 2 and contexts[0].occurrence_id != contexts[1].occurrence_id and scene.social_contacts.operation_statistics.contacts == 2, "Both confirmed conversation operations enter the common branch once")
 	check(actor.data.memories.find({"type": "success_envy"}).size() == 1 and actor.data.memories.find().size() == 1, "Actual conversation reaches universal JSON/effects")
 	actor.social._on_minute(636)
 	check(contexts.size() == 2, "Conversation minute ticks do not create new universal triggers")
@@ -353,7 +353,7 @@ func real_controllers() -> void:
 	scene.social_events.interaction_committed.connect(func(result): contexts.append(result.confirmed_context()))
 	check(actor.builder.request_work(), "Initiator accepts another actual builder slot")
 	preload("res://tests/handling_test_step.gd").move_domain(actor, 100)
-	check(contexts.is_empty() and scene.game_events.operation_statistics.started>=2, "Outdoor construction cycles enter the common mechanism without random street contacts")
+	check(contexts.is_empty() and scene.social_contacts.operation_statistics.started>=2, "Outdoor construction cycles enter the common mechanism without random street contacts")
 	check(actor.data.memories.find({"type":"success_envy"}).is_empty(), "A peer's pride does not fabricate an outdoor social contact")
 	scene.free(); await process_frame
 

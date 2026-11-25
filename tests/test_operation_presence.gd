@@ -20,8 +20,8 @@ func run() -> void:
 func configure(world: Node) -> void:
 	world.social_events.enabled=true
 	world.social_events.rng=ReactionRng.new()
-	world.game_events.operation_rng=ZeroRng.new()
-	world.game_events.participant_rng=ZeroRng.new()
+	world.social_contacts.operation_rng=ZeroRng.new()
+	world.social_contacts.participant_rng=ZeroRng.new()
 	world.game_events.selector.set_chance("social.resolved",0.0)
 
 func scenario(type: int, mode: String) -> void:
@@ -75,26 +75,26 @@ func exclusions() -> void:
 	var first: Node=world.resident_runtimes[1];var second: Node=world.resident_runtimes[2]
 	start_at(first,object.id) # Reservation only; no actual arrival.
 	start_at(second,object.id);transport_walk(second)
-	check(world.game_events.operation_statistics.contacts==0,"A reservation and an approaching resident never count as physical presence")
+	check(world.social_contacts.operation_statistics.contacts==0,"A reservation and an approaching resident never count as physical presence")
 	transport_walk(first)
-	check(world.game_events.operation_statistics.contacts==1,"Contact becomes possible only at real arrival")
+	check(world.social_contacts.operation_statistics.contacts==1,"Contact becomes possible only at real arrival")
 	first.data.activity=A.SLEEPING
-	var previous: int=world.game_events.operation_statistics.contacts
+	var previous: int=world.social_contacts.operation_statistics.contacts
 	second.begin_operation(RefCounted.new(),"LEISURE")
-	check(world.game_events.operation_statistics.contacts==previous,"Sleeping occupants are excluded")
+	check(world.social_contacts.operation_statistics.contacts==previous,"Sleeping occupants are excluded")
 	first.data.activity=A.RELAXING
 	world.player_control.unregister_resident(first.data.id,false)
 	second.begin_operation(RefCounted.new(),"LEISURE")
-	check(world.game_events.operation_statistics.contacts==previous,"Inactive, still-loaded residents are excluded")
+	check(world.social_contacts.operation_statistics.contacts==previous,"Inactive, still-loaded residents are excluded")
 	world.free();await process_frame
 	world=ready_world();configure(world)
 	first=world.resident_runtimes[1];second=world.resident_runtimes[2]
 	check(first.social.try_leisure(4500) and second.social.try_leisure(4500),"Both residents rest on open ground")
-	check(world.game_events.operation_statistics.contacts==0,"Nearby open-ground action starts do not create random contacts")
+	check(world.social_contacts.operation_statistics.contacts==0,"Nearby open-ground action starts do not create random contacts")
 	first.intents.abort_current(first.intents.current_intent);second.intents.abort_current(second.intents.current_intent)
 	check(first.social.try_social_at(second.data.id,5600),"Intentional street conversation is still available")
 	transport_walk(first);transport_walk(second)
-	check(first.data.activity==A.TALKING and second.data.activity==A.TALKING and world.game_events.operation_statistics.contacts==2,"Two intentional conversation participants enter the same common mechanism once each, including outdoors")
+	check(first.data.activity==A.TALKING and second.data.activity==A.TALKING and world.social_contacts.operation_statistics.contacts==2,"Two intentional conversation participants enter the same common mechanism once each, including outdoors")
 	world.free();await process_frame
 
 func pending_venue_claims() -> void:
@@ -104,13 +104,13 @@ func pending_venue_claims() -> void:
 	var third: Node=world.resident_runtimes[2];var fourth: Node=world.resident_runtimes[3]
 	check(first.social.try_social_at(second.data.id,5600),"A venue reserves two ordinary places before either participant arrives")
 	start_at(third,object.id);transport_walk(third)
-	check(world.game_events.operation_statistics.contacts==0,"A venue's pre-arrival occupied claims are not physical participants")
+	check(world.social_contacts.operation_statistics.contacts==0,"A venue's pre-arrival occupied claims are not physical participants")
 	transport_walk(first)
 	check(first.data.activity==A.IDLE and world.social_venues.physical_location_id(first.data.id)==object.id,"An actually arrived waiting participant is physical presence")
 	var contacts: Array=[]
 	world.social_events.interaction_committed.connect(func(event):contacts.append(event.confirmed_context()))
 	start_at(fourth,object.id);transport_walk(fourth)
-	var present: Dictionary=world.game_events.context_builder.minimal(fourth,"LEISURE",{})
+	var present: Dictionary=world.social_contacts.minimal(fourth,"LEISURE",{})
 	check(first.data in present.people and second.data not in present.people,"The physical pool includes the arrived waiting visitor and excludes the travelling partner")
 	check(contacts.size()==1 and contacts[0].other.id in [first.data.id,third.data.id],"Exactly one contact selects one of the actual waiting/resting visitors")
 	world.free();await process_frame
@@ -132,10 +132,11 @@ func removed_object() -> void:
 	world.game_events.enabled=true
 	var gate:=RemovingRng.new()
 	gate.callback=func():world.building_uses.unregister(object.id);world.player_control.unregister_building(object.id)
-	world.game_events.operation_rng=gate
-	var before: int=world.game_events.operation_statistics.contacts
+	world.social_contacts.operation_rng=gate
+	var before: int=world.social_contacts.operation_statistics.contacts
+	var ordinary_before: int=world.social_contacts.operation_statistics.ordinary_attempts
 	var opinions: Array=[first.data.get_opinion(second.data.id),second.data.get_opinion(first.data.id)]
 	second.begin_operation(RefCounted.new(),"LEISURE")
-	check(world.game_events.operation_statistics.contacts==before and world.game_events.operation_statistics.ordinary_attempts==0,"Removing the object inside a branch callback cancels rather than revives a stale operation")
+	check(world.social_contacts.operation_statistics.contacts==before and world.social_contacts.operation_statistics.ordinary_attempts==ordinary_before,"Removing the object inside a branch callback cancels rather than revives a stale operation")
 	check(opinions==[first.data.get_opinion(second.data.id),second.data.get_opinion(first.data.id)],"Removed physical object cannot apply either directed reaction")
 	world.free();await process_frame

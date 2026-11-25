@@ -202,7 +202,7 @@ func enable_live(scene: Node, id: String) -> void:
 	check(scene.game_events.catalog.load_data({"definitions":[definition]},scene.game_events.facts),"Real scene uses the production JSON definition")
 	scene.game_events.selector.set_chance("social.resolved",1)
 	scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new()
-	scene.game_events.operation_rng=CountingRng.new();scene.game_events.participant_rng=CountingRng.new()
+	scene.social_contacts.operation_rng=CountingRng.new();scene.social_contacts.participant_rng=CountingRng.new()
 	scene.social_events.enabled=true;scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[100,100]
 
 func live_work() -> void:

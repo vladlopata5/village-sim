@@ -1,10 +1,12 @@
 # Начало операций и социальные контакты
 
-Актуальный контракт, 17 ноября 2026.
+Актуальный контракт, 25 ноября 2026.
 
 С 24.11.2026 восемь старых переходных историй disabled: 49 определений загружены,
 41 активно. Социальные контакты не меняют link_level автоматически; их реакции
-и opinion прежние. См. [SOCIAL_RELATIONSHIPS.md](SOCIAL_RELATIONSHIPS.md). Используются существующие GameEventService,
+и opinion прежние. См. [SOCIAL_RELATIONSHIPS.md](SOCIAL_RELATIONSHIPS.md).
+Организацией контактов владеет SocialContactController; реакции и opinion остаются
+в SocialEventService. Необязательное повествование использует GameEventService,
 EventDryRun, EventCatalog, EventExpression/EventFacts и EventEffectExecutor.
 Другого EventEngine, диспетчера заданий или владельца рабочего прогресса нет.
 
@@ -12,7 +14,7 @@ EventDryRun, EventCatalog, EventExpression/EventFacts и EventEffectExecutor.
 
 Владелец подтверждает фактическое начало операции через
 OperationEventStart.announce → ResidentRuntime.begin_operation →
-GameEventService.submit_operation. Минимальный контекст не копирует дневники,
+SocialContactController.submit_operation. Минимальный контекст не копирует дневники,
 навыки или отношения.
 
 Если есть допустимый участник, выполняется отдельный 50%-й бросок контакта.
@@ -130,8 +132,9 @@ Memories и presence используют EventFactCollection, без усече
 ## Совместимость и атомарность
 
 Пять результатных triggers сохранены: skill.raised, social.resolved,
-construction.completed, meal.completed, building.unlocked. Последние четыре
-названия не являются новым «operation completed» и не зависят от стартовой лотереи.
+construction.completed, meal.completed, building.unlocked. Skill, construction, meal и
+building.unlocked не зависят от стартовой лотереи; social.resolved публикует уже
+состоявшийся механический контакт. Это не общий новый «operation completed».
 Восемь открытий самостоятельно фиксируются BuildingUnlocks; этот trigger описывает
 только необязательное повествование о готовом открытии (24.11.2026). Well_fed,
 память/мудлеты и последствия 49 определений не изменены.
@@ -139,8 +142,9 @@ construction.completed, meal.completed, building.unlocked. Последние ч
 Реакции B10+, opinion bounds/округление, link transitions и их сроки прежние.
 Установленные мнения — механический результат, не откатываемый отсутствием сюжета.
 Сюжетный пакет использует прежние prepare → проверки версий/идентичностей → silent
-commit → completed/cooldown → publish/чат. Новая операция находится в той же FIFO;
-вложенный результат XP или открытия не теряется. Проверяется также актуальность
+commit → completed/cooldown → publish/чат. Механическая FIFO начала операций
+самостоятельна; повествовательные ordinary/social и результатные уведомления
+исполняются в прежней FIFO GameEventService. Вложенный результат XP или открытия не теряется. Проверяется также актуальность
 намерения, владельца и экземпляра объекта до commit.
 
 Live-подписки meal_begun и трёх work_cycle_started в SocialEventService удалены.
@@ -166,9 +170,50 @@ social.resolved продолжает расти в прежних runtime-ledger
 Большая плотность коротких операций может давать много контактов — это предмет
 последующей балансировки, не скрытых лимитов.
 
+Тесты независимости: test_social_contacts_independent (без создания GameEventService),
+test_social_contacts_main (настоящие места/подходы/разговоры с удалённым, выключенным
+или лишённым определений сервисом).
+
 Тесты: test_operation_events (детерминированные исходы, 40 000 seeded попыток,
 ветки/участники, reentrancy и результаты), test_operation_presence (реальные слоты
 и pending разговоров), test_operation_contexts (старые условия в новых типах),
 test_operation_lifecycle (настоящая передача партии), test_operation_simulation
 (контролируемая частота с явно заданной каденцией). Синтетическая каденция не является
 прогнозом автономного поселения. Постоянных новых историй и save/load нет.
+
+
+## Разделение социальной механики и повествования (25.11.2026)
+
+Main создаёт SocialContactController отдельно от GameEventService и подключает
+ResidentRuntime.operation_start_provider к social_contacts.submit_operation.
+Main3D передаёт прежний адаптер физического присутствия непосредственно social_contacts.
+SocialEventService.operation_started направляет conversation_joined туда же.
+Все прежние источники OperationEventStart, владельцы квитанций и epoch сохранены.
+
+Социальный контроллер резервирует квитанцию до callbacks, последовательно обрабатывает
+начала и выбирает единственную ветку. При контакте вызывает SocialEventService.resolve;
+interaction_committed/social.resolved публикуется даже без подписчиков. Удаление,
+неактивность, смена intent и исчезновение здания проверяются прежними guards.
+Оба мнения устанавливаются до уведомлений; контакт после этого не превращается в ordinary.
+
+GameEventService.attach_social только слушает подтверждённые результаты; attach_operations
+подключает необязательный ordinary_attempt. Этот callback получает уже разрешённую
+обычную попытку и guard исходной операции. Дополнительного допуска нет. Если EventEngine
+уже исполняет другой пакет, повествовательная попытка ждёт в его прежней очереди и
+повторно проверяет guard перед исполнением. Диагностическое story=queued означает
+отложенное повествование, а не повторный выбор механической ветки. Результатные триггеры
+и открытия зданий проходят прежними независимыми путями.
+
+Отсутствие сервиса, enabled=false, пустой каталог или ошибка текста не выключают
+социальный контроллер. При удалении сервиса отсоединяется только ordinary_attempt.
+Временная интеграция сохраняет прежний словарь operation.started и social.resolved;
+построение тяжёлых EventFacts остаётся в повествовательном сервисе. В механике используется
+только статическая проверка plain-параметров EventFacts, без экземпляра, каталога или Engine.
+
+Два RNG начала/партнёра перенесены в social_contacts с прежними правилами расходования
+(контактный gate, при успехе выбор партнёра; иначе отдельный ordinary gate). Новый
+владелец рандомизирует их при создании. При одинаковых явных seed изолированная лотерея
+совпадает с прежней; конкретная сессия с системной рандомизацией и порядок вложенных
+повествовательных callbacks не обязаны давать прежний побитовый след. Теперь операции
+также учитываются при выключенном/отсутствующем повествовании. Потоки B10+, opinion_rng,
+selector и executor, величины вероятностей и определения JSON не изменены.

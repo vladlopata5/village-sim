@@ -34,6 +34,7 @@ const ResidentRuntime = preload("res://scripts/resident_runtime.gd")
 const WanderTarget = preload("res://scripts/wander_target.gd")
 const SocialWorld = preload("res://scripts/social_world.gd")
 var social_world = SocialWorld.new()
+var social_contacts = preload("res://scripts/social_contact_controller.gd").new()
 var social_events = preload("res://scripts/social_event_service.gd").new()
 var game_events = preload("res://scripts/game_event_service.gd").new()
 var social_feed: PanelContainer
@@ -80,10 +81,13 @@ func _ready() -> void:
 	add_child(social_events)
 	social_events.logger = game_logger
 	social_events.setup(social_world, game_time, buildings, _event_resident_active)
+	add_child(social_contacts)
+	social_contacts.setup(player_control,game_time,_event_resident_active,social_events)
 	add_child(game_events)
 	game_events.setup(player_control, game_time, _event_resident_active)
 	game_events.bind_unlocks(building_unlocks)
 	game_events.attach_social(social_events)
+	game_events.attach_operations(social_contacts)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
@@ -271,7 +275,7 @@ func _configure_logistics() -> void:
 
 func _on_resident_unregistered(resident_id: String) -> void:
 	social_events.cancel_resident(resident_id)
-	game_events.cancel_social_contacts(resident_id)
+	if is_instance_valid(game_events): game_events.cancel_social_contacts(resident_id)
 	social_world.cancel_contacts(resident_id)
 	if is_instance_valid(decision_dispatcher): decision_dispatcher.cancel(resident_id)
 	logistics.unregister_resident(resident_id)
@@ -317,7 +321,7 @@ func _remove_ground_resource(drop) -> void:
 	_ground_views.erase(drop)
 
 func _show_building(building: BuildingInstance) -> void:
-	game_events.observe_construction(building)
+	if is_instance_valid(game_events): game_events.observe_construction(building)
 	var view = _create_building_presentation(building)
 	world_locations.register(WorldLocation.new(building.id, building.display_name), view)
 	# The same registry/view is reactivated after construction or restoration.
@@ -389,8 +393,8 @@ func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRun
 	return runtime
 
 func _bind_resident_control(runtime: ResidentRuntime) -> void:
-	runtime.operation_event_provider=game_events.submit_operation
-	game_events.observe_meals(runtime.needs, runtime.data)
+	runtime.operation_start_provider=social_contacts.submit_operation
+	if is_instance_valid(game_events): game_events.observe_meals(runtime.needs, runtime.data)
 	runtime.schedule.housing_control = player_control
 	runtime.shepherd.setup(runtime,self)
 	runtime.farmer.setup(runtime,self)

@@ -252,7 +252,7 @@ func actual_conversation() -> void:
 	actor.data.get_need(Need.Type.SOCIAL).value = 100; target.data.get_need(Need.Type.SOCIAL).value = 100
 	check(actor.social.try_social_at(StringName(target.data.id), 8000), "Real controller begins a conversation with the production catalog")
 	actor.view._process(100)
-	check(contexts.size() == 2 and completed.size() == 1 and scene.game_events.operation_statistics.contacts == 2, "Two real attempts remain; symmetric story cooldown blocks the second direction")
+	check(contexts.size() == 2 and completed.size() == 1 and scene.social_contacts.operation_statistics.contacts == 2, "Two real attempts remain; symmetric story cooldown blocks the second direction")
 	for result in completed: check(result.definition_id == "social.warm_sympathy" and result.main.id == contexts[result.occurrence_id].other.id, "Production sympathy resolves the actual other participant as main")
 	check(actor.data.memories.find().size() == 1 and target.data.memories.find().size() == 1 and actor.data.memories.size() == 1 and target.data.memories.size() == 1 and actor.data.moodlets.size() == 2 and actor.data.moodlets.get_entry("lonely").size() > 0 and actor.data.moodlets.find({"type":"pleasant_company"}).size() == 1, "One completed story has independent diaries/memories and company alongside the need state")
 	scene.free(); await process_frame

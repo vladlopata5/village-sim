@@ -113,7 +113,7 @@ func _runtime_tests() -> void:
 	var scene=Setup.make_scene(self, false)
 	var service: Node=scene.social_events
 	service.enabled=true
-	scene.game_events.operation_rng=FixedRng.new();scene.game_events.participant_rng=FixedRng.new()
+	scene.social_contacts.operation_rng=FixedRng.new();scene.social_contacts.participant_rng=FixedRng.new()
 	service.event_resolved.connect(func(_value): event_count+=1)
 	var actor=scene.resident_runtimes[1]
 	var target=scene.resident_runtimes[3]
@@ -126,7 +126,7 @@ func _runtime_tests() -> void:
 	target.data.get_need(Need.Type.SOCIAL).value=100
 	check(actor.social.try_social_at(StringName(target.data.id),8000),"Existing conversation starts")
 	actor.view._process(100)
-	check(scene.game_events.operation_statistics.contacts==2 and random.draws==starting_draws,"Two common operation gates do not consume the reaction RNG for admission")
+	check(scene.social_contacts.operation_statistics.contacts==2 and random.draws==starting_draws,"Two common operation gates do not consume the reaction RNG for admission")
 	check(event_count==2,"Both initial participants can trigger independently")
 	check(service.participant_pool(actor,Event.Context.CONVERSATION)==[target],"Same group pool excludes self")
 	var old_events:=event_count
@@ -151,9 +151,9 @@ func _runtime_tests() -> void:
 	check(actor.needs.try_eat(8000),"Existing eat starts")
 	check(random.draws==starting_draws,"Meal route does not roll")
 	actor.view._process(100)
-	check(scene.game_events.operation_statistics.started==1 and random.draws==starting_draws,"Paid eating starts one common opportunity without a legacy MEAL roll")
+	check(scene.social_contacts.operation_statistics.started==1 and random.draws==starting_draws,"Paid eating starts one common opportunity without a legacy MEAL roll")
 	actor.needs._on_arrival(actor.intents.current_intent)
-	check(scene.game_events.operation_statistics.started==1 and random.draws==starting_draws,"Duplicate eating arrival does not reroll the common opportunity")
+	check(scene.social_contacts.operation_statistics.started==1 and random.draws==starting_draws,"Duplicate eating arrival does not reroll the common opportunity")
 	# Stationary committed worker in same kitchen is eligible to eater.
 	target.data.activity=Activity.Type.WORKING
 	target.decision._work_cycle_active=true
@@ -262,5 +262,5 @@ func _runtime_tests() -> void:
 		site.add_delivered_material(resource,site.get_required_amount(resource))
 	check(actor.builder.request_work(),"Builder real task starts")
 	actor.view._process(100)
-	check(random.draws==0 and scene.game_events.operation_statistics.started>=1,"Builder cycle enters the common operation mechanism; exterior construction does not create a random contact")
+	check(random.draws==0 and scene.social_contacts.operation_statistics.started>=1,"Builder cycle enters the common operation mechanism; exterior construction does not create a random contact")
 	scene.free()

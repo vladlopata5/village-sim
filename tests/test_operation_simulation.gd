@@ -38,8 +38,8 @@ func run() -> void:
 	for index in actors.size():actors[index].data.activity=A.WORKING if index%2==0 else A.RELAXING
 	world.game_events.enabled=true
 	world.social_events.enabled=true;world.social_events.set_seed(simulation_seed+789)
-	world.game_events.operation_rng.seed=simulation_seed
-	world.game_events.participant_rng.seed=simulation_seed+123
+	world.social_contacts.operation_rng.seed=simulation_seed
+	world.social_contacts.participant_rng.seed=simulation_seed+123
 	world.game_events.selector.rng.seed=simulation_seed+456
 	world.game_events.executor.rng.seed=simulation_seed+654
 	var definitions: Array=[]
@@ -61,12 +61,13 @@ func run() -> void:
 		else:day_social+=1)
 	var owners: Array=[]
 	for actor in actors:owners.append(RefCounted.new())
+	var initial_starts: int=world.social_contacts.operation_statistics.started
 	var before_opinions:=opinions(actors)
 	var before_links:=links(world,actors)
 	for day in days:
 		day_contacts=0;day_personal=0;day_social=0;day_applied=0
 		var operations:=0
-		var old_possible: int=world.game_events.operation_statistics.social_possible
+		var old_possible: int=world.social_contacts.operation_statistics.social_possible
 		for step in 60:
 			world.game_time.total_minutes=day*1440+420+step*10
 			for index in actors.size():
@@ -88,15 +89,15 @@ func run() -> void:
 			if current_links[pair]!=before_links[pair]:transitions+=1
 			var level: String=str(current_links[pair]);levels[level]=levels.get(level,0)+1
 		before_links=current_links
-		daily.append({"day":day+1,"operations":operations,"possible_contacts":world.game_events.operation_statistics.social_possible-old_possible,"contacts":day_contacts,"personal_stories":day_personal,"social_stories":day_social,"initiated_per_resident":float(day_contacts)/population,"participations_per_resident":2.0*day_contacts/population,"mechanical_applied_sum":day_applied,"net_opinion_change":net,"absolute_opinion_change":absolute,"changed_link_pairs":transitions,"link_levels":levels})
+		daily.append({"day":day+1,"operations":operations,"possible_contacts":world.social_contacts.operation_statistics.social_possible-old_possible,"contacts":day_contacts,"personal_stories":day_personal,"social_stories":day_social,"initiated_per_resident":float(day_contacts)/population,"participations_per_resident":2.0*day_contacts/population,"mechanical_applied_sum":day_applied,"net_opinion_change":net,"absolute_opinion_change":absolute,"changed_link_pairs":transitions,"link_levels":levels})
 		world.game_time.total_minutes=day*1440+1380
 		preload("res://scripts/memory_store.gd").advance_all(actors.map(func(actor):return actor.data.memories),world.game_time.total_minutes)
-	check(world.game_events.operation_statistics.started==timings.size(),"Every controlled operation enters exactly once")
-	check(world.game_events.context_builder.full_snapshots<=world.game_events.operation_statistics.ordinary_attempts+world.game_events.operation_statistics.contacts,"No full snapshots on rejected branch gates")
+	check(world.social_contacts.operation_statistics.started-initial_starts==timings.size(),"Every controlled operation enters exactly once")
+	check(world.game_events.context_builder.full_snapshots<=world.social_contacts.operation_statistics.ordinary_attempts+world.social_contacts.operation_statistics.contacts,"No full snapshots on rejected branch gates")
 	var pair_histogram: Dictionary={}
 	for count in contact_pairs.values():pair_histogram[str(count)]=pair_histogram.get(str(count),0)+1
 	var sorted:=timings.duplicate();sorted.sort()
-	var result: Dictionary={"population":population,"company_size":company_size,"seed":simulation_seed,"days":days,"daily":daily,"statistics":world.game_events.operation_statistics.duplicate(),"unique_pairs":contact_pairs.size(),"pair_contacts_histogram":pair_histogram,"full_snapshots":world.game_events.context_builder.full_snapshots,"performance":{"calls":timings.size(),"total_us":timings.reduce(func(a,b):return a+b,0),"p95_us":sorted[int(sorted.size()*.95)],"max_us":sorted.back()},"ledgers":{"service":world.game_events._outcomes.size(),"completed":world.game_events.completed_events().size(),"selector":world.game_events.selector._seen.size(),"executor":world.game_events.executor._outcomes.size(),"chronicle":world.game_events.chronicle.size()}}
+	var result: Dictionary={"population":population,"company_size":company_size,"seed":simulation_seed,"days":days,"daily":daily,"statistics":world.social_contacts.operation_statistics.duplicate(),"unique_pairs":contact_pairs.size(),"pair_contacts_histogram":pair_histogram,"full_snapshots":world.game_events.context_builder.full_snapshots,"performance":{"calls":timings.size(),"total_us":timings.reduce(func(a,b):return a+b,0),"p95_us":sorted[int(sorted.size()*.95)],"max_us":sorted.back()},"ledgers":{"service":world.game_events._outcomes.size(),"completed":world.game_events.completed_events().size(),"selector":world.game_events.selector._seen.size(),"executor":world.game_events.executor._outcomes.size(),"chronicle":world.game_events.chronicle.size()}}
 	print("OPERATION_SIMULATION ",JSON.stringify(result))
 	world.free();await process_frame
 	print("Operation simulation: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)
