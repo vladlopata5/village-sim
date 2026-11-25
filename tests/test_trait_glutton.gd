@@ -19,7 +19,7 @@ func check(ok: bool, message: String) -> void:
 func fixture(glutton: bool = true) -> Node:
 	var world: Node = Setup.make_scene(self, 420, 6)
 	world.social_events.enabled = false; world.game_logger.console_enabled = false
-	# These lifecycle checks select the successful 80% branch explicitly.
+	# Narrative rolls are controlled; the gameplay moodlet is now guaranteed.
 	world.game_events.executor.rng = MealRng.new()
 	var actor: Node = world.resident_runtimes[0]
 	actor.decision._deciding = true

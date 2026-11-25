@@ -4,7 +4,7 @@
     {
       "schema_version": 1,
       "id": "building.open.farm",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -30,34 +30,13 @@
             "role": "actor"
           },
           "text": "Эй, я могу это посадить, но мне нужно место, где можно хранить урожай!"
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
     {
       "schema_version": 1,
       "id": "building.open.sawmill",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -83,34 +62,13 @@
             "role": "actor"
           },
           "text": "Брёвен уже хватает. Пора пилить доски на лесопилке!"
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
     {
       "schema_version": 1,
       "id": "building.open.pottery_workshop",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -136,34 +94,13 @@
             "role": "actor"
           },
           "text": "Глины хватает — хочу попробовать обжечь кирпичи!"
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
     {
       "schema_version": 1,
       "id": "building.open.stonemason_workshop",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -189,34 +126,13 @@
             "role": "actor"
           },
           "text": "Камень есть. Хочу делать из него ровные блоки!"
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
     {
       "schema_version": 1,
       "id": "building.open.windmill",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -242,27 +158,6 @@
             "role": "actor"
           },
           "text": "Урожай есть! Предлагаю построить мельницу и молоть муку."
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
@@ -301,7 +196,7 @@
     {
       "schema_version": 1,
       "id": "building.open.weaver_workshop",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -327,34 +222,13 @@
             "role": "actor"
           },
           "text": "Шерсть есть! Хочу попробовать соткать из неё ткань."
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     },
     {
       "schema_version": 1,
       "id": "building.open.tailor_workshop",
-      "revision": 1,
+      "revision": 2,
       "enabled": true,
       "trigger": "building.unlocked",
       "main_role": "actor",
@@ -380,27 +254,6 @@
             "role": "actor"
           },
           "text": "Ткань готова. Предлагаю открыть швейную мастерскую!"
-        },
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "progress_driver",
-          "duration_minutes": 1440,
-          "context": {
-            "display_name": "Двигатель прогресса"
-          },
-          "modifiers": [
-            {
-              "channel": "mood.offset",
-              "value": 10
-            },
-            {
-              "channel": "xp_double_chance",
-              "chance": 0.5
-            }
-          ]
         }
       ]
     }

@@ -54,6 +54,7 @@ var decision_dispatcher: Node
 
 var world_locations: RefCounted
 func _ready() -> void:
+	building_unlocks.resident_active=_event_resident_active
 	placement.unlocks=building_unlocks
 	game_logger.setup(game_time)
 	interactions.control = player_control
@@ -393,6 +394,7 @@ func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRun
 	return runtime
 
 func _bind_resident_control(runtime: ResidentRuntime) -> void:
+	runtime.needs.resident_active=_event_resident_active
 	runtime.operation_start_provider=social_contacts.submit_operation
 	if is_instance_valid(game_events): game_events.observe_meals(runtime.needs, runtime.data)
 	runtime.schedule.housing_control = player_control

@@ -4,7 +4,7 @@
     {
       "schema_version": 1,
       "id": "personal.well_fed",
-      "revision": 3,
+      "revision": 4,
       "enabled": true,
       "trigger": "meal.completed",
       "main_role": "actor",
@@ -53,28 +53,6 @@
         "chronicle": "{actor.name} вкусно {actor.gender:поел|поела}."
       },
       "effects": [
-        {
-          "op": "moodlet.add",
-          "owner": {
-            "role": "actor"
-          },
-          "definition": "well_fed",
-          "duration_minutes": 120,
-          "tags": [
-            "positive"
-          ],
-          "context": {
-            "display_name": "Вкусно поел"
-          },
-          "modifiers": [
-            {
-              "channel": "need_growth_rate",
-              "need": "hunger",
-              "multiplier": 0.5
-            }
-          ],
-          "chance": 0.8
-        },
         {
           "op": "chat.say",
           "owner": {

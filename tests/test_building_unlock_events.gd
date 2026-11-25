@@ -52,7 +52,7 @@ func run() -> void:
 		order.append("unlocked")
 		w.building_unlocks.observe("grain","nested",a,1,w.game_time.total_minutes))
 	a.moodlets.changed.connect(func(_id):
-		check(w.game_events.chronicle.size()==1,"Narrative stores commit together")
+		check(w.game_events.chronicle.size()==0,"Gameplay bonus notification precedes independent narrative stores")
 		order.append("moodlet"))
 	w.game_events.chronicle.changed.connect(func(_id):order.append("chronicle"))
 	w.game_events.resident_message.connect(func(_id,_name,_text):order.append("chat"))
@@ -65,20 +65,20 @@ func run() -> void:
 		w.building_unlocks.observe("grain","queued result",a,1,w.game_time.total_minutes,snapshot)
 		w.player_control.unregister_resident(a.id),CONNECT_ONE_SHOT)
 	a.add_skill_xp(Skill.LOGISTICS,400)
-	check(w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.entries()[-1].text.contains(name) and a.moodlets.get_entry("progress_driver").is_empty(),"Queued departure keeps discovery and frozen identity")
+	check(w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.entries()[-1].text.contains(name) and not a.moodlets.get_entry("progress_driver").is_empty(),"Queued departure preserves a reward already committed for the original resident")
 	w.free()
 	w=Setup.make_scene(self,false);a=w.residents[0]
 	var departure=DepartureRng.new();departure.leave=func():w.player_control.unregister_resident(a.id)
 	w.game_events.executor.rng=departure
 	w.building_unlocks.observe("grain","departure during preparation",a,1,w.game_time.total_minutes)
-	check(w.building_unlocks.is_unlocked(T.FARM) and a.moodlets.get_entry("progress_driver").is_empty() and w.game_events.chronicle.size()==1,"Departure during preparation cannot lose opening")
+	check(w.building_unlocks.is_unlocked(T.FARM) and not a.moodlets.get_entry("progress_driver").is_empty() and w.game_events.chronicle.size()==1,"Departure during narrative preparation cannot undo the gameplay bonus")
 	w.free()
 	# A bad presentation cannot veto gameplay or partially apply narrative effects.
 	w=Setup.make_scene(self,false);a=w.residents[0]
 	for definition in w.game_events.catalog._by_trigger["building.unlocked"]:
 		if definition.params.building_type==T.FARM:definition.text.chronicle="{actor.invalid}"
 	w.building_unlocks.observe("grain","invalid text",a,1,w.game_time.total_minutes)
-	check(w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.size()==0 and a.moodlets.get_entry("progress_driver").is_empty(),"Text failure leaves gameplay open and no partial narrative")
+	check(w.building_unlocks.is_unlocked(T.FARM) and w.game_events.chronicle.size()==0 and not a.moodlets.get_entry("progress_driver").is_empty(),"Text failure leaves the confirmed opening and gameplay reward intact")
 	w.building_unlocks.observe("grain","after failed text",a,1,w.game_time.total_minutes+1)
 	check(w.game_events.replay("building.unlock:%d"%T.FARM).duplicate and w.game_events.chronicle.size()==0,"Failed narrative is not retried by another result")
 	w.free()
@@ -92,7 +92,7 @@ func run() -> void:
 		for kind in U.CONDITIONS:
 			w.building_unlocks.observe(kind,mode+kind,a,10,w.game_time.total_minutes)
 			check(w.building_unlocks.is_unlocked(U.CONDITIONS[kind]),"Independent opening "+mode+":"+kind)
-		if mode in ["empty","bad_rng"]:check(w.game_events.chronicle.size()==0 and a.moodlets.size()==0,"No partial unavailable narration "+mode)
+		if mode in ["empty","bad_rng"]:check(w.game_events.chronicle.size()==0 and a.moodlets.get_entry("progress_driver").size()>0,"Unavailable narration cannot veto the guaranteed reward "+mode)
 		w.free()
 	# Reject old mechanical effect and avoid catching up missed stories on later bind.
 	w=Setup.make_scene(self,false);a=w.residents[0]

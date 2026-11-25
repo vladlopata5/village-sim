@@ -50,6 +50,7 @@ signal eat_outcome(intent: Intent, outcome: StringName, target_id: StringName)
 signal action_unavailable
 signal food_available
 signal developer_message(message: String)
+var resident_active: Callable # Gameplay identity/liveness, independent of narrative listeners.
 var decision: Node
 var _data: Data
 var _clock: Node
@@ -356,10 +357,14 @@ func _finish() -> void:
 	_meal_has_started=false
 	_tried_places.clear()
 	_standing_attempted=false
-	_release_meal_place(completed)
 	if completed.reason_id == &"eat":
 		_meal_selection = null
 		_food_building = null
+	# The finished meal owns this award. Release callbacks see committed gameplay,
+	# but no callback may reuse the old meal or erase a newly started selection.
+	var bonus_store: RefCounted=_commit_well_fed(snapshot)
+	_release_meal_place(completed)
+	if bonus_store!=null:bonus_store.changed.emit("well_fed")
 	# Logger also emits callbacks. Release ALL old ownership before publishing anything.
 	if was_eating and logger != null: logger.info(EventLog.NEED, "%s: закончил есть" % _data.resident_name)
 	if completed.reason_id == &"eat":
@@ -367,6 +372,17 @@ func _finish() -> void:
 		eat_outcome.emit(completed, &"completed", completed_source)
 	_intents.clear_completed(completed)
 	if logger != null: logger.sync_activity(_data)
+
+func _commit_well_fed(snapshot: Dictionary) -> RefCounted:
+	if snapshot.is_empty() or snapshot.hunger>20 or not _data.has_trait(preload("res://scripts/trait_type.gd").Type.GLUTTON):return null
+	if not resident_active.is_valid() or not resident_active.call(_data):return null
+	var record: Dictionary={"id":"well_fed","type":"well_fed","created_minute":snapshot.minute,"expires_at_minute":snapshot.minute+120,"source_occurrence_id":snapshot.meal_id,"tags":["positive"],"context":{"display_name":"Вкусно поел"},"modifiers":[{"channel":"need_growth_rate","need":"hunger","multiplier":0.5}]}
+	var store: RefCounted=_data.moodlets
+	var prepared: Dictionary=store.prepare_add(record)
+	# A custom store/guard can synchronously remove the original resident.
+	if prepared.is_empty() or _data.moodlets!=store or not resident_active.is_valid() or not resident_active.call(_data):return null
+	store._apply_event_add(prepared)
+	return store
 
 func _on_intent_changed(intent: Intent) -> void:
 	if _active_intent != null and intent != _active_intent:
