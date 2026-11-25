@@ -38,7 +38,7 @@ func all_gender_forms() -> void:
 
 func live_text_choices() -> void:
 	for context_index in 2:
-		for combination in 9:
+		for combination in legacy_combinations(context_index):
 			var chats: Array=[];var chronicles: Array=[];var memories: Array=[]
 			for variant in 5:
 				var f:=story(context_index,combination)

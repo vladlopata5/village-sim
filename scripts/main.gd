@@ -36,6 +36,8 @@ const SocialWorld = preload("res://scripts/social_world.gd")
 var social_world = SocialWorld.new()
 var social_contacts = preload("res://scripts/social_contact_controller.gd").new()
 var social_events = preload("res://scripts/social_event_service.gd").new()
+var day_events = preload("res://scripts/day_event_processor.gd").new()
+var _day_background: Array = []
 var game_events = preload("res://scripts/game_event_service.gd").new()
 var social_feed: PanelContainer
 const PlayerControl = preload("res://scripts/player_control.gd")
@@ -93,6 +95,7 @@ func _ready() -> void:
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
 	game_events.resident_message.connect(social_feed.add_resident_message)
+	_setup_day_events()
 	_build_hud()
 	interaction_menu = InteractionMenu.new()
 	interaction_menu.service = interactions
@@ -110,6 +113,22 @@ func _ready() -> void:
 	game_time.phase_changed.connect(field.show_phase)
 	field.show_phase(game_time.get_phase())
 	_setup_construction()
+
+func _setup_day_events() -> void:
+	day_events.setup(player_control, game_time)
+	day_events.resident_message.connect(social_feed.add_resident_message)
+	var parser := JSON.new()
+	if parser.parse(FileAccess.get_file_as_string("res://assets/events/day_background.json")) != OK or not parser.data is Array:
+		push_error("Invalid daytime background definitions")
+		return
+	_day_background = parser.data
+	social_events.interaction_committed.connect(_on_day_social_committed)
+
+func _on_day_social_committed(result: RefCounted) -> void:
+	if result.cancelled: return
+	var fact: RefCounted = result.confirmed_result()
+	if fact != null:
+		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, [], _day_background)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card

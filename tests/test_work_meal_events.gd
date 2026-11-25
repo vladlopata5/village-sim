@@ -9,6 +9,10 @@ const SPEAKERS := ["actor","actor","other","other","actor","other","actor","acto
 const Goods = preload("res://scripts/resource_type.gd").Type
 const Professions = preload("res://scripts/resident_profession.gd").Type
 
+func legacy_combinations(context_index: int) -> Array:
+	# Neutral WORK is now covered through DayEventProcessor, never this executor.
+	return range(9).filter(func(index): return context_index != 0 or index != 4)
+
 func story_id(context_index: int, combination: int) -> String:
 	return PREFIXES[context_index]+SUFFIXES[context_index][combination]
 
@@ -46,7 +50,7 @@ func catalog_and_scope() -> void:
 	service.free()
 	var new_definitions: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
 	for context_index in 2:
-		for combination in 9:
+		for combination in legacy_combinations(context_index):
 			var matrix_fixture:=fixture()
 			matrix_fixture.social.rng.rolls=REACTIONS[combination].duplicate()
 			check(matrix_fixture.service.catalog.load_data({"definitions":new_definitions},matrix_fixture.service.facts),"The entire new catalog validates together")
@@ -54,7 +58,7 @@ func catalog_and_scope() -> void:
 			check(matrix_fixture.service.selector.run(matrix_fixture.service.last_occurrence()).eligible==[story_id(context_index,combination)],"No two new stories overlap on one context/reaction combination")
 			cleanup(matrix_fixture)
 	for context_index in 2:
-		for combination in 9:
+		for combination in legacy_combinations(context_index):
 			var f:=story(context_index,combination)
 			var definition:=definition_for(f,story_id(context_index,combination))
 			check(definition.weight==1 and not definition.has("cooldown") and not definition.has("limits"),"One ordinary ticket; no new cooldown or frequency limits")
@@ -74,21 +78,21 @@ func catalog_and_scope() -> void:
 			cleanup(f)
 	# Neither an eating worker nor a non-eating visitor is sufficient by itself.
 	for side in 2:
-		for combination in 9:
+		for combination in legacy_combinations(1):
 			var f:=story(1,combination)
 			var a: Array=["EATING","VISITOR"] if side==1 else ["WORKING","WORKER"]
 			var b: Array=["EATING","VISITOR"] if side==0 else ["TALKING","VISITOR"]
 			check(fire_story(f,1,a,b).status=="no_match" and f.service.chronicle.size()==0,"New MEAL stories require both original EATING tags, not just presence in the building")
 			cleanup(f)
 	# WORK explicitly permits worker + visitor, rather than assuming colleagues.
-	for combination in 9:
+	for combination in legacy_combinations(0):
 		var f:=story(0,combination)
 		check(fire_story(f,0,["WORKING","WORKER"],["EATING","VISITOR"]).status=="completed","A working actor can meet a non-colleague visitor")
 		cleanup(f)
 
 func outcomes_and_replay() -> void:
 	for context_index in 2:
-		for combination in 9:
+		for combination in legacy_combinations(context_index):
 			var owners:=owners_for(combination)
 			for mask in (1<<owners.size()):
 				var f:=story(context_index,combination)

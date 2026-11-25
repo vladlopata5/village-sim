@@ -2,7 +2,7 @@ extends "res://tests/test_work_meal_events.gd"
 
 func _run() -> void:
 	for context_index in 2:
-		for combination in 9:
+		for combination in legacy_combinations(context_index):
 			var f:=story(context_index,combination)
 			var definition:=definition_for(f,story_id(context_index,combination))
 			var random:=RandomNumberGenerator.new();random.seed=73921+100*context_index+combination

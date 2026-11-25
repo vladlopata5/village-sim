@@ -7375,3 +7375,17 @@ DayEventProcessor явно принимает ConfirmedGameResult и две не
 
 Контракт, примеры и ограничения: [DAY_EVENT_PROCESSOR.md](DAY_EVENT_PROCESSOR.md).
 По ограничению задачи запускаются только профильные тесты и анализатор.
+
+## 2026-11-25 — Первое фоновое событие дневного канала
+
+Main3D через scripts/main.gd подписывает DayEventProcessor напрямую на подтверждённый
+SocialEventService.interaction_committed и передаёт существующий ConfirmedGameResult.
+Вероятность допуска — прежние 50% (Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE), собственный
+RNG дневного канала; старый допуск не является условием нового. Контакты, B10+,
+opinion и организация операций не изменены. В assets/events/day_background.json
+перенесён только social.work_business_chat: WORK, NEUTRAL/NEUTRAL, один обязательный
+чат actor из прежнего контента, без эффектов, личного дневника и летописи. Его старое
+определение отключено enabled=false, прочие старые события действуют по прежним правилам.
+Новый обработчик не зависит от экземпляра GameEventService или старых каталогов;
+старую систему исполнения не переделывали. Полная регрессия не запускалась по условию задачи.
+Подробности: docs/DAY_EVENT_PROCESSOR.md.

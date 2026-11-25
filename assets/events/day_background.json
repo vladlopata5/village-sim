@@ -1,0 +1,29 @@
+[
+  {
+    "id": "social.work_business_chat",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Мы {other.with} обсудили обычные хлопоты. Ничего удивительного не обнаружилось."
+    }
+  }
+]

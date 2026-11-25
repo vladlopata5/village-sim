@@ -1,5 +1,5 @@
 extends RefCounted
-## Isolated, explicitly called daytime channel. Never registered in Main3D.
+## Explicitly called daytime channel. World subscriptions belong to its caller.
 const Result=preload("res://scripts/confirmed_game_result.gd")
 const Data=preload("res://scripts/event_store_data.gd")
 const Text=preload("res://scripts/event_text_renderer.gd")

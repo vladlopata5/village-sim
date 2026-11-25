@@ -604,7 +604,7 @@
       "schema_version": 1,
       "id": "social.work_business_chat",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
