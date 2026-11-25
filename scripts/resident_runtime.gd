@@ -45,6 +45,7 @@ func is_actively_working() -> bool:
 
 func setup(resident: RefCounted, presentation: Node, clock: Node, locations: RefCounted, buildings: Array, housing: RefCounted = null) -> void:
 	data = resident
+	data.bind_result_clock(clock)
 	data.memories.bind_clock(clock)
 	data.moodlets.bind_clock(clock)
 	# Same minute stream, connected before this resident's schedule/needs/work callbacks.

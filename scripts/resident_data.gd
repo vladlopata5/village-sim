@@ -176,6 +176,16 @@ func start_sleep(quality: float) -> void:
 
 const Skill = preload("res://scripts/skill_type.gd")
 const SkillRules = preload("res://scripts/work_skill_rules.gd")
+const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
+var _result_clock: WeakRef
+var _publishing_skill_result: RefCounted
+func bind_result_clock(clock: Node) -> void:
+	_result_clock=weakref(clock)
+func skill_result() -> RefCounted:
+	return _publishing_skill_result # Only while the existing skill_raised signal is being delivered.
+func _result_minute() -> int:
+	var clock: Node=_result_clock.get_ref() if _result_clock!=null else null
+	return clock.total_minutes if is_instance_valid(clock) else -1
 signal skill_changed(skill: Skill.Type, amount: int, previous_rank: int)
 signal skill_raised(transition_id: int, skill: Skill.Type, previous_rank: int, new_rank: int)
 # The only skill state. Ranks and efficiency are derived, without legacy levels.
@@ -216,7 +226,8 @@ func _commit_skill_gains(gains: Dictionary) -> bool:
 		changes.append([skill, gains[skill], previous_rank])
 		if new_rank > previous_rank:
 			_skill_raise_sequence += 1
-			_pending_skill_raises.append([_skill_raise_sequence, skill, previous_rank, new_rank])
+			var fact:=ConfirmedResult.new(self,"skill.raised",str(_skill_raise_sequence),_result_minute(),[ConfirmedResult.resident(self,"actor")],{"skill":Skill.Type.keys()[skill].to_lower(),"previous_rank":previous_rank,"new_rank":new_rank})
+			_pending_skill_raises.append([_skill_raise_sequence, skill, previous_rank, new_rank,fact])
 	_skill_change_depth += 1
 	for change in changes: skill_changed.emit(change[0] as Skill.Type, change[1], change[2])
 	_skill_change_depth -= 1
@@ -224,7 +235,9 @@ func _commit_skill_gains(gains: Dictionary) -> bool:
 		_publishing_skill_raises = true
 		while not _pending_skill_raises.is_empty():
 			var transition: Array = _pending_skill_raises.pop_front()
+			_publishing_skill_result=transition[4]
 			skill_raised.emit(transition[0], transition[1] as Skill.Type, transition[2], transition[3])
+			_publishing_skill_result=null
 		_publishing_skill_raises = false
 	return true
 

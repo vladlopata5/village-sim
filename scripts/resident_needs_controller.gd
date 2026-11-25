@@ -43,6 +43,10 @@ var food_reservation_failures := 0
 const MEAL_MINUTES := 30
 const REST_MINUTES := 10
 const SLEEP_RECOVERY_TARGET := 20
+const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
+var _publishing_meal_result: RefCounted
+func meal_result() -> RefCounted:
+	return _publishing_meal_result # Current delivery, not the caller-editable legacy snapshot.
 signal meal_begun(building_id: StringName)
 signal meal_completed(snapshot: Dictionary)
 signal eat_started(intent: Intent)
@@ -350,6 +354,7 @@ func _finish() -> void:
 			"resource_type": ResourceType.Type.keys()[_meal_selection.concrete_type].to_lower(),
 			"source_id": String(_food_source.id),
 		}
+	var fact: RefCounted=ConfirmedResult.new(self,"meal.completed",snapshot.meal_id,completed_minute,[ConfirmedResult.resident(_data,"actor")],{"hunger":snapshot.hunger,"resource_type":snapshot.resource_type,"source_id":snapshot.source_id}) if successful_meal else null
 	_active_intent = null
 	_meal_active = false
 	_food_received = false
@@ -368,7 +373,11 @@ func _finish() -> void:
 	# Logger also emits callbacks. Release ALL old ownership before publishing anything.
 	if was_eating and logger != null: logger.info(EventLog.NEED, "%s: закончил есть" % _data.resident_name)
 	if completed.reason_id == &"eat":
-		if not snapshot.is_empty(): meal_completed.emit(snapshot)
+		if not snapshot.is_empty():
+			var previous: RefCounted=_publishing_meal_result
+			_publishing_meal_result=fact
+			meal_completed.emit(snapshot)
+			_publishing_meal_result=previous
 		eat_outcome.emit(completed, &"completed", completed_source)
 	_intents.clear_completed(completed)
 	if logger != null: logger.sync_activity(_data)

@@ -8,6 +8,8 @@ const INITIAL = [T.HOME,T.FOOD,T.STORAGE,T.WELL,T.GATHERER_HUT,T.LUMBERJACK_HUT,
 const CONDITIONS = {"grain":T.FARM,"log":T.SAWMILL,"clay":T.POTTERY_WORKSHOP,"stone":T.STONEMASON_WORKSHOP,"sheaf":T.WINDMILL,"sheep":T.SHEPHERD_HUT,"wool":T.WEAVER_WORKSHOP,"cloth":T.TAILOR_WORKSHOP}
 const PROGRESS_DRIVER_TYPES = [T.FARM,T.SAWMILL,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP,T.WINDMILL,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP]
 const LIMITS = {"log":10,"clay":5,"stone":5}
+const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
+var _discovery_results: Dictionary={} # At most the eight existing unlocks.
 var _opened: Dictionary = {}
 var _totals: Dictionary = {}
 var _seen: Dictionary = {}
@@ -34,6 +36,7 @@ func observe(kind: String, operation: String, person: RefCounted, amount: int, m
 	_commit_depth+=1
 	# Commit gameplay before any callback, including optional storytelling.
 	_opened[type]={"type":type,"operation":operation,"minute":minute,"actor":proof.actor,"identity":proof.identity,"instance":proof.instance,"occurrence_id":"building.unlock:%d"%type}
+	_discovery_results[type]=ConfirmedResult.new(self,"building.unlocked",_opened[type].occurrence_id,minute,[{"role":"actor","id":proof.actor.id,"instance":proof.instance}],{"building_type":type,"operation":operation})
 	_seen.erase(kind)
 	_totals.erase(kind)
 	var notice: Dictionary={"type":type,"reward_store":null}
@@ -54,6 +57,9 @@ func _commit_progress_driver(person: RefCounted, record: Dictionary) -> RefCount
 	if prepared.is_empty() or person.moodlets!=store or not _reward_actor_current(person,record):return null
 	store._apply_event_add(prepared)
 	return store
+
+func discovery_result(type: int) -> RefCounted:
+	return _discovery_results.get(type)
 
 func discovery(type: int) -> Dictionary:
 	return _opened.get(type,{}).duplicate(true)

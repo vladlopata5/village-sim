@@ -322,6 +322,7 @@ func _remove_ground_resource(drop) -> void:
 	_ground_views.erase(drop)
 
 func _show_building(building: BuildingInstance) -> void:
+	building.bind_result_context(game_time,player_control)
 	if is_instance_valid(game_events): game_events.observe_construction(building)
 	var view = _create_building_presentation(building)
 	world_locations.register(WorldLocation.new(building.id, building.display_name), view)

@@ -39,6 +39,26 @@ var work_area_override_id: StringName = &"" # Per-instance reference; empty uses
 var quarter_turns: int = 0:
 	set(value): quarter_turns = posmod(value, 4)
 signal construction_changed
+const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
+var _result_clock: WeakRef
+var _result_registry: WeakRef
+var _construction_result: RefCounted
+func bind_result_context(clock: Node, registry: RefCounted) -> void:
+	_result_clock=weakref(clock)
+	_result_registry=weakref(registry)
+func construction_result() -> RefCounted:
+	return _construction_result
+func _capture_construction_result(snapshot: Dictionary) -> RefCounted:
+	var clock: Node=_result_clock.get_ref() if _result_clock!=null else null
+	var registry: RefCounted=_result_registry.get_ref() if _result_registry!=null else null
+	var minute: int=snapshot.minute if snapshot.minute>=0 else (clock.total_minutes if is_instance_valid(clock) else -1)
+	var people: Array=[]
+	for builder_id in snapshot.assigned_builder_ids:
+		var person: RefCounted=registry.get_resident(builder_id) if registry!=null else null
+		people.append(ConfirmedResult.resident(person,"builder:"+String(builder_id)) if person!=null else {"role":"builder:"+String(builder_id),"id":String(builder_id),"instance":0})
+	var context: Dictionary=snapshot.duplicate(true)
+	context.erase("minute")
+	return ConfirmedResult.new(self,"construction.completed",JSON.stringify(["construction.completed",String(id),get_instance_id()]),minute,people,context)
 signal construction_completed(snapshot: Dictionary)
 var construction_revision := 0 # Lazy Builder identity, not an assignment ledger.
 var _state: State = State.BUILT
@@ -258,12 +278,14 @@ func complete_construction(completion_minute: int = -1) -> bool:
 	# Capture current claims BEFORE resource/state callbacks can release them.
 	var first_build := not previously_built
 	var snapshot := {"building_id": String(id), "building_type": preload("res://scripts/building_type.gd").Type.keys()[type], "building_name": display_name, "minute": completion_minute, "assigned_builder_ids": _active_builder_ids.duplicate(), "initial_construction": first_build}
+	var fact: RefCounted=_capture_construction_result(snapshot) if first_build else null
 	if not previously_built: _configure_resource_buffers()
 	previously_built = true
 	production_removed = false
 	_state = State.BUILT
 	ensure_households()
 	_active_builder_ids.clear()
+	if first_build:_construction_result=fact
 	_notify_construction_changed()
 	if first_build: construction_completed.emit(snapshot.duplicate(true))
 	return true

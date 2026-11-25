@@ -1,5 +1,6 @@
 extends Node
 ## Rolls only at action boundaries. No persistent event pool and no AI feedback.
+const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
 const Event = preload("res://scripts/social_event.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
@@ -167,6 +168,11 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 		var place: Dictionary=operation_payload.get("place",{})
 		result._confirmed_context.payload["place"]=place.duplicate(true)
 		if not place.is_empty():result._confirmed_context["object"]={"kind":"building","id":place.id}
+	var fact_context: Dictionary={}
+	for key in ["interaction","reaction_1","reaction_2","applied_delta_1","applied_delta_2","opinion_before_1","opinion_after_1","opinion_before_2","opinion_after_2","location_id"]:
+		fact_context[key]=result._confirmed_context.payload[key]
+	if operation_payload.has("id") and operation_payload.has("kind"):fact_context["operation"]={"id":operation_payload.id,"kind":operation_payload.kind}
+	result._confirmed_result=ConfirmedResult.new(self,"social.resolved",result._confirmed_context.occurrence_id,minute if is_instance_valid(clock) else -1,[ConfirmedResult.resident(a,"actor"),ConfirmedResult.resident(b,"other")],fact_context)
 	_committed.append(result)
 	if logger != null:
 		var first_log := _reaction_log(result.attitude_1_to_2, result.roll_1, result.reaction_1, result.opinion_delta_1, applied_1.after - applied_1.before)
@@ -205,6 +211,7 @@ func _publish_commits() -> void:
 	while not _committed.is_empty():
 		var result: Event = _committed.front()
 		if not result.cancelled and _active_pair(result._participant_sources[0].get_ref(), result._participant_sources[1].get_ref()) and (not result.operation_guard.is_valid() or result.operation_guard.call()):
+			result._fact_published=true
 			interaction_committed.emit(result)
 		_committed.pop_front()
 	_publishing_commits = false
