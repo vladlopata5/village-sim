@@ -36,6 +36,7 @@ const SocialWorld = preload("res://scripts/social_world.gd")
 var social_world = SocialWorld.new()
 var social_contacts = preload("res://scripts/social_contact_controller.gd").new()
 var social_events = preload("res://scripts/social_event_service.gd").new()
+var story_director = preload("res://scripts/night_story_director.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
 var game_events = preload("res://scripts/game_event_service.gd").new()
@@ -113,6 +114,22 @@ func _ready() -> void:
 	game_time.phase_changed.connect(field.show_phase)
 	field.show_phase(game_time.get_phase())
 	_setup_construction()
+	_setup_story_director()
+
+func _setup_story_director() -> void:
+	story_director.setup(player_control, game_time)
+	var configured: bool = story_director.configure([]) # No production stories yet.
+	assert(configured)
+	# phase_changed follows the entire minute signal, including all resident maintenance.
+	game_time.phase_changed.connect(_on_story_phase_changed)
+	_on_story_phase_changed(game_time.get_phase()) # Also support a scene starting at night.
+
+func _on_story_phase_changed(phase: String) -> void:
+	if phase != "Ночь": return
+	var minute: int = game_time.total_minutes
+	var result: Dictionary = story_director.process_night()
+	if game_logger.debug_enabled:
+		game_logger.debug(GameLogger.SCHEDULE, "NightStoryDirector: minute=%d status=%s night=%d finished=%d started=%d active=%d attempts=%d" % [minute, result.status, result.get("night", -1), result.get("finished", []).size(), result.get("started", []).size(), story_director.active_stories().size(), result.get("attempts", []).size()])
 
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)
