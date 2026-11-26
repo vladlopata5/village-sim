@@ -1,0 +1,281 @@
+extends RefCounted
+## Explicit night pass only. No world subscriptions, gameplay effects or narrative output.
+const Data = preload("res://scripts/event_store_data.gd")
+const Choice = preload("res://scripts/weighted_choice.gd")
+const Clock = preload("res://scripts/game_time.gd")
+const Traits = preload("res://scripts/trait_type.gd").Type
+const Needs = preload("res://scripts/need_type.gd").Type
+const Activity = preload("res://scripts/resident_activity.gd").Type
+const MAX_STORIES := 5
+const ATTEMPTS_PER_SLOT := 2
+var rng := RandomNumberGenerator.new()
+var _registry_ref: WeakRef
+var _clock_ref: WeakRef
+var _definitions: Dictionary = {}
+var _active: Array = []
+var _last_night := -1
+var _sequence := 0
+var _busy := false
+
+func _init() -> void:
+	rng.randomize()
+
+func setup(registry: RefCounted, clock: Node) -> void:
+	assert(_registry_ref == null, "A director belongs to one world")
+	_registry_ref = weakref(registry)
+	_clock_ref = weakref(clock)
+
+func configure(definitions: Array) -> bool:
+	if _busy or not _active.is_empty() or not Data.json_value(definitions): return false
+	var prepared: Dictionary = {}
+	for definition in definitions:
+		if not _valid_definition(definition) or prepared.has(definition.id): return false
+		prepared[definition.id] = definition.duplicate(true)
+	for definition in prepared.values():
+		for continuation in definition.continuations:
+			if continuation.story != "" and not prepared.has(continuation.story): return false
+	_definitions = prepared
+	return true
+
+func active_stories() -> Array:
+	return _readonly_copy(_active)
+
+func events_for(person: RefCounted) -> Dictionary:
+	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
+	if registry == null or person == null or not registry.is_resident_active(person): return _readonly_copy({})
+	for story in _active:
+		for identity in story.roles.values():
+			if identity.id == String(person.id) and identity.instance == person.get_instance_id():
+				return _readonly_copy({"instance_id": story.instance_id, "definition_id": story.definition_id, "roles": story.roles, "events": story.events})
+	return _readonly_copy({})
+
+func process_night() -> Dictionary:
+	if _busy: return {"status": "busy"}
+	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
+	var clock: Node = _clock_ref.get_ref() if _clock_ref != null else null
+	if registry == null or not is_instance_valid(clock) or clock.total_minutes < 0: return {"status": "invalid_world"}
+	var minute: int = clock.total_minutes
+	var time: int = minute % Clock.MINUTES_PER_DAY
+	if time >= Clock.NIGHT_END and time < Clock.NIGHT_START: return {"status": "not_night"}
+	@warning_ignore("integer_division")
+	var night: int = minute / Clock.MINUTES_PER_DAY + int(time >= Clock.NIGHT_START)
+	if night <= _last_night: return {"status": "already_processed"}
+	_last_night = night # Reserve before reading the registry or considering any candidates.
+	_busy = true
+	var people: Array = registry.get_residents().filter(func(person): return _current(person, registry))
+	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": []}
+	# A snapshot prevents a continuation from also finishing in this same pass.
+	# Earlier stories retain priority; actors of later active stories remain reserved.
+	for story in _active.duplicate():
+		var definition: Dictionary = _definitions[story.definition_id]
+		var reasons := _finish_reasons(story, definition, registry, night)
+		if reasons.is_empty(): continue
+		_active.erase(story)
+		outcome.finished.append({"instance_id": story.instance_id, "definition_id": story.definition_id, "reasons": reasons})
+		var options: Array = []
+		for continuation in definition.continuations:
+			if continuation.weight <= 0: continue
+			if continuation.story == "":
+				options.append({"option_weight": float(continuation.weight), "definition": {}, "kept": {}})
+				continue
+			var next: Dictionary = _definitions[continuation.story]
+			var kept: Dictionary = {}
+			for role in next.roles:
+				var person := _person(story.roles.get(role, {}), registry)
+				if person != null and not _occupied(person) and _fits(person, next, role): kept[role] = person
+			if _can_assign(next, people, kept, registry):
+				options.append({"option_weight": float(continuation.weight), "definition": next, "kept": kept})
+		var selected: Dictionary = _pick(options)
+		if not selected.definition.is_empty():
+			var cast := _random_cast(selected.definition, people, selected.kept, registry)
+			_start(selected.definition, cast, registry, night, outcome, "continuation")
+	# Five slots, at most two lead residents per free slot. No retries hidden in matching.
+	var slots: int = MAX_STORIES - _active.size()
+	for slot in slots:
+		for attempt in ATTEMPTS_PER_SLOT:
+			var free: Array = people.filter(func(person): return _current(person, registry) and not _occupied(person))
+			var row: Dictionary = {"slot": slot, "attempt": attempt + 1, "resident": "", "status": "no_residents"}
+			outcome.attempts.append(row)
+			if free.is_empty(): break
+			var lead: RefCounted = free[rng.randi_range(0, free.size() - 1)]
+			row.resident = String(lead.id)
+			var candidates: Array = []
+			for definition in _definitions.values():
+				if definition.weight <= 0: continue
+				var kept: Dictionary = {definition.roles[0]: lead}
+				if _can_assign(definition, people, kept, registry):
+					candidates.append({"option_weight": float(definition.weight), "definition": definition, "kept": kept})
+			row.status = "no_match"
+			if candidates.is_empty(): continue
+			var selected: Dictionary = _pick(candidates)
+			var cast := _random_cast(selected.definition, people, selected.kept, registry)
+			row.status = "started" if _start(selected.definition, cast, registry, night, outcome, "new") else "invalid_cast"
+			if row.status == "started": break
+	_busy = false
+	return _readonly_copy(outcome)
+
+func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCounted, night: int) -> Array:
+	var reasons: Array = []
+	if night - story.start_day >= story.duration_days: reasons.append("duration")
+	for role in story.roles:
+		if _person(story.roles[role], registry) == null: reasons.append("participant_unavailable:" + role)
+	for index in definition.get("finish_conditions", []).size():
+		var condition: Dictionary = definition.finish_conditions[index]
+		var person: RefCounted = _person(story.roles.get(condition.get("role", ""), {}), registry)
+		if _test(condition, person, night - story.start_day): reasons.append("condition:%d" % index)
+	return reasons
+
+func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String) -> bool:
+	if _active.size() >= MAX_STORIES or cast.size() != definition.roles.size(): return false
+	var identities: Dictionary = {}
+	var used: Array = []
+	for role in definition.roles:
+		var person: RefCounted = cast.get(role)
+		if not _current(person, registry) or _occupied(person) or person in used or not _fits(person, definition, role): return false
+		used.append(person)
+		identities[role] = {"id": String(person.id), "instance": person.get_instance_id()}
+	_sequence += 1
+	var story: Dictionary = {"definition_id": definition.id, "instance_id": JSON.stringify([get_instance_id(), _sequence]), "roles": identities, "start_day": night, "duration_days": definition.max_days, "state": definition.get("state", {}).duplicate(true), "events": definition.events.duplicate()}
+	_active.append(story)
+	outcome.started.append({"instance_id": story.instance_id, "definition_id": story.definition_id, "source": source})
+	return true
+
+func _current(person: RefCounted, registry: RefCounted) -> bool:
+	return person != null and registry.get_resident(person.id) == person and registry.is_resident_active(person)
+
+func _person(identity: Dictionary, registry: RefCounted) -> RefCounted:
+	if identity.is_empty(): return null
+	var person: RefCounted = registry.get_resident(identity.id)
+	return person if _current(person, registry) and person.get_instance_id() == identity.instance else null
+
+func _occupied(person: RefCounted) -> bool:
+	for story in _active:
+		for identity in story.roles.values():
+			if identity.instance == person.get_instance_id(): return true
+	return false
+
+func _fits(person: RefCounted, definition: Dictionary, role: String) -> bool:
+	for condition in definition.get("start_conditions", []):
+		if condition.role == role and not _test(condition, person): return false
+	return true
+
+func _pools(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> Dictionary:
+	var pools: Dictionary = {}
+	for role in definition.roles:
+		if kept.has(role):
+			var person: RefCounted = kept[role]
+			if not _current(person, registry) or _occupied(person) or not _fits(person, definition, role): return {}
+			pools[role] = [person]
+		else:
+			pools[role] = people.filter(func(person): return _current(person, registry) and not _occupied(person) and person not in kept.values() and _fits(person, definition, role))
+		if pools[role].is_empty(): return {}
+	return pools
+
+func _can_assign(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> bool:
+	if kept.values().size() != _unique_people(kept.values()).size(): return false
+	var pools := _pools(definition, people, kept, registry)
+	if pools.size() != definition.roles.size(): return false
+	# Bipartite matching: only existence is needed, not a list of all combinations.
+	var assigned: Dictionary = {}
+	for role in definition.roles:
+		if not _augment(role, pools, assigned, {}): return false
+	return true
+
+func _augment(role: String, pools: Dictionary, assigned: Dictionary, visited: Dictionary) -> bool:
+	for person in pools[role]:
+		var identity: int = person.get_instance_id()
+		if visited.has(identity): continue
+		visited[identity] = true
+		if not assigned.has(identity) or _augment(assigned[identity], pools, assigned, visited):
+			assigned[identity] = role
+			return true
+	return false
+
+func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> Dictionary:
+	var cast: Dictionary = kept.duplicate()
+	for role in definition.roles:
+		if cast.has(role): continue
+		var options: Array = []
+		for person in people:
+			if person in cast.values() or not _current(person, registry) or _occupied(person) or not _fits(person, definition, role): continue
+			var probe := cast.duplicate()
+			probe[role] = person
+			if _can_assign(definition, people, probe, registry): options.append(person)
+		if options.is_empty(): return {}
+		cast[role] = options[rng.randi_range(0, options.size() - 1)]
+	return cast
+
+static func _unique_people(people: Array) -> Array:
+	var result: Array = []
+	for person in people:
+		if person not in result: result.append(person)
+	return result
+
+func _pick(options: Array) -> Dictionary:
+	var maximum := 0.0
+	for option in options: maximum = maxf(maximum, option.option_weight)
+	for option in options: option.option_weight /= maximum
+	return Choice.pick(options, rng)
+
+func _test(condition: Dictionary, person: RefCounted, elapsed: int = 0) -> bool:
+	var value: Variant
+	if condition.field == "elapsed_days": value = elapsed
+	else:
+		if person == null: return false
+		match condition.field:
+			"mood": value = person.mood
+			"traits": value = person.traits.map(func(trait_id): return Traits.keys()[trait_id])
+			"activity": value = Activity.keys()[person.activity]
+			_: value = person.get_need(Needs[condition.field.trim_prefix("need.").to_upper()]).value
+	match condition.op:
+		"eq": return value == condition.value
+		"has": return value is Array and condition.value in value
+		"gte": return Data.number(value) and value >= condition.value
+		"lte": return Data.number(value) and value <= condition.value
+	return false
+
+static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool:
+	if not value is Dictionary or not Data.only_keys(value, ["role", "field", "op", "value"]) or not value.has("value"): return false
+	if not Data.text(value.get("field")): return false
+	if value.value is Array or value.value is Dictionary or value.get("op") not in ["eq", "has", "gte", "lte"]: return false
+	if value.op in ["gte", "lte"] and not Data.number(value.value): return false
+	if value.get("field") == "elapsed_days":
+		return finish and not value.has("role") and value.op != "has" and value.value is int and value.value >= 0
+	if value.get("role") not in roles: return false
+	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
+
+static func _valid_definition(value: Variant) -> bool:
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations"]): return false
+	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not value.get("max_days") is int or value.max_days <= 0: return false
+	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
+	for role in value.roles:
+		if not role.is_valid_identifier(): return false
+	if not value.get("events") is Array or not Data.tags(value.events): return false
+	if not value.get("state", {}) is Dictionary or value.get("state", {}).size() > 32: return false
+	for item in value.get("state", {}).values():
+		if item is Array or item is Dictionary: return false
+	for field in ["start_conditions", "finish_conditions"]:
+		if not value.get(field, []) is Array: return false
+		for condition in value.get(field, []):
+			if not _valid_condition(condition, value.roles, field == "finish_conditions"): return false
+	if not value.get("continuations") is Array: return false
+	var seen: Dictionary = {}
+	for continuation in value.continuations:
+		if not continuation is Dictionary or not Data.only_keys(continuation, ["story", "weight"]): return false
+		if not continuation.get("story") is String or not Data.number(continuation.get("weight")) or continuation.weight < 0 or seen.has(continuation.story): return false
+		if continuation.story.is_empty() and continuation.weight <= 0: return false
+		seen[continuation.story] = true
+	return seen.has("")
+
+static func _readonly_copy(value: Variant) -> Variant:
+	var result: Variant = value.duplicate(true)
+	_freeze(result)
+	return result
+
+static func _freeze(value: Variant) -> void:
+	if value is Dictionary:
+		for item in value.values(): _freeze(item)
+		value.make_read_only()
+	elif value is Array:
+		for item in value: _freeze(item)
+		value.make_read_only()
