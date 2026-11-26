@@ -36,10 +36,11 @@ const SocialWorld = preload("res://scripts/social_world.gd")
 var social_world = SocialWorld.new()
 var social_contacts = preload("res://scripts/social_contact_controller.gd").new()
 var social_events = preload("res://scripts/social_event_service.gd").new()
-var story_event_catalog = preload("res://scripts/story_event_catalog.gd").new() # Empty until story content is supplied.
+var story_event_catalog = preload("res://scripts/story_event_catalog.gd").new()
 var story_director = preload("res://scripts/night_story_director.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
+var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
 var game_events = preload("res://scripts/game_event_service.gd").new()
 var social_feed: PanelContainer
 const PlayerControl = preload("res://scripts/player_control.gd")
@@ -119,10 +120,13 @@ func _ready() -> void:
 
 func _setup_story_director() -> void:
 	story_director.setup(player_control, game_time)
-	var configured: bool = story_director.configure([]) # No production stories yet.
-	assert(configured)
+	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
+	var configured: bool = definitions is Array and story_director.configure(definitions)
+	assert(configured, "Invalid competition story catalog")
 	# phase_changed follows the entire minute signal, including all resident maintenance.
 	game_time.phase_changed.connect(_on_story_phase_changed)
+	player_control.residents_changed.connect(_sync_day_skill_sources)
+	_sync_day_skill_sources()
 	_on_story_phase_changed(game_time.get_phase()) # Also support a scene starting at night.
 
 func _on_story_phase_changed(phase: String) -> void:
@@ -140,6 +144,9 @@ func _setup_day_events() -> void:
 		push_error("Invalid daytime background definitions")
 		return
 	_day_background = parser.data
+	var stories: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
+	var configured: bool = stories is Array and story_event_catalog.configure(stories)
+	assert(configured, "Invalid competition story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 
 func _on_day_social_committed(result: RefCounted) -> void:
@@ -148,6 +155,30 @@ func _on_day_social_committed(result: RefCounted) -> void:
 	if fact != null:
 		var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
 		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, stories.definitions, _day_background, stories.guard)
+
+func _sync_day_skill_sources() -> void:
+	for id in _day_skill_sources.keys():
+		var row: Dictionary = _day_skill_sources[id]
+		var previous: RefCounted = row.reference.get_ref()
+		if previous != null and player_control.get_resident(id) == previous: continue
+		if previous != null and previous.skill_raised.is_connected(row.callback): previous.skill_raised.disconnect(row.callback)
+		_day_skill_sources.erase(id)
+	for person in player_control.get_residents():
+		person.bind_result_clock(game_time)
+		if _day_skill_sources.has(person.id): continue
+		var reference: WeakRef = weakref(person)
+		var callback := _on_day_skill_raised.bind(reference)
+		_day_skill_sources[person.id] = {"reference": reference, "callback": callback}
+		person.skill_raised.connect(callback)
+
+func _on_day_skill_raised(_transition: int, _skill: int, _previous: int, _new: int, reference: WeakRef) -> void:
+	if not is_inside_tree() or is_queued_for_deletion(): return
+	var person: RefCounted = reference.get_ref()
+	if person == null or not player_control.is_resident_active(person): return
+	var fact: RefCounted = person.skill_result()
+	if fact == null or not fact.belongs_to(person): return
+	var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
+	day_events.handle(fact, 1.0, stories.definitions, [], stories.guard)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card

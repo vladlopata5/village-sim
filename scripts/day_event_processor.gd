@@ -79,12 +79,12 @@ static func valid_definition(value: Variant) -> bool:
 		elif field not in ["type","minute"] and not (field.begins_with("context.") and field.split(".").size()<=3 and Array(field.split(".")).all(func(key):return key.is_valid_identifier())):return false
 	for effect in value.get("effects",[]):
 		if not effect is Dictionary or _has_chance(effect) or effect.get("op") not in ["moodlet.add","memory.add"] or not Data.text(effect.get("owner")):return false
-		var allowed: Array=["op","owner","target","tags","context"]
+		var allowed: Array=["op","owner","target","tags","context","context_from_result"]
 		allowed.append_array(["definition","duration_minutes","modifiers"] if effect.op=="moodlet.add" else ["kind","topic","text","strength","permanent"])
-		if not Data.only_keys(effect,allowed):return false
+		if not Data.only_keys(effect,allowed) or not effect.get("context_from_result",false) is bool:return false
 		if effect.has("target") and not Data.text(effect.target):return false
 		if effect.op=="moodlet.add":
-			if not Data.text(effect.get("definition")) or not effect.get("duration_minutes") is int or effect.duration_minutes<=0:return false
+			if not Data.text(effect.get("definition")) or not Data.integer(effect.get("duration_minutes")) or effect.duration_minutes<=0:return false
 		else:
 			if not Data.text(effect.get("kind")) or not Data.text(effect.get("topic")) or not Data.text(effect.get("text")):return false
 	return true
@@ -148,15 +148,19 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		var store: RefCounted=person.memories if memory else person.moodlets
 		var target_ref: Variant=null
 		if target!=null:target_ref={"kind":"resident","id":target.id}
-		var raw: Dictionary={"id":JSON.stringify([token,index]) if memory else effect.definition,"type":effect.kind if memory else effect.definition,"created_minute":minute,"source_occurrence_id":token,"tags":effect.get("tags",[]),"context":effect.get("context",{}),"target":target_ref}
+		if not effect.get("context",{}) is Dictionary:return {"status":"prepare_failed"}
+		var effect_context: Dictionary=effect.get("context",{}).duplicate(true)
+		if effect.get("context_from_result",false):effect_context.merge(snapshot.context,true)
+		var raw: Dictionary={"id":JSON.stringify([token,index]) if memory else effect.definition,"type":effect.kind if memory else effect.definition,"created_minute":minute,"source_occurrence_id":token,"tags":effect.get("tags",[]),"context":effect_context,"target":target_ref}
 		if memory:
 			var owner_values:=values.duplicate(true);owner_values["owner"]=person.event_text_projection()
 			var text:=Text.render(effect.text,owner_values)
 			if not text.ok or text.text.strip_edges().is_empty():return {"status":"text_failed"}
 			raw.merge({"text":text.text,"topic":effect.topic,"strength":effect.get("strength"),"permanent":effect.get("permanent",false),"provenance":{"kind":"experienced"},"participants":snapshot.participants.map(func(p):return {"kind":"resident","id":p.id})})
 		else:
-			if effect.duration_minutes>9223372036854775807-minute:return {"status":"prepare_failed"}
-			raw.merge({"expires_at_minute":minute+effect.duration_minutes,"modifiers":effect.get("modifiers",[])})
+			var duration: int=int(effect.duration_minutes)
+			if duration>9223372036854775807-minute:return {"status":"prepare_failed"}
+			raw.merge({"expires_at_minute":minute+duration,"modifiers":effect.get("modifiers",[])})
 		var previous: Dictionary=store.get_entry(raw.id)
 		var prepared: Dictionary=store.prepare_add(raw)
 		var key: String=str(store.get_instance_id())+":"+raw.id

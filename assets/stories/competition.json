@@ -1,0 +1,30 @@
+[
+  {
+    "id": "competition",
+    "weight": 1,
+    "roles": [
+      "rival_a",
+      "rival_b"
+    ],
+    "pair_rule": "same_profession_rank",
+    "finish_on_pair_change": true,
+    "max_days": 10,
+    "start_conditions": [],
+    "finish_conditions": [],
+    "state": {},
+    "events": [
+      "competition.barbs",
+      "competition.techniques",
+      "competition.awkward_actor",
+      "competition.awkward_other",
+      "competition.silent_rivalry",
+      "competition.boasting"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

@@ -1,0 +1,386 @@
+[
+  {
+    "id": "competition.barbs",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "rival_a",
+      "rival_b"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "irritation",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Раздражение"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "actor",
+        "target": "other"
+      },
+      {
+        "op": "memory.add",
+        "owner": "actor",
+        "target": "other",
+        "kind": "unpleasant_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "text": "Разговор {other.with} снова превратился в обмен колкостями. Неприятное соперничество.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "irritation",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Раздражение"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "other",
+        "target": "actor"
+      },
+      {
+        "op": "memory.add",
+        "owner": "other",
+        "target": "actor",
+        "kind": "unpleasant_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "text": "Разговор {actor.with} снова превратился в обмен колкостями. Неприятное соперничество.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Мы {other.with} опять выясняли, кто лучше знает своё дело. Кажется, дело осталось при своём мнении."
+    }
+  },
+  {
+    "id": "competition.techniques",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "rival_a",
+      "rival_b"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "owner": "actor",
+        "target": "other"
+      },
+      {
+        "op": "memory.add",
+        "owner": "actor",
+        "target": "other",
+        "kind": "pleasant_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "text": "Мы {other.with} обменялись рабочими приёмами. Оказалось, у {other.gender:соперника|соперницы} есть чему поучиться.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "owner": "other",
+        "target": "actor"
+      },
+      {
+        "op": "memory.add",
+        "owner": "other",
+        "target": "actor",
+        "kind": "pleasant_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "text": "Мы {actor.with} обменялись рабочими приёмами. Оказалось, у {actor.gender:соперника|соперницы} есть чему поучиться.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Мы {other.with} обменялись приёмами. Конкуренция конкуренцией, а полезную мысль скрывать жалко."
+    }
+  },
+  {
+    "id": "competition.awkward_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "rival_a",
+      "rival_b"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "awkwardness",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Неловкость"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "actor",
+        "target": "other"
+      },
+      {
+        "op": "memory.add",
+        "owner": "actor",
+        "target": "other",
+        "kind": "awkward_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "text": "После сравнения успехов {other.with} мне стало неловко.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Сравнили успехи {other.with}. Почему-то радости от этого не прибавилось."
+    }
+  },
+  {
+    "id": "competition.awkward_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "rival_a",
+      "rival_b"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "awkwardness",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Неловкость"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "other",
+        "target": "actor"
+      },
+      {
+        "op": "memory.add",
+        "owner": "other",
+        "target": "actor",
+        "kind": "awkward_interaction",
+        "topic": "social",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "text": "После сравнения успехов {actor.with} мне стало неловко.",
+        "strength": 30,
+        "permanent": false,
+        "context": {
+          "story": "competition"
+        }
+      }
+    ],
+    "chat": {
+      "speaker": "other",
+      "text": "Сравнили успехи {actor.with}. Почему-то радости от этого не прибавилось."
+    }
+  },
+  {
+    "id": "competition.silent_rivalry",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "rival_a",
+      "rival_b"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Мы {other.with} помолчали. Каждый, кажется, мысленно подсчитывал свои успехи."
+    }
+  },
+  {
+    "id": "competition.boasting",
+    "trigger": "skill.raised",
+    "weight": 1,
+    "professional_skill_raised": true,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "pride",
+        "tags": [
+          "achievement",
+          "skill"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Гордость"
+        },
+        "modifiers": [],
+        "owner": "actor",
+        "context_from_result": true
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Я {actor.gender:вырос|выросла} в мастерстве. Кто-то сегодня будет догонять!"
+    }
+  }
+]

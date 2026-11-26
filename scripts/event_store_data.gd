@@ -9,6 +9,11 @@ static func minute(value: Variant) -> bool:
 static func number(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value))
 
+static func integer(value: Variant) -> bool:
+	# Godot JSON numbers are floats. Accept only exact, finite int64 values.
+	if value is int: return true
+	return value is float and is_finite(value) and value >= -9223372036854775808.0 and value < 9223372036854775808.0 and floor(value) == value
+
 static func entity_ref(value: Variant) -> bool:
 	return value is Dictionary and value.size() == 2 and text(value.get("kind")) and text(value.get("id"))
 

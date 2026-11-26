@@ -1,0 +1,108 @@
+extends "res://tests/test_day_work_business_chat.gd"
+const ProfessionType = preload("res://scripts/resident_profession.gd").Type
+const Skills = preload("res://scripts/skill_type.gd").Type
+
+func _run() -> void:
+	await actual_competition()
+	await departure_and_replacement()
+	print("Main3D competition: %d checks, %d failures" % [checks, failures])
+	quit(int(failures != 0))
+
+func start_competition(xp_a: int = 0, xp_b: int = 0) -> Node:
+	var world := prepare_main()
+	for index in 2:
+		world.player_control.assign_profession(world.residents[index].id, ProfessionType.COOK)
+		var xp: int = xp_a if index == 0 else xp_b
+		if xp > 0: world.residents[index].add_skill_xp(Skills.COOKING, xp)
+	var probe := RandomNumberGenerator.new()
+	for value in 1000:
+		probe.seed = value
+		if probe.randi_range(0, world.residents.size() - 1) == 0:
+			world.story_director.rng.seed = value
+			break
+	world.game_time.debug_skip_minutes(960)
+	check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].definition_id == "competition", "Main3D loads and launches the real production story at 23:00")
+	world.game_time.debug_skip_minutes(480)
+	return world
+
+func resolve_pair(world: Node, actor: RefCounted, other: RefCounted, rolls: Array) -> RefCounted:
+	world.day_events.rng.seed = gate_seed(true)
+	world.social_events.rng.rolls = rolls.duplicate()
+	world.social_events.rng.cursor = 0
+	world.social_events.rng.neutral_participants = [actor, other]
+	return world.social_events.resolve(actor, other, SocialResult.Context.WORK)
+
+func actual_competition() -> void:
+	var world := start_competition(401, 999)
+	var a: RefCounted = world.residents[0]
+	var b: RefCounted = world.residents[1]
+	var messages: Array = []
+	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	var original: Dictionary = world.story_director.active_stories()[0]
+	check(original.state.rank_rival_a == 1 and original.state.rank_rival_b == 1, "Actual residents can have different XP inside the shared initial rank")
+	var old_events: int = world.game_events.completed_events().size()
+	var history: int = world.game_events.chronicle.size()
+	var receipts: Array = []
+	var observe_rank := func(transition, skill, previous, current):
+		if skill != Skills.COOKING: return
+		receipts.append(b.skill_result())
+		world._on_day_skill_raised(transition, skill, previous, current, weakref(b))
+	b.skill_raised.connect(observe_rank)
+	var expected_rng := RandomNumberGenerator.new()
+	expected_rng.seed = 42
+	expected_rng.randf()
+	expected_rng.randf()
+	world.day_events.rng.seed = 42
+	check(b.add_skill_xp(Skills.COOKING, 1), "A real XP award crosses the professional rank threshold")
+	check(messages.size() == 1 and messages[0][0] == b.id and messages[0][2].contains("мастерстве"), "The confirmed skill.raised fact creates guaranteed boasting from the resident who improved")
+	check(world.day_events.rng.state == expected_rng.state, "The 100-percent rank gate and one choice consume no extra or duplicate draws")
+	check(world.game_events.completed_events().size() == old_events + 1 and world.game_events.chronicle.size() == history + 1, "Old skill narration still completes independently")
+	var pride: Dictionary = b.moodlets.get_entry("pride")
+	check(pride.modifiers.is_empty() and pride.expires_at_minute == world.game_time.total_minutes + 120 and pride.context.skill == "cooking" and pride.context.new_rank == 2, "New guaranteed pride preserves the existing numerical effect and context required by old stories")
+	check(b.get_skill_xp(Skills.COOKING) == 1000 and b.get_skill_rank(Skills.COOKING) == 2 and world.story_director.active_stories().size() == 1, "The day bonus does not recalculate XP or immediately close the story")
+	var prepared: Dictionary = world.story_event_catalog.prepare(receipts[0], world.story_director, world.player_control)
+	check(world.day_events.handle(receipts[0], 1.0, prepared.definitions, [], prepared.guard).status == "duplicate" and messages.size() == 1, "A repeated original rank receipt cannot refresh pride or repeat the chat")
+	a.add_skill_xp(Skills.LOGISTICS, 400)
+	check(messages.size() == 1, "A real auxiliary rank increase never triggers the competition bonus")
+	world.game_events.enabled = false # Isolate the new social effects after proving legacy compatibility.
+	var cases: Array = [[0, 0], [100, 100], [0, 100], [100, 0], [50, 50]]
+	for reverse in [false, true]:
+		var actor: RefCounted = b if reverse else a
+		var other: RefCounted = a if reverse else b
+		for rolls in cases:
+			var prior_messages: int = messages.size()
+			var result := resolve_pair(world, actor, other, rolls)
+			check(result != null and messages.size() == prior_messages + 1, "Every production social event works from either real actor orientation before the next night")
+			check(actor.get_opinion(other.id) == result.confirmed_context().payload.opinion_after_1 and other.get_opinion(actor.id) == result.confirmed_context().payload.opinion_after_2, "Story effects do not modify the two mechanically committed opinions")
+	var outsider: RefCounted = world.residents[2]
+	var before: int = messages.size()
+	resolve_pair(world, a, outsider, [0, 0])
+	resolve_pair(world, outsider, a, [0, 0])
+	check(messages.size() == before, "A real outsider contact cannot receive the pair's story in either direction")
+	world.game_time.debug_skip_minutes(960)
+	check(world.story_director.active_stories().is_empty(), "The professional rank change ends the story at the next real night")
+	before = messages.size()
+	resolve_pair(world, a, b, [50, 50])
+	check(messages.size() == before + 1 and messages.back()[2].begins_with("Мы "), "After the story ends, the unchanged work business background is available again")
+	b.skill_raised.disconnect(observe_rank)
+	world.free()
+	await process_frame
+
+func departure_and_replacement() -> void:
+	var world := start_competition()
+	world.game_events.enabled = false
+	var original: RefCounted = world.residents[0]
+	var messages: Array = []
+	world.day_events.resident_message.connect(func(_id, _name, text): messages.append(text))
+	world.player_control.unregister_resident(original.id, false)
+	check(original.get_signal_connection_list("skill_raised").all(func(row): return row.callable.get_object() != world), "Departure disconnects the weak source registration immediately")
+	var replacement := Data.new(original.id, "Иван", 25)
+	replacement.profession = ProfessionType.COOK
+	world.player_control.register_resident(replacement)
+	original.add_skill_xp(Skills.COOKING, 400)
+	replacement.add_skill_xp(Skills.COOKING, 400)
+	check(messages.is_empty() and replacement.moodlets.get_entry("pride").is_empty(), "Neither the departed source nor a reused ID can receive the old story's skill bonus")
+	world.game_time.debug_skip_minutes(960)
+	check(world.story_director.active_stories().is_empty(), "The next real night terminates the original departed identity")
+	world.free()
+	await process_frame

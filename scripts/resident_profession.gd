@@ -20,3 +20,19 @@ static func display_name(profession: Type) -> String:
 		Type.POTTER: return "Гончар"
 		Type.STONEMASON: return "Каменотёс"
 		_: return "Без профессии"
+
+# Representative core operations. Their existing first skill is the professional skill;
+# auxiliary delivery and secondary Crafting awards do not redefine the profession.
+const Operations = preload("res://scripts/work_operation_skills.gd")
+const PROFESSIONAL_OPERATIONS := {
+	Type.PORTER: &"delivery", Type.GATHERER: &"gather_mushroom", Type.BUILDER: &"construction",
+	Type.LUMBERJACK: &"chop_tree", Type.SAWYER: &"sawmill_plank", Type.MINER: &"mine_stone",
+	Type.COOK: &"fried_mushroom", Type.SHEPHERD: &"shearing", Type.WEAVER: &"wool_cloth",
+	Type.TAILOR: &"wool_clothing", Type.FARMER: &"plow", Type.MILLER: &"mill_flour",
+	Type.CLAY_DIGGER: &"mine_clay", Type.POTTER: &"fire_brick", Type.STONEMASON: &"cut_stone_brick"
+}
+static func professional_skill(profession: Type) -> int:
+	var operation: StringName = PROFESSIONAL_OPERATIONS.get(profession, &"")
+	if Operations.OPERATIONS.has(operation): return Operations.OPERATIONS[operation][0]
+	if Operations.RECIPES.has(operation): return Operations.RECIPES[operation][0]
+	return -1 # NONE has no professional skill.
