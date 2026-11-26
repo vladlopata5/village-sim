@@ -153,5 +153,170 @@
       "speaker": "actor",
       "text": "Сегодня у нас {other.with} главным собеседником было молчание."
     }
+  },
+  {
+    "id": "social.work_ill_timed_joke",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Кажется, у нас {other.with} совершенно разное чувство юмора."
+    }
+  },
+  {
+    "id": "social.work_in_the_way",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Меня раздражает само присутствие {other.name:gen}. Кажется, знать об этом суждено только мне."
+    }
+  },
+  {
+    "id": "social.meal_awkward_question",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Вопросы {actor.name:gen} лучше подавать после еды."
+    }
+  },
+  {
+    "id": "social.meal_failed_joke",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.name:nom} уверяет, что это шутка. Веселья я не разделяю."
+    }
+  },
+  {
+    "id": "social.meal_bad_manners",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.name:nom} спокойно ест. А где же уважение к столовым приличиям?"
+    }
   }
 ]

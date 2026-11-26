@@ -11,14 +11,14 @@ func _run() -> void:
 
 func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
-	check(definitions.size() == 5 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the five-entry background catalog")
+	check(definitions.size() == 10 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the ten-entry background catalog")
 	var definition: Dictionary = definitions[0]
 	var legacy := Service.new()
 	var archive: Dictionary = legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id == BUSINESS)[0]
 	check(not archive.enabled, "Old definition remains disabled in the real catalog")
 	check(definition.effects.is_empty() and definition.chat.speaker == "actor", "Only mandatory actor chat; no gameplay consequences")
 	check(definition.chat.text == archive.params.chat_text[0].replace("partner", "other"), "One existing wording, using the new participant binding")
-	check(legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id.begins_with("social.work_") and d.enabled).size() == 6, "Six other WORK definitions stay active")
+	check(legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id.begins_with("social.work_") and d.enabled).size() == 4, "Four other WORK definitions stay active")
 	legacy.free()
 
 func gate_seed(allow: bool) -> int:

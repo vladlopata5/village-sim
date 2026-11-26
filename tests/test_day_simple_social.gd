@@ -1,6 +1,12 @@
 extends "res://tests/test_competition_main.gd"
-const SIMPLE_IDS := ["social.work_useful_hint", "social.work_extra_questions", "social.meal_funny_story", "social.meal_quiet_lunch"]
-const VARIANTS := [0, 3, 2, 3]
+const SIMPLE_IDS := ["social.work_useful_hint", "social.work_extra_questions", "social.meal_funny_story", "social.meal_quiet_lunch", "social.work_ill_timed_joke", "social.work_in_the_way", "social.meal_awkward_question", "social.meal_failed_joke", "social.meal_bad_manners"]
+const VARIANTS := [0, 3, 2, 3, 1, 4, 0, 3, 3]
+const SIMPLE_CASES := [
+	[SocialResult.Context.WORK, [50, 100]], [SocialResult.Context.WORK, [50, 0]],
+	[SocialResult.Context.MEAL, [50, 100]], [SocialResult.Context.MEAL, [50, 50]],
+	[SocialResult.Context.WORK, [0, 100]], [SocialResult.Context.WORK, [0, 50]],
+	[SocialResult.Context.MEAL, [50, 0]], [SocialResult.Context.MEAL, [0, 100]],
+	[SocialResult.Context.MEAL, [0, 50]]]
 
 func _run() -> void:
 	catalog_contract()
@@ -18,7 +24,7 @@ func backgrounds() -> Array:
 func catalog_contract() -> void:
 	var definitions := backgrounds()
 	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(definitions.size() == 5 and definitions[0].id == BUSINESS, "Five backgrounds retain the original business definition")
+	check(definitions.size() == 10 and definitions[0].id == BUSINESS, "Ten backgrounds retain the original business definition")
 	for index in SIMPLE_IDS.size():
 		var id: String = SIMPLE_IDS[index]
 		var old: Dictionary = archive.filter(func(d): return d.id == id)[0]
@@ -26,11 +32,21 @@ func catalog_contract() -> void:
 		check(not old.enabled and current.effects.is_empty() and current.weight == old.weight, "Migrated ID is disabled only in the old channel, with one unchanged weight and no effects")
 		check(current.chat.speaker == old.effects[0].owner.role, "Original speaker A/B is preserved")
 		var partner: String = "actor" if current.chat.speaker == "other" else "other"
-		check(current.chat.text == old.params.chat_text[VARIANTS[index]].replace("partner", partner), "One existing wording is rebound to the actual counterpart")
+		var expected_text: String = old.params.chat_text[VARIANTS[index]].replace("partner", partner)
+		if id == "social.work_in_the_way": expected_text = "Меня раздражает само присутствие {other.name:gen}. Кажется, знать об этом суждено только мне."
+		check(current.chat.text == expected_text, "Existing wording keeps its perspective; in-the-way is a subjective complaint, without a blocked path")
 		check(preload("res://scripts/day_event_processor.gd").valid_definition(current), "Production definition uses the unchanged processor schema")
 		check(current.conditions.size() == (5 if id.begins_with("social.meal_") else 3), "MEAL adds only the two original EATING checks")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 6, "Six remaining WORK definitions are unchanged and enabled")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 7, "Seven remaining MEAL definitions are unchanged and enabled")
+	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 4, "Four remaining WORK definitions are unchanged and enabled")
+	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 4, "Four remaining MEAL definitions are unchanged and enabled")
+	var legacy := Service.new()
+	check(legacy.catalog.definition_count == 49, "All archived definitions remain loaded")
+	var active_count := 0
+	for bucket in legacy.catalog._by_trigger.values():
+		for definition in bucket:
+			if definition.enabled: active_count += 1
+	check(active_count == 31, "Exactly 31 old EventEngine definitions remain active")
+	legacy.free()
 
 func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags_b: Array) -> RefCounted:
 	var a: RefCounted = world.residents[0]
@@ -41,14 +57,10 @@ func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags
 	return world.social_events.resolve(a, b, context, tags_a, tags_b, &"shared-place")
 
 func expected_background(context: int, rolls: Array, tags_a: Array, tags_b: Array) -> String:
-	if rolls[0] != 50: return ""
-	if context == SocialResult.Context.WORK:
-		if rolls[1] == 100: return SIMPLE_IDS[0]
-		if rolls[1] == 0: return SIMPLE_IDS[1]
-		if rolls[1] == 50: return BUSINESS
-	if context == SocialResult.Context.MEAL and "EATING" in tags_a and "EATING" in tags_b:
-		if rolls[1] == 100: return SIMPLE_IDS[2]
-		if rolls[1] == 50: return SIMPLE_IDS[3]
+	if context == SocialResult.Context.MEAL and ("EATING" not in tags_a or "EATING" not in tags_b): return ""
+	if context == SocialResult.Context.WORK and rolls == [50, 50]: return BUSINESS
+	for index in SIMPLE_CASES.size():
+		if context == SIMPLE_CASES[index][0] and rolls == SIMPLE_CASES[index][1]: return SIMPLE_IDS[index]
 	return ""
 
 func production_matrix() -> void:
@@ -89,15 +101,15 @@ func production_matrix() -> void:
 	check(stores(world) == original_stores and history.entries() == history_before, "Entire matrix leaves moodlets, memories, XP and chronicle unchanged")
 	for index in SIMPLE_IDS.size():
 		for admitted in [false, true]:
-			var context: int = SocialResult.Context.WORK if index < 2 else SocialResult.Context.MEAL
-			var rolls: Array = [50, 100] if index in [0, 2] else [50, 0] if index == 1 else [50, 50]
+			var context: int = SIMPLE_CASES[index][0]
+			var rolls: Array = SIMPLE_CASES[index][1]
 			var probe := RandomNumberGenerator.new(); probe.seed = gate_seed(admitted)
 			probe.randf()
 			if admitted: probe.randf()
 			world.day_events.rng.seed = gate_seed(admitted)
 			var before: int = messages.size()
 			tagged_contact(world, context, rolls, ["EATING"], ["EATING"])
-			check(messages.size() == before + int(admitted) and world.day_events.rng.state == probe.state, "All four definitions share one native 50-percent gate and one actual weighted choice")
+			check(messages.size() == before + int(admitted) and world.day_events.rng.state == probe.state, "Every definition shares one native 50-percent gate and one actual weighted choice")
 	world.free(); await process_frame
 
 func original_meal_snapshot() -> void:
@@ -131,15 +143,15 @@ func legacy_disabled() -> void:
 	for index in SIMPLE_IDS.size():
 		var f := fixture()
 		only(f, SIMPLE_IDS[index])
-		f.social.rng.rolls = [50, 100] if index in [0, 2] else [50, 0] if index == 1 else [50, 50]
-		var context: int = SocialResult.Context.WORK if index < 2 else SocialResult.Context.MEAL
+		f.social.rng.rolls = SIMPLE_CASES[index][1].duplicate()
+		var context: int = SIMPLE_CASES[index][0]
 		var result: RefCounted = f.social.resolve(f.a, f.b, context, ["EATING"], ["EATING"])
 		check(f.service.replay(result.confirmed_context().occurrence_id).status == "no_match", "Admitted old executor cannot run the disabled production definition")
 		check(f.service.completed_events().is_empty() and f.service.chronicle.size() == 0 and f.a.memories.size() + f.b.memories.size() + f.a.moodlets.size() + f.b.moodlets.size() == 0, "Disabled old definition leaves no history, personal effects or completed occurrence")
 		cleanup(f)
 
 func real_meal_start() -> void:
-	for rolls in [[50, 100], [50, 50]]:
+	for rolls in [[50, 100], [50, 50], [50, 0], [0, 100], [0, 50]]:
 		var world := prepare_main()
 		var history: RefCounted = world.game_events.chronicle
 		var history_before: Array = history.entries()
@@ -163,7 +175,7 @@ func real_meal_start() -> void:
 		if facts.is_empty(): world.free(); continue
 		var snapshot: Dictionary = facts[0].snapshot()
 		check("EATING" in snapshot.context.tags_1 and "EATING" in snapshot.context.tags_2, "Canonical receipt retains both real operation tags")
-		var speaker: RefCounted = first.data if rolls[1] == 100 else second.data
+		var speaker: RefCounted = first.data if rolls in [[50, 100], [50, 0]] else second.data
 		check(received.size() == 1 and received[0][0] == speaker.id and history.entries() == history_before, "Production MEAL chat uses the original B/A author without an old engine or additional chronicle")
 		check(world.kitchen_data.resources.get_amount(Goods.FOOD) == 2 and first.needs._minutes_left == 30 and second.needs._minutes_left == 30, "Narrative does not transfer food or change the ordinary meal duration")
 		world.free(); await process_frame
@@ -179,8 +191,17 @@ func competition_priority() -> void:
 	var silent: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json")).filter(func(d): return d.id == "competition.silent_rivalry")[0]
 	var values: Dictionary = {"actor": world.residents[0].event_text_projection(), "other": world.residents[1].event_text_projection()}
 	check(messages.size() == 1 and messages[0][2] == Renderer.render(silent.chat.text, values).text, "Competition wins over the matching migrated quiet-lunch background with exactly one chat")
+	var awkward: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json")).filter(func(d): return d.id == "competition.awkward_actor")[0]
+	for context in [SocialResult.Context.WORK, SocialResult.Context.MEAL]:
+		world.day_events.rng.seed = gate_seed(true)
+		var previous_count: int = messages.size()
+		tagged_contact(world, context, [0, 100], ["EATING"], ["EATING"])
+		check(messages.size() == previous_count + 1 and messages.back()[2] == Renderer.render(awkward.chat.text, values).text, "Competition keeps priority over both new joke backgrounds without a second message")
 	world.day_events.rng.seed = gate_seed(true)
 	tagged_contact(world, SocialResult.Context.WORK, [50, 100], ["WORKING"], ["VISITOR"])
-	check(messages.size() == 2 and messages.back()[0] == world.residents[1].id, "When competition has no matching reaction pattern the new useful-hint background is available")
+	check(messages.size() == 4 and messages.back()[0] == world.residents[1].id, "When competition has no matching reaction pattern the useful-hint background is available")
+	world.day_events.rng.seed = gate_seed(true)
+	tagged_contact(world, SocialResult.Context.WORK, [0, 50], ["WORKING"], ["VISITOR"])
+	check(messages.size() == 5 and messages.back()[0] == world.residents[0].id, "The new in-the-way background is available when the story has no matching event")
 	check(world.story_director.events_for(world.residents[0]) == before, "Background migration neither changes the story event set nor nightly state")
 	world.free(); await process_frame

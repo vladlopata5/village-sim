@@ -84,6 +84,7 @@ func social_matrix() -> void:
 					if expected == "" and context == "WORK" and first == "NEUTRAL":
 						if second == "POSITIVE": fallback = "social.work_useful_hint"
 						elif second == "NEGATIVE": fallback = "social.work_extra_questions"
+					if expected == "" and context == "WORK" and first == "NEGATIVE" and second == "NEUTRAL": fallback = "social.work_in_the_way"
 					var selected: String = expected if expected != "" else fallback
 					check(result.get("definition_id", "") == selected and result.status == ("completed" if selected != "" else "no_match"), "Competition keeps priority in both orientations; its unmatched reactions allow the actual production background")
 					if expected == "": cleanup(f); continue

@@ -9,10 +9,9 @@ const SPEAKERS := ["actor","actor","other","other","actor","other","actor","acto
 const Goods = preload("res://scripts/resource_type.gd").Type
 const Professions = preload("res://scripts/resident_profession.gd").Type
 
-func legacy_combinations(context_index: int) -> Array:
-	# Five simple chat-only definitions now belong to DayEventProcessor.
-	var migrated: Array = [3, 4, 5] if context_index == 0 else [3, 4]
-	return range(9).filter(func(index): return index not in migrated)
+func legacy_combinations(_context_index: int) -> Array:
+	# All ten simple chat-only definitions now belong to DayEventProcessor.
+	return [0, 1, 2, 8] # Only the four memory-bearing combinations remain in each old context.
 
 func story_id(context_index: int, combination: int) -> String:
 	return PREFIXES[context_index]+SUFFIXES[context_index][combination]

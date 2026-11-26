@@ -786,7 +786,7 @@
       "schema_version": 1,
       "id": "social.work_ill_timed_joke",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -877,7 +877,7 @@
       "schema_version": 1,
       "id": "social.work_in_the_way",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -2046,7 +2046,7 @@
       "schema_version": 1,
       "id": "social.meal_awkward_question",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -2169,7 +2169,7 @@
       "schema_version": 1,
       "id": "social.meal_failed_joke",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -2292,7 +2292,7 @@
       "schema_version": 1,
       "id": "social.meal_bad_manners",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
