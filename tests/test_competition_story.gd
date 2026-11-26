@@ -80,7 +80,12 @@ func social_matrix() -> void:
 					elif first == "NEGATIVE" and second == "POSITIVE": expected = "competition.awkward_actor"
 					elif first == "POSITIVE" and second == "NEGATIVE": expected = "competition.awkward_other"
 					elif first == "NEUTRAL" and second == "NEUTRAL": expected = "competition.silent_rivalry"
-					check(result.get("definition_id", "") == expected and result.status == ("completed" if expected != "" else "no_match"), "The actual ordered reactions select the appropriate semantic event in both orientations and contexts")
+					var fallback: String = ""
+					if expected == "" and context == "WORK" and first == "NEUTRAL":
+						if second == "POSITIVE": fallback = "social.work_useful_hint"
+						elif second == "NEGATIVE": fallback = "social.work_extra_questions"
+					var selected: String = expected if expected != "" else fallback
+					check(result.get("definition_id", "") == selected and result.status == ("completed" if selected != "" else "no_match"), "Competition keeps priority in both orientations; its unmatched reactions allow the actual production background")
 					if expected == "": cleanup(f); continue
 					var asymmetric: bool = expected.begins_with("competition.awkward_")
 					var negative: RefCounted = actor if first == "NEGATIVE" else other

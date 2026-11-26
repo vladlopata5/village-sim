@@ -10,8 +10,9 @@ const Goods = preload("res://scripts/resource_type.gd").Type
 const Professions = preload("res://scripts/resident_profession.gd").Type
 
 func legacy_combinations(context_index: int) -> Array:
-	# Neutral WORK is now covered through DayEventProcessor, never this executor.
-	return range(9).filter(func(index): return context_index != 0 or index != 4)
+	# Five simple chat-only definitions now belong to DayEventProcessor.
+	var migrated: Array = [3, 4, 5] if context_index == 0 else [3, 4]
+	return range(9).filter(func(index): return index not in migrated)
 
 func story_id(context_index: int, combination: int) -> String:
 	return PREFIXES[context_index]+SUFFIXES[context_index][combination]

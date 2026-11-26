@@ -513,7 +513,7 @@
       "schema_version": 1,
       "id": "social.work_useful_hint",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -695,7 +695,7 @@
       "schema_version": 1,
       "id": "social.work_extra_questions",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1800,7 +1800,7 @@
       "schema_version": 1,
       "id": "social.meal_funny_story",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1923,7 +1923,7 @@
       "schema_version": 1,
       "id": "social.meal_quiet_lunch",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {

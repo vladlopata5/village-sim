@@ -25,5 +25,133 @@
       "speaker": "actor",
       "text": "Мы {other.with} обсудили обычные хлопоты. Ничего удивительного не обнаружилось."
     }
+  },
+  {
+    "id": "social.work_useful_hint",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "{actor.name:nom} {actor.gender:подсказал|подсказала} простую вещь. А я ведь {speaker.gender:ломал|ломала} над ней голову!"
+    }
+  },
+  {
+    "id": "social.work_extra_questions",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "{actor.name:nom} проявляет любопытство. По-моему, любопытства в мире и так достаточно."
+    }
+  },
+  {
+    "id": "social.meal_funny_story",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Для {actor.name:gen} обычная история, а я едва от смеха удерживаюсь."
+    }
+  },
+  {
+    "id": "social.meal_quiet_lunch",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Сегодня у нас {other.with} главным собеседником было молчание."
+    }
   }
 ]

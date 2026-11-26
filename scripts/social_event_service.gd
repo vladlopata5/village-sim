@@ -169,7 +169,7 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 		result._confirmed_context.payload["place"]=place.duplicate(true)
 		if not place.is_empty():result._confirmed_context["object"]={"kind":"building","id":place.id}
 	var fact_context: Dictionary={}
-	for key in ["interaction","reaction_1","reaction_2","applied_delta_1","applied_delta_2","opinion_before_1","opinion_after_1","opinion_before_2","opinion_after_2","location_id"]:
+	for key in ["interaction","reaction_1","reaction_2","applied_delta_1","applied_delta_2","opinion_before_1","opinion_after_1","opinion_before_2","opinion_after_2","location_id","tags_1","tags_2"]:
 		fact_context[key]=result._confirmed_context.payload[key]
 	if operation_payload.has("id") and operation_payload.has("kind"):fact_context["operation"]={"id":operation_payload.id,"kind":operation_payload.kind}
 	result._confirmed_result=ConfirmedResult.new(self,"social.resolved",result._confirmed_context.occurrence_id,minute if is_instance_valid(clock) else -1,[ConfirmedResult.resident(a,"actor"),ConfirmedResult.resident(b,"other")],fact_context)
