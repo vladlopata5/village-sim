@@ -48,10 +48,9 @@ func competition() -> void:
 				var expected: Array=[]
 				if reverse and context==SocialResult.Context.CONVERSATION:expected.append("social.character_contrast")
 				if context!=SocialResult.Context.WORK:expected.append(ID)
-				if not reverse:expected.append_array(["social.old_grudge","social.success_envy"])
-				if context==SocialResult.Context.WORK:expected.append("social.work_extra_questions" if reverse else "social.work_in_the_way")
+				if not reverse:expected.append("social.success_envy")
 				expected.sort()
-				check(selection.eligible==expected,"Production candidates keep envy, grudge and contrast conditions; one ticket for new definition")
+				check(selection.eligible==expected,"Active production candidates keep envy and contrast; retired grudge and migrated chat-only events are excluded")
 				if expected.is_empty():check(result.status=="no_match","Reverse WORK has no eligible story")
 				else:check(result.definition_id==expected[mini(int(roll*expected.size()),expected.size()-1)] and f.service.completed_events().size()==before+1,"Exactly one weighted event, including competing old stories")
 				cleanup(f)

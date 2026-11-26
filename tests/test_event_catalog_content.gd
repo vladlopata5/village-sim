@@ -1,6 +1,6 @@
 extends "res://tests/test_social_game_events.gd"
 const MoodSetup = preload("res://tests/mood_test_setup.gd")
-const NEW_IDS := ["social.success_admiration", "social.warm_sympathy", "social.rough_conversation", "social.old_grudge", "social.character_contrast", "personal.skill_progress_advanced"]
+const NEW_IDS := ["social.success_admiration", "social.warm_sympathy", "social.rough_conversation", "social.character_contrast", "personal.skill_progress_advanced"]
 
 func fixture(people: Array = []) -> Dictionary:
 	var f := super.fixture(people)
@@ -43,7 +43,7 @@ func _run() -> void:
 	negative_definitions()
 	competition()
 	chances_and_cooldowns()
-	actual_memory_chain()
+	retired_grudge()
 	mechanical_catalog_parity()
 	matrix()
 	await actual_conversation()
@@ -60,28 +60,17 @@ func positive_definitions() -> void:
 		else:result=fire(f)
 		check(result.status=="completed" and result.definition_id==id and f.service.completed_events().size()==before+1,"Actual confirmed trigger selects "+id)
 		check(result.main.id==("b" if id=="social.warm_sympathy" else "a"),"Declared main role unchanged")
-		check(f.a.memories.size()==1,"One retained personal record, including reinforcement of old grudge")
+		check(f.a.memories.size()==1,"Remaining active legacy events retain their personal records")
 		if id=="social.warm_sympathy":check(f.b.memories.size()==1 and f.a.mood==60 and f.b.mood==60,"Both canonical records and shared company")
-		if id=="social.old_grudge":check(f.a.memories.find()[0].strength==40,"Old grudge reinforces chosen record by ten without appending")
 		if id=="social.rough_conversation":check(f.a.memories.find()[0].strength==45 and f.a.moodlets.find({"type":"angry"}).size()==1,"Approved negative strength and unchanged anger group")
 		cleanup(f)
 
 func negative_definitions() -> void:
-	var scenarios := {"social.success_admiration": ["no_pride", "expired", "negative_reaction"], "social.warm_sympathy": ["one_neutral"], "social.rough_conversation": ["one_neutral", "mood_high"], "social.old_grudge": ["missing", "wrong_target", "positive_memory", "zero_strength", "fresh", "hearsay", "positive_reaction"], "social.character_contrast": ["missing_trait", "reverse_traits", "work", "negative_reaction"], "personal.skill_progress_advanced": ["level_two"]}
+	var scenarios := {"social.success_admiration": ["no_pride", "expired", "negative_reaction"], "social.warm_sympathy": ["one_neutral"], "social.rough_conversation": ["one_neutral", "mood_high"], "social.character_contrast": ["missing_trait", "reverse_traits", "work", "negative_reaction"], "personal.skill_progress_advanced": ["level_two"]}
 	for id in scenarios:
 		for scenario in scenarios[id]:
 			var f := fixture()
-			if id == "social.old_grudge":
-				if scenario != "missing":
-					var changes := {}
-					if scenario == "wrong_target": changes.target = {"kind": "resident", "id": "someone_else"}
-					if scenario == "positive_memory": changes.tags = ["positive"]
-					if scenario == "zero_strength": changes.strength = 0
-					if scenario == "fresh": changes.created_minute = 635
-					if scenario == "hearsay": changes.provenance = {"kind": "hearsay", "reported_by": {"kind": "resident", "id": "reporter"}}
-					remember(f, changes)
-				if scenario == "positive_reaction": f.social.rng.rolls = [100, 100]
-			elif id == "social.success_admiration":
+			if id == "social.success_admiration":
 				if scenario != "no_pride": prime(f)
 				f.social.rng.rolls = [0, 100] if scenario == "negative_reaction" else [100, 50]
 				if scenario == "expired": f.clock.total_minutes += 120
@@ -114,7 +103,7 @@ func competition() -> void:
 		var f := fixture(); prime(f); remember(f); remember(f, {"id": "another-old-chat"}); MoodSetup.set_value(f.a, 20); f.social.rng.rolls = [0, 0]; f.rng.value = value
 		var result := fire(f)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == ["social.bad_conversation", "social.old_grudge", "social.rough_conversation", "social.success_envy"] and result.definition_id == selection.eligible[mini(int(value * 4),3)], "New memory/history stories compete with existing envy without extra memory tickets")
+		check(selection.eligible == ["social.bad_conversation", "social.rough_conversation", "social.success_envy"] and result.definition_id == selection.eligible[mini(int(value * 3),2)], "Remaining legacy stories compete with envy without the retired grudge ticket")
 		cleanup(f)
 	var skill_fixture := fixture()
 	skill_fixture.a.add_skill_xp(Skill.Type.CONSTRUCTION, 400)
@@ -170,13 +159,27 @@ func chances_and_cooldowns() -> void:
 	check(fire(boundary).status == "completed", "Local cooldown permits the exact expiry boundary")
 	cleanup(boundary)
 
-func actual_memory_chain() -> void:
+func retired_grudge() -> void:
 	var f := fixture(); MoodSetup.set_value(f.a, 20); f.social.rng.rolls = [0, 0]
-	# Pick the intended existing story from the expanded weighted catalog.
-	f.rng.value=1.0
-	check(fire(f).definition_id == "social.rough_conversation" and f.a.memories.size() == 1, "Actual bad conversation stores a real negative memory")
-	f.clock.total_minutes += 1; f.rng.value=.75
-	check(fire(f).definition_id == "social.old_grudge" and f.a.memories.size() == 1 and f.a.get_opinion("b") == -2 and f.b.get_opinion("a") == -2, "Next unpleasant interaction can recall the existing memory without reinforcement or doubled relations")
+	only(f, "social.rough_conversation")
+	check(fire(f).status == "completed" and f.a.memories.size() == 1, "Another unchanged old event still creates a real negative memory")
+	f.clock.total_minutes += 1
+	f.service._load_catalogs()
+	only(f, "social.old_grudge")
+	check(not definition_for(f, "social.old_grudge").enabled, "The actual archived grudge definition is disabled")
+	var before_memory: Array = [f.a.memories.find(), f.b.memories.find()]
+	var before_moodlets: Array = [f.a.moodlets.find(), f.b.moodlets.find()]
+	var before_history: Array = f.service.chronicle.entries()
+	var before_completed: int = f.service.completed_events().size()
+	var links: RefCounted = f.service._control.social_links
+	var level: int = links.get_level(f.a, f.b)
+	for context in SocialResult.Context.values():
+		f.social.rng.rolls = [0, 100]
+		var contact: RefCounted = f.social.resolve(f.a, f.b, context)
+		var snapshot: Dictionary = contact.confirmed_result().snapshot().context
+		check(f.service.replay(contact.confirmed_context().occurrence_id).status == "no_match", "Grudge cannot run even with a genuine prior negative memory and a fresh negative reaction")
+		check([f.a.memories.find(), f.b.memories.find()] == before_memory and [f.a.moodlets.find(), f.b.moodlets.find()] == before_moodlets and f.service.chronicle.entries() == before_history and f.service.completed_events().size() == before_completed, "Retired grudge neither reinforces memory nor adds effects/history in any context")
+		check(f.a.get_opinion("b") == snapshot.opinion_after_1 and f.b.get_opinion("a") == snapshot.opinion_after_2 and links.get_level(f.a, f.b) == level, "Normal opinions still commit once; retired story adds no opinion or link change")
 	cleanup(f)
 
 func matrix() -> void:

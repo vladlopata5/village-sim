@@ -176,7 +176,7 @@ func content_contract() -> void:
 				check(records.is_empty() and definition.effect_groups.size()==2,"New experience uses paired memory/moodlet packets")
 				continue
 			if definition.id=="social.old_grudge":
-				check(records.is_empty() and definition.effects[0].op=="memory.reinforce" and definition.effects[0].amount==10,"Old grudge reinforces without a new record")
+				check(not definition.enabled and records.is_empty() and definition.effects[0].op=="memory.reinforce" and definition.effects[0].amount==10,"Retired grudge preserves its archived schema but cannot execute")
 			else:
 				check(records.size()==(2 if definition.id in ["social.warm_sympathy", "social.become_acquaintances", "social.become_friends", "social.friendship_decline", "social.acquaintances_drift_apart", "social.mutual_dislike", "social.find_common_ground", "social.become_enemies", "social.enmity_weakens"] else 1),"One creation per participant")
 				for record in records:

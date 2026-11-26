@@ -1,5 +1,13 @@
 extends "res://tests/test_story_day_link.gd"
 const Prof = preload("res://scripts/resident_profession.gd")
+class RefuseMemoryWrites extends "res://scripts/memory_store.gd":
+	var blocked := false
+	var attempts := 0
+	func prepare_add(record: Dictionary) -> Dictionary:
+		if blocked:
+			attempts += 1
+			return {}
+		return super.prepare_add(record)
 
 func competition_definitions() -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
@@ -21,6 +29,7 @@ func run() -> void:
 	professions_and_casts()
 	social_matrix()
 	repeats_and_atomicity()
+	memories_untouched()
 	rank_results()
 	nightly_endings()
 	print("Competition story: %d checks, %d failures" % [checks, failures])
@@ -95,13 +104,11 @@ func social_matrix() -> void:
 					for person in [actor, other]:
 						var effects_expected: bool = expected != "competition.silent_rivalry" and (not asymmetric or person == negative)
 						var target: RefCounted = other if person == actor else actor
-						check(person.moodlets.size() == int(effects_expected) and person.memories.size() == int(effects_expected), "All and only the specified people receive both mandatory effects")
+						check(person.moodlets.size() == int(effects_expected) and person.memories.size() == 0, "Only the specified people receive mandatory moodlets; nobody receives memories")
 						if effects_expected:
 							var moodlet: Dictionary = person.moodlets.find()[0]
-							var memory_entry: Dictionary = person.memories.find()[0]
 							var positive: bool = expected == "competition.techniques"
-							check(moodlet.type == ("awkwardness" if asymmetric else "pleasant_company" if positive else "irritation") and moodlet.expires_at_minute == f.clock.total_minutes + 120 and moodlet.modifiers == [{"channel": "mood.offset", "value": 10.0 if positive else -10.0}], "Existing moodlet type, +/-10 and 120-minute duration are preserved")
-							check(memory_entry.strength == 30 and memory_entry.target.id == target.id and memory_entry.owner.id == person.id and memory_entry.provenance.kind == "experienced" and "social" in memory_entry.tags and ("positive" if positive else "negative") in memory_entry.tags, "Mandatory standard memory has strength 30, the correct target and polarity")
+							check(moodlet.type == ("awkwardness" if asymmetric else "pleasant_company" if positive else "irritation") and moodlet.target.id == target.id and moodlet.expires_at_minute == f.clock.total_minutes + 120 and moodlet.modifiers == [{"channel": "mood.offset", "value": 10.0 if positive else -10.0}], "Existing moodlet target, type, +/-10 and 120-minute duration are preserved")
 					check(actor.get_opinion(other.id) == 0 and other.get_opinion(actor.id) == 0, "Story effects do not add opinion changes")
 					var state: int = f.processor.rng.state
 					check(handle_link(f, input).status == "duplicate" and f.processor.rng.state == state and f.messages.size() == 1, "One canonical result cannot repeat its consequences or chat")
@@ -119,7 +126,7 @@ func repeats_and_atomicity() -> void:
 	var original: Dictionary = f.director.events_for(f.a)
 	for pair in [["NEUTRAL", "NEUTRAL"], ["NEGATIVE", "NEGATIVE"], ["POSITIVE", "POSITIVE"], ["NEGATIVE", "NEGATIVE"]]:
 		check(handle_link(f, social_fact(f, f.a, f.b, {"reaction_1": pair[0], "reaction_2": pair[1]})).source == "story", "Semantic events repeat in arbitrary order without required stages")
-	check(f.messages.size() == 4 and f.a.memories.size() == 3 and f.b.memories.size() == 3 and f.director.events_for(f.a) == original, "Repeated events do not consume IDs or modify the active story's fixed event set/state")
+	check(f.messages.size() == 4 and f.a.memories.size() == 0 and f.b.memories.size() == 0 and f.director.events_for(f.a) == original, "Repeated moodlets/chat create no memories and do not consume story IDs or modify its state")
 	cleanup(f)
 	f = competing()
 	f.b.moodlets = RejectingStore.new("b")
@@ -162,6 +169,27 @@ func rank_results() -> void:
 	check(ranks.size() == 2 and ranks.filter(func(row): return row.get("definition_id", "") == "competition.boasting").size() == 1 and dual.messages.size() == 1, "A simultaneous auxiliary Crafting rank creates no second boasting event")
 	check(dual.a.get_skill_xp(Skill.WOODWORKING) == 402 and dual.a.get_skill_xp(Skill.CRAFTING) == 400, "The story does not change primary or secondary operation XP")
 	cleanup(dual)
+
+func memories_untouched() -> void:
+	var f := competing()
+	var notices: Array = []
+	for person in [f.a, f.b]:
+		person.memories = RefuseMemoryWrites.new(person.id)
+		person.memories.bind_clock(f.clock)
+		check(person.memories.add({"id": "before", "type": "old_record", "topic": "test", "text": "Прежняя запись", "strength": 30, "permanent": true, "tags": [], "created_minute": f.clock.total_minutes, "source_occurrence_id": "earlier", "provenance": {"kind": "experienced"}}), "An earlier diary entry remains available during migration")
+		person.memories.blocked = true
+		person.memories.changed.connect(func(id): notices.append(id))
+	var previous: Array = [f.a.memories.find(), f.b.memories.find()]
+	var level: int = f.registry.social_links.get_level(f.a, f.b)
+	for pair in [["NEGATIVE", "NEGATIVE"], ["POSITIVE", "POSITIVE"], ["NEGATIVE", "POSITIVE"], ["POSITIVE", "NEGATIVE"], ["NEUTRAL", "NEUTRAL"]]:
+		check(handle_link(f, social_fact(f, f.a, f.b, {"reaction_1": pair[0], "reaction_2": pair[1]})).status == "completed", "Every social competition event succeeds even when memory writes would refuse")
+	var raised: Array = []
+	f.b.skill_raised.connect(func(_id, _skill, _previous, _new): raised.append(handle_link(f, f.b.skill_result())))
+	f.b.add_skill_xp(Skill.COOKING, 400)
+	check(raised.size() == 1 and raised[0].status == "completed" and f.messages.size() == 6 and f.b.moodlets.get_entry("pride").modifiers.is_empty(), "Professional boasting also guarantees its existing inert pride and chat without memory")
+	check(f.a.memories.attempts == 0 and f.b.memories.attempts == 0 and notices.is_empty() and [f.a.memories.find(), f.b.memories.find()] == previous, "No story event attempts a memory write, sends a memory notification or changes an existing entry")
+	check(f.a.get_opinion(f.b.id) == 0 and f.b.get_opinion(f.a.id) == 0 and f.registry.social_links.get_level(f.a, f.b) == level, "All six technical events add no directed opinion or link-level changes")
+	cleanup(f)
 
 func nightly_endings() -> void:
 	for mode in ["rank", "both_ranks", "aux_rank", "profession", "departure", "duration", "combined", "return_profession"]:

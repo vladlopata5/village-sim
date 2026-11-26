@@ -80,9 +80,9 @@ MINER и CLAY_DIGGER используют один навык, но разные
 
 | Смысл / ID | Условие | Гарантированные последствия |
 |---|---|---|
-| Колкость / competition.barbs | NEGATIVE / NEGATIVE | Обоим irritation −10 на 120 минут, обоим отрицательная память силой 30 о сопернике, чат actor |
-| Обсуждение приёмов / competition.techniques | POSITIVE / POSITIVE | Обоим pleasant_company +10 на 120 минут, обоим положительная память силой 30, чат actor |
-| Неловкое сравнение / competition.awkward_actor | NEGATIVE / POSITIVE | Только actor: awkwardness −10 на 120 минут и отрицательная память силой 30; его чат |
+| Колкость / competition.barbs | NEGATIVE / NEGATIVE | Обоим irritation −10 на 120 минут, чат actor |
+| Обсуждение приёмов / competition.techniques | POSITIVE / POSITIVE | Обоим pleasant_company +10 на 120 минут, чат actor |
+| Неловкое сравнение / competition.awkward_actor | NEGATIVE / POSITIVE | Только actor: awkwardness −10 на 120 минут; его чат |
 | Неловкое сравнение / competition.awkward_other | POSITIVE / NEGATIVE | Только other: те же эффекты и его чат |
 | Молчаливое соперничество / competition.silent_rivalry | NEUTRAL / NEUTRAL | Только чат actor |
 | Хвастовство / competition.boasting | skill.raised сохранённого профессионального навыка | Только повысившему ранг actor: инертный pride на 120 минут и его чат |
@@ -90,13 +90,16 @@ MINER и CLAY_DIGGER используют один навык, но разные
 Числа и типы взяты из действующих `social.work_argument`,
 `social.work_pleasant_encounter`, отрицательной стороны `social.awkward_conversation`
 и `personal.skill_progress_advanced`. У pride сохранены `modifiers: []`: нового
-числового бонуса нет. Память — штатный MemoryStore, experienced, не permanent,
-со стандартными social/positive либо social/negative тегами и правильной целью.
+числового бонуса нет. С 26.11.2026 все шесть memory.add удалены из истории:
+ни одно её событие не создаёт воспоминаний или личных дневниковых записей.
+Условия, веса, мудлеты, их численные эффекты, сообщения и сроки завершения сохранены.
+Замены памяти счётчиками, новыми мудлетами или полями state нет. Новая система
+использует текущую симуляцию и исходное состояние активной истории.
 
 В effects нет chance. Нужный эффект не может «не выпасть»: весь выбранный пакет и
 обязательный чат либо фиксируются, либо полностью отклоняются. Нет повторного выбора.
 События повторяемы и не расходуют фиксированный список ID; обязательных этапов нет.
-Новые события не добавляют opinion, XP или записи летописи.
+Новые события не добавляют opinion, XP, память или записи летописи.
 
 ## Подключение повышения навыка
 

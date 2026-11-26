@@ -41,23 +41,6 @@
         "target": "other"
       },
       {
-        "op": "memory.add",
-        "owner": "actor",
-        "target": "other",
-        "kind": "unpleasant_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "negative"
-        ],
-        "text": "Разговор {other.with} снова превратился в обмен колкостями. Неприятное соперничество.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
-      },
-      {
         "op": "moodlet.add",
         "definition": "irritation",
         "tags": [
@@ -76,23 +59,6 @@
         ],
         "owner": "other",
         "target": "actor"
-      },
-      {
-        "op": "memory.add",
-        "owner": "other",
-        "target": "actor",
-        "kind": "unpleasant_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "negative"
-        ],
-        "text": "Разговор {actor.with} снова превратился в обмен колкостями. Неприятное соперничество.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
       }
     ],
     "chat": {
@@ -142,23 +108,6 @@
         "target": "other"
       },
       {
-        "op": "memory.add",
-        "owner": "actor",
-        "target": "other",
-        "kind": "pleasant_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "positive"
-        ],
-        "text": "Мы {other.with} обменялись рабочими приёмами. Оказалось, у {other.gender:соперника|соперницы} есть чему поучиться.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
-      },
-      {
         "op": "moodlet.add",
         "definition": "pleasant_company",
         "tags": [
@@ -177,23 +126,6 @@
         ],
         "owner": "other",
         "target": "actor"
-      },
-      {
-        "op": "memory.add",
-        "owner": "other",
-        "target": "actor",
-        "kind": "pleasant_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "positive"
-        ],
-        "text": "Мы {actor.with} обменялись рабочими приёмами. Оказалось, у {actor.gender:соперника|соперницы} есть чему поучиться.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
       }
     ],
     "chat": {
@@ -241,23 +173,6 @@
         ],
         "owner": "actor",
         "target": "other"
-      },
-      {
-        "op": "memory.add",
-        "owner": "actor",
-        "target": "other",
-        "kind": "awkward_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "negative"
-        ],
-        "text": "После сравнения успехов {other.with} мне стало неловко.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
       }
     ],
     "chat": {
@@ -305,23 +220,6 @@
         ],
         "owner": "other",
         "target": "actor"
-      },
-      {
-        "op": "memory.add",
-        "owner": "other",
-        "target": "actor",
-        "kind": "awkward_interaction",
-        "topic": "social",
-        "tags": [
-          "social",
-          "negative"
-        ],
-        "text": "После сравнения успехов {actor.with} мне стало неловко.",
-        "strength": 30,
-        "permanent": false,
-        "context": {
-          "story": "competition"
-        }
       }
     ],
     "chat": {
