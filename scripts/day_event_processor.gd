@@ -25,15 +25,15 @@ func setup(registry: RefCounted,clock: Node) -> void:
 func _minute() -> int:
 	var clock: Node=_clock.get_ref() if _clock!=null else null
 	return clock.total_minutes if is_instance_valid(clock) else -1
-func handle(fact: Result,admission: float,story: Array=[],background: Array=[]) -> Dictionary:
+func handle(fact: Result,admission: float,story: Array=[],background: Array=[],story_guard: Callable=Callable()) -> Dictionary:
 	if fact==null or _registry==null or _minute()<0 or not is_finite(admission) or admission<0 or admission>1:return {"status":"invalid_input"}
 	if not fact.take_once(_consumer):return {"status":"duplicate"}
 	if _busy:return {"status":"reentrant_suppressed"} # Consume, never queue effect-generated results.
 	_busy=true
-	var result:=_run(fact,admission,story,background)
+	var result:=_run(fact,admission,story,background,story_guard)
 	_busy=false
 	return result
-func _run(fact: Result,admission: float,story: Array,background: Array) -> Dictionary:
+func _run(fact: Result,admission: float,story: Array,background: Array,story_guard: Callable) -> Dictionary:
 	var snapshot:=fact.snapshot();var minute:=_minute()
 	if not snapshot.time_known or snapshot.minute>minute:return {"status":"invalid_fact_time"}
 	var roll:=rng.randf() # Exactly one gate, including 0% and 100%.
@@ -41,7 +41,7 @@ func _run(fact: Result,admission: float,story: Array,background: Array) -> Dicti
 	if not Data.json_value(story) or not Data.json_value(background):return {"status":"invalid_definition"}
 	var stories:=story.duplicate(true);var backgrounds:=background.duplicate(true);var ids: Dictionary={}
 	for definition in stories+backgrounds:
-		if not _valid_definition(definition) or ids.has(definition.id):return {"status":"invalid_definition"}
+		if not valid_definition(definition) or ids.has(definition.id):return {"status":"invalid_definition"}
 		ids[definition.id]=true
 	var options:=_eligible(fact,snapshot,stories);var source: String="story"
 	if options.is_empty():options=_eligible(fact,snapshot,backgrounds);source="background"
@@ -51,7 +51,7 @@ func _run(fact: Result,admission: float,story: Array,background: Array) -> Dicti
 	for option in options:maximum=maxf(maximum,option.option_weight)
 	for option in options:option.option_weight/=maximum
 	var selected: Dictionary=Choice.pick(options,rng).definition
-	var outcome:=_commit(fact,snapshot,selected,minute)
+	var outcome:=_commit(fact,snapshot,selected,minute,story_guard if source=="story" else Callable())
 	outcome["source"]=source
 	return outcome
 func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
@@ -61,7 +61,7 @@ func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
 			result.append({"option_weight":float(definition.get("weight",1)),"definition":definition})
 	return result
 
-func _valid_definition(value: Variant) -> bool:
+static func valid_definition(value: Variant) -> bool:
 	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","chat"]):return false
 	if not Data.text(value.get("id")) or not Data.text(value.get("trigger")) or not Data.number(value.get("weight",1)) or value.get("weight",1)<0:return false
 	if not value.get("conditions",[]) is Array or not value.get("effects",[]) is Array or not value.get("chat") is Dictionary:return false
@@ -130,7 +130,8 @@ func _values(fact: Result,snapshot: Dictionary,speaker: RefCounted) -> Dictionar
 		if person!=null:values[participant.role]=person.event_text_projection()
 	return values
 
-func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: int) -> Dictionary:
+func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: int,guard: Callable=Callable()) -> Dictionary:
+	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
 	var speaker:=fact.active_resident(definition.chat.speaker,_registry)
 	if speaker==null:return {"status":"prepare_failed"}
 	var values:=_values(fact,snapshot,speaker)
@@ -170,6 +171,8 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	for write in writes:
 		if fact.active_resident(write.role,_registry)!=write.person or (write.target!=null and fact.active_resident(write.target_role,_registry)!=write.target):return {"status":"prepare_failed"}
 		if (write.person.memories if write.memory else write.person.moodlets)!=write.store or write.store.get_entry(write.raw.id)!=write.previous:return {"status":"prepare_failed"}
+	# A selected story must still own these actors after effect preparation.
+	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
 	# Only non-failing silent primitives until every mandatory write exists.
 	var message: Dictionary={"resident_id":speaker.id,"resident_name":speaker.resident_name,"text":speech.text}
 	for write in writes:write.store._apply_event_add(write.prepared)

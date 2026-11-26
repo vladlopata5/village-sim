@@ -36,6 +36,7 @@ const SocialWorld = preload("res://scripts/social_world.gd")
 var social_world = SocialWorld.new()
 var social_contacts = preload("res://scripts/social_contact_controller.gd").new()
 var social_events = preload("res://scripts/social_event_service.gd").new()
+var story_event_catalog = preload("res://scripts/story_event_catalog.gd").new() # Empty until story content is supplied.
 var story_director = preload("res://scripts/night_story_director.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
@@ -145,7 +146,8 @@ func _on_day_social_committed(result: RefCounted) -> void:
 	if result.cancelled: return
 	var fact: RefCounted = result.confirmed_result()
 	if fact != null:
-		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, [], _day_background)
+		var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
+		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, stories.definitions, _day_background, stories.guard)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card
