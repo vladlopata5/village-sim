@@ -5,7 +5,7 @@
       "schema_version": 1,
       "id": "building.open.farm",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -37,7 +37,7 @@
       "schema_version": 1,
       "id": "building.open.sawmill",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -69,7 +69,7 @@
       "schema_version": 1,
       "id": "building.open.pottery_workshop",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -101,7 +101,7 @@
       "schema_version": 1,
       "id": "building.open.stonemason_workshop",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -133,7 +133,7 @@
       "schema_version": 1,
       "id": "building.open.windmill",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -165,7 +165,7 @@
       "schema_version": 1,
       "id": "building.open.shepherd_hut",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -197,7 +197,7 @@
       "schema_version": 1,
       "id": "building.open.weaver_workshop",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {
@@ -229,7 +229,7 @@
       "schema_version": 1,
       "id": "building.open.tailor_workshop",
       "revision": 2,
-      "enabled": true,
+      "enabled": false,
       "trigger": "building.unlocked",
       "main_role": "actor",
       "roles": {

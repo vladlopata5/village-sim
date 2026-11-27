@@ -75,9 +75,9 @@ func no_legacy_main() -> void:
 	var world := no_legacy_world()
 	var history: RefCounted = world.chronicle
 	var window: Control = world.chronicle_window
-	check(world.game_events == null and window.store == history and history.size() == 0, "No absent legacy startup event is fabricated; UI uses the existing empty chronicle")
+	check(world.game_events == null and window.store == history and history.size() == 1 and history.entries()[0].definition_id == "building.open.shepherd_hut", "Independent confirmed sheep opening is recorded without the legacy service")
 	world.construction_panel.buttons[&"chronicle"].pressed.emit(); await process_frame
-	check(window.visible and window.empty_label.visible, "The normal green-panel button opens the empty history without a legacy service")
+	check(window.visible and not window.empty_label.visible, "The normal green-panel button opens the independently populated history without a legacy service")
 	world.game_ui.open_window(&"residents")
 	world.game_ui.open_window(&"chronicle"); await process_frame
 	check(window.visible and world.game_ui.try_escape() and not window.visible, "Window switching and Esc keep working without the service")
@@ -104,8 +104,8 @@ func no_legacy_main() -> void:
 	world.game_time.debug_skip_minutes(480)
 	resolve_pair(world, world.residents[0], world.residents[1], [0, 0])
 	check(messages.size() == 3 and world.residents[0].moodlets.is_active("irritation", world.game_time.total_minutes) and not world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes), "Competition takes priority over the eligible anger background and applies its existing effects")
-	check(world.chronicle == history and history.size() == 0, "New background/story channels create no new chronicle sources")
+	check(world.chronicle == history and history.size() == 1, "Background/story channels add no entries beyond the independent startup discovery")
 	world.game_ui.open_window(&"chronicle"); await process_frame
-	check(window.visible and window.empty_label.visible and history.changed.get_connections().size() == 1, "One direct UI subscription survives contacts, midnight and story execution")
+	check(window.visible and not window.empty_label.visible and history.changed.get_connections().size() == 1, "One direct UI subscription survives contacts, midnight and story execution")
 	world.free(); await process_frame
 	check(history.changed.get_connections().is_empty(), "No absent-service UI subscription leak")

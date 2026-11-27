@@ -42,6 +42,8 @@ var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
 var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
 var chronicle = preload("res://scripts/settlement_chronicle.gd").new()
+const BuildingNoticeText = preload("res://scripts/event_text_renderer.gd")
+var _building_notifications: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/building_notifications.json"))
 var legacy_events_enabled := true # Assembly option; the old narrative channel is optional.
 var game_events: Node
 var social_feed: PanelContainer
@@ -95,13 +97,13 @@ func _ready() -> void:
 	if is_instance_valid(game_events):
 		add_child(game_events)
 		game_events.setup(player_control, game_time, _event_resident_active)
-		game_events.bind_unlocks(building_unlocks)
 		game_events.attach_social(social_events)
 		game_events.attach_operations(social_contacts)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
 	if is_instance_valid(game_events): game_events.resident_message.connect(social_feed.add_resident_message)
+	building_unlocks.discovered.connect(_on_building_discovered)
 	_setup_day_events()
 	_build_hud()
 	interaction_menu = InteractionMenu.new()
@@ -121,6 +123,47 @@ func _ready() -> void:
 	field.show_phase(game_time.get_phase())
 	_setup_construction()
 	_setup_story_director()
+
+# These two domain results have guaranteed building notifications, not event selection.
+func _on_building_discovered(type: int) -> void:
+	var fact: RefCounted = building_unlocks.discovery_result(type)
+	if fact == null or not fact.belongs_to(building_unlocks): return
+	var record: Dictionary = building_unlocks.discovery(type)
+	var notice: Dictionary = _building_notifications.openings[BuildingType.Type.keys()[type]]
+	var rendered: Dictionary = BuildingNoticeText.render(notice.chronicle, {"actor": record.identity})
+	if not rendered.ok: push_error("Invalid building opening text"); return
+	if not _record_building_notification(fact, notice.id, rendered.text, [record.actor]): return
+	# Chronicle callbacks may remove the discoverer or reuse their public ID.
+	var person: RefCounted = fact.active_resident("actor", player_control)
+	if person != null and _event_resident_active(person) and not is_queued_for_deletion():
+		social_feed.add_resident_message(person.id, person.resident_name, notice.chat)
+
+func _observe_building_completion(building: RefCounted) -> void:
+	if building.previously_built or building.is_upgrading(): return
+	for connection in building.construction_completed.get_connections():
+		if connection.callable.get_object() == self and connection.callable.get_method() == "_on_building_completed": return
+	building.construction_completed.connect(_on_building_completed.bind(weakref(building)))
+
+func _on_building_completed(_snapshot: Dictionary, source: WeakRef) -> void:
+	var building: RefCounted = source.get_ref()
+	if building == null: return
+	var fact: RefCounted = building.construction_result()
+	if fact == null or not fact.belongs_to(building): return
+	var snapshot: Dictionary = fact.snapshot()
+	if snapshot.type != "construction.completed" or not snapshot.context.initial_construction: return
+	var notice: Dictionary = _building_notifications.construction_completed
+	var rendered: Dictionary = BuildingNoticeText.render(notice.chronicle, {"payload": snapshot.context})
+	if not rendered.ok: push_error("Invalid construction completion text"); return
+	_record_building_notification(fact, notice.id, rendered.text, [{"kind":"building", "id":snapshot.context.building_id}])
+
+func _record_building_notification(fact: RefCounted, definition_id: String, text: String, participants: Array) -> bool:
+	var snapshot: Dictionary = fact.snapshot()
+	if not snapshot.time_known or not fact.take_once(self): return false
+	var prepared: Dictionary = chronicle.prepare_add({"id":snapshot.id, "definition_id":definition_id, "text":text, "minute":snapshot.minute, "participants":participants})
+	if prepared.is_empty(): return false
+	chronicle._apply_event_add(prepared)
+	chronicle.changed.emit(prepared.id)
+	return true
 
 func _setup_story_director() -> void:
 	story_director.setup(player_control, game_time)
@@ -396,7 +439,7 @@ func _remove_ground_resource(drop) -> void:
 
 func _show_building(building: BuildingInstance) -> void:
 	building.bind_result_context(game_time,player_control)
-	if is_instance_valid(game_events): game_events.observe_construction(building)
+	_observe_building_completion(building)
 	var view = _create_building_presentation(building)
 	world_locations.register(WorldLocation.new(building.id, building.display_name), view)
 	# The same registry/view is reactivated after construction or restoration.

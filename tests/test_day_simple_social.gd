@@ -45,7 +45,7 @@ func catalog_contract() -> void:
 	for bucket in legacy.catalog._by_trigger.values():
 		for definition in bucket:
 			if definition.enabled: active_count += 1
-	check(active_count == 29, "Exactly 29 old EventEngine definitions remain active")
+	check(active_count == 20, "Exactly 20 old EventEngine definitions remain active")
 	legacy.free()
 
 func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags_b: Array) -> RefCounted:
