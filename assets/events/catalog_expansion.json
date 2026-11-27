@@ -403,7 +403,7 @@
       "schema_version": 1,
       "id": "social.rough_conversation",
       "revision": 3,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {

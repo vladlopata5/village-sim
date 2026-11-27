@@ -38,9 +38,8 @@ func conditions_and_competition() -> void:
 				var expected: Array=[]
 				if context!=SocialResult.Context.WORK:expected.append(ID)
 				else:expected.append("social.work_argument")
-				if mood<=20:expected.append("social.rough_conversation")
 				expected.sort()
-				check(selection.eligible==expected,"Exact full-catalog competition preserves quarrel mood and WORK rules")
+				check(selection.eligible==expected,"Exact full-catalog competition excludes the retired quarrel and preserves WORK rules")
 				check(context!=SocialResult.Context.WORK or ID not in selection.eligible,"The original bad conversation remains unavailable in WORK")
 				check(result.definition_id==expected[mini(int(roll*expected.size()),expected.size()-1)] and f.service.completed_events().size()==1,"One equal-weight selection, never two events for one fact")
 				cleanup(f)

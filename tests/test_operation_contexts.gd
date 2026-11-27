@@ -9,8 +9,8 @@ func _run() -> void:
 			if not positive:MoodSetup.set_value(f.a,19)
 			var result: Dictionary=fire(f,context)
 			var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
-			var expected: String="social.warm_sympathy" if positive else "social.rough_conversation"
-			check(result.status=="completed" and selection.eligible==[expected],"A new context retains its own type and only matches genuinely context-independent existing stories")
+			var expected: Array=["social.warm_sympathy"] if positive else []
+			check(result.status==("completed" if positive else "no_match") and selection.eligible==expected,"A new context retains its own type and only matches genuinely context-independent existing stories")
 			check(not selection.eligible.any(func(id):return id.begins_with("social.work_") or id.begins_with("social.meal_")),"LEISURE/REST and other new contexts are never disguised as WORK/MEAL")
 			cleanup(f)
 	print("Operation contexts: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

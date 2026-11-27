@@ -24,7 +24,7 @@ func backgrounds() -> Array:
 func catalog_contract() -> void:
 	var definitions := backgrounds()
 	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(definitions.size() == 10 and definitions[0].id == BUSINESS, "Ten backgrounds retain the original business definition")
+	check(definitions.size() == 12 and definitions[0].id == BUSINESS, "Twelve backgrounds retain the original business definition")
 	for index in SIMPLE_IDS.size():
 		var id: String = SIMPLE_IDS[index]
 		var old: Dictionary = archive.filter(func(d): return d.id == id)[0]
@@ -45,7 +45,7 @@ func catalog_contract() -> void:
 	for bucket in legacy.catalog._by_trigger.values():
 		for definition in bucket:
 			if definition.enabled: active_count += 1
-	check(active_count == 30, "Exactly 30 old EventEngine definitions remain active")
+	check(active_count == 29, "Exactly 29 old EventEngine definitions remain active")
 	legacy.free()
 
 func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags_b: Array) -> RefCounted:

@@ -167,15 +167,16 @@ func event_cycle() -> void:
 	check(raise_rank(f).status == "completed" and f.a.mood == 23 and observations == [[23.0,1,1]], "Event offset is visible only with the complete event and chronicle")
 	f.a.moodlets.remove("event_mood"); observations.clear()
 	var social := Social.new(); root.add_child(social); social.clock = f.clock; social.rng = NegativeRng.new(); f.service.attach_social(social)
-	f.service._load_catalogs(); var quarrel: Dictionary = f.service.catalog.definitions_for("social.resolved").filter(func(d):return d.id=="social.rough_conversation")[0]
-	load_content(f,{"definitions":[quarrel]}); f.service.selector.set_chance("social.resolved",1)
+	var processor := preload("res://scripts/day_event_processor.gd").new()
+	processor.setup(f.control, f.clock)
+	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	var result: RefCounted = social.resolve(f.a,f.b,SocialEvent.Context.MEAL)
-	check(f.service.replay(result.confirmed_context().occurrence_id).status == "completed" and f.a.mood == 20 and f.a.moodlets.is_active("angry",635), "Real need-derived20 admits Quarrel; angry itself stays numerically inert")
+	check(processor.handle(result.confirmed_result(),1.0,[],definitions).status == "completed" and f.a.mood == 20 and f.a.moodlets.is_active("angry",635), "Real need-derived20 admits the new outburst; angry itself stays numerically inert")
 	var size: int = f.service.chronicle.size(); f.a.hunger = 39
 	check(f.a.mood == 30 and f.service.chronicle.size() == size, "Recovery changes mood without generating a story")
 	f.clock.total_minutes += 120
 	result = social.resolve(f.a,f.b,SocialEvent.Context.WORK)
-	check(f.service.replay(result.confirmed_context().occurrence_id).status == "no_match", "Recovered mood blocks Quarrel after independent cooldown expires")
+	check(processor.handle(result.confirmed_result(),1.0,[],definitions).status == "no_match", "Recovered mood blocks the background without a pair cooldown")
 	social.free()
 	for connection in f.a.moodlets.modifiers_changed.get_connections(): f.a.moodlets.modifiers_changed.disconnect(connection.callable)
 	cleanup(f)

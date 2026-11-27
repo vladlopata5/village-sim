@@ -26,8 +26,8 @@ func inventory() -> void:
 				disabled.append(definition.id)
 				if definition.id in DISABLED_TRANSITIONS:check(has_link_effect(definition),"Archived level transition remains explicit")
 	disabled.sort()
-	var expected: Array=DISABLED_TRANSITIONS+["social.old_grudge","social.work_business_chat","social.work_useful_hint","social.work_extra_questions","social.work_ill_timed_joke","social.work_in_the_way","social.meal_funny_story","social.meal_quiet_lunch","social.meal_awkward_question","social.meal_failed_joke","social.meal_bad_manners"];expected.sort()
-	check(disabled==expected and active==30 and f.service.catalog.definition_count==49,"All nineteen archived definitions remain disabled; thirty remain active")
+	var expected: Array=DISABLED_TRANSITIONS+["social.rough_conversation","social.old_grudge","social.work_business_chat","social.work_useful_hint","social.work_extra_questions","social.work_ill_timed_joke","social.work_in_the_way","social.meal_funny_story","social.meal_quiet_lunch","social.meal_awkward_question","social.meal_failed_joke","social.meal_bad_manners"];expected.sort()
+	check(disabled==expected and active==29 and f.service.catalog.definition_count==49,"All twenty archived definitions remain disabled; twenty-nine remain active")
 	cleanup(f)
 
 func seed_link(f: Dictionary, level: int) -> void:

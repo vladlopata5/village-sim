@@ -318,5 +318,77 @@
       "speaker": "actor",
       "text": "{other.name:nom} спокойно ест. А где же уважение к столовым приличиям?"
     }
+  },
+  {
+    "id": "social.anger_outburst_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "role": "actor",
+        "field": "mood",
+        "op": "lte",
+        "value": 20
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "angry",
+        "duration_minutes": 120,
+        "modifiers": []
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Меня сейчас всё раздражает!"
+    }
+  },
+  {
+    "id": "social.anger_outburst_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "role": "other",
+        "field": "mood",
+        "op": "lte",
+        "value": 20
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "angry",
+        "duration_minutes": 120,
+        "modifiers": []
+      }
+    ],
+    "chat": {
+      "speaker": "other",
+      "text": "Меня сейчас всё раздражает!"
+    }
   }
 ]

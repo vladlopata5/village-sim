@@ -85,8 +85,8 @@ func outcomes() -> void:
 	var quarrel := make("social.rough_conversation")
 	MoodSetup.set_value(quarrel.a, 20)
 	var quarrel_result := fire(quarrel)
-	check(quarrel_result.status == "completed" and quarrel.a.get_opinion("b") == -1 and quarrel.b.get_opinion("a") == -1
-		and quarrel_result.effects.all(func(e): return e.op != "opinion.add"), "Quarrel gains no opinion bonus")
+	check(quarrel_result.status == "no_match" and quarrel.a.get_opinion("b") == -1 and quarrel.b.get_opinion("a") == -1
+		and quarrel.a.moodlets.get_entry("angry").is_empty(), "Retired quarrel leaves only ordinary opinion changes")
 	cleanup(quarrel)
 
 func refusals() -> void:

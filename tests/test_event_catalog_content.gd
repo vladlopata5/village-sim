@@ -1,6 +1,6 @@
 extends "res://tests/test_social_game_events.gd"
 const MoodSetup = preload("res://tests/mood_test_setup.gd")
-const NEW_IDS := ["social.success_admiration", "social.warm_sympathy", "social.rough_conversation", "social.character_contrast", "personal.skill_progress_advanced"]
+const NEW_IDS := ["social.success_admiration", "social.warm_sympathy", "social.character_contrast", "personal.skill_progress_advanced"]
 
 func fixture(people: Array = []) -> Dictionary:
 	var f := super.fixture(people)
@@ -24,7 +24,6 @@ func prepare_story(f: Dictionary, id: String) -> void:
 	match id:
 		"social.success_admiration": prime(f); f.social.rng.rolls = [100, 50]
 		"social.warm_sympathy": f.social.rng.rolls = [100, 100]
-		"social.rough_conversation": f.social.rng.rolls = [0, 0]; MoodSetup.set_value(f.a, 20)
 		"social.old_grudge": f.social.rng.rolls = [0, 100]
 		"social.character_contrast":
 			f.a.add_trait(Traits.Type.SOCIABLE); f.b.add_trait(Traits.Type.INTROVERTED)
@@ -57,11 +56,10 @@ func positive_definitions() -> void:
 		check(result.status=="completed" and result.definition_id==id and f.service.completed_events().size()==before+1,"Actual confirmed trigger selects "+id)
 		check(result.main.id==("b" if id=="social.warm_sympathy" else "a"),"Declared main role unchanged")
 		if id=="social.warm_sympathy":check(f.a.mood==60 and f.b.mood==60,"No personal records; shared company retained")
-		if id=="social.rough_conversation":check(f.a.moodlets.find({"type":"angry"}).size()==1,"No memory; unchanged anger group")
 		cleanup(f)
 
 func negative_definitions() -> void:
-	var scenarios := {"social.success_admiration": ["no_pride", "expired", "negative_reaction"], "social.warm_sympathy": ["one_neutral"], "social.rough_conversation": ["one_neutral", "mood_high"], "social.character_contrast": ["missing_trait", "reverse_traits", "work", "negative_reaction"], "personal.skill_progress_advanced": ["level_two"]}
+	var scenarios := {"social.success_admiration": ["no_pride", "expired", "negative_reaction"], "social.warm_sympathy": ["one_neutral"], "social.character_contrast": ["missing_trait", "reverse_traits", "work", "negative_reaction"], "personal.skill_progress_advanced": ["level_two"]}
 	for id in scenarios:
 		for scenario in scenarios[id]:
 			var f := fixture()
@@ -70,8 +68,7 @@ func negative_definitions() -> void:
 				f.social.rng.rolls = [0, 100] if scenario == "negative_reaction" else [100, 50]
 				if scenario == "expired": f.clock.total_minutes += 120
 			else: prepare_story(f, id)
-			if scenario == "mood_high": MoodSetup.set_value(f.a, 21)
-			if scenario == "one_neutral": f.social.rng.rolls = [0 if id == "social.rough_conversation" else 100, 50]
+			if scenario == "one_neutral": f.social.rng.rolls = [100, 50]
 			if scenario == "missing_trait": f.a.remove_trait(Traits.Type.SOCIABLE)
 			if scenario == "reverse_traits":
 				f.a.remove_trait(Traits.Type.SOCIABLE); f.b.remove_trait(Traits.Type.INTROVERTED)
@@ -98,7 +95,7 @@ func competition() -> void:
 		var f := fixture(); prime(f); MoodSetup.set_value(f.a, 20); f.social.rng.rolls = [0, 0]; f.rng.value = value
 		var result := fire(f)
 		var selection: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selection.eligible == ["social.bad_conversation", "social.rough_conversation", "social.success_envy"] and result.definition_id == selection.eligible[mini(int(value * 3),2)], "Remaining legacy stories compete with envy without the retired grudge ticket")
+		check(selection.eligible == ["social.bad_conversation", "social.success_envy"] and result.definition_id == selection.eligible[mini(int(value * 2),1)], "Remaining legacy stories compete with envy without the retired grudge ticket")
 		cleanup(f)
 	var skill_fixture := fixture()
 	skill_fixture.a.add_skill_xp(Skill.Type.CONSTRUCTION, 400)
@@ -125,7 +122,7 @@ func competition() -> void:
 		cleanup(full)
 
 func chances_and_cooldowns() -> void:
-	for id in ["social.success_admiration", "social.warm_sympathy", "social.rough_conversation"]:
+	for id in ["social.success_admiration", "social.warm_sympathy"]:
 		for roll in [0.0, 1.0]:
 			var f := fixture(); prepare_story(f, id); only(f, id); f.service.executor.rng.values = [roll, roll, roll, roll, roll, roll, roll]
 			var result := fire(f)
@@ -155,7 +152,7 @@ func chances_and_cooldowns() -> void:
 
 func retired_grudge() -> void:
 	var f := fixture(); MoodSetup.set_value(f.a, 20); f.social.rng.rolls = [0, 0]
-	only(f, "social.rough_conversation")
+	only(f, "social.bad_conversation")
 	check(fire(f).status == "completed", "Another old event keeps its non-memory consequences")
 	f.clock.total_minutes += 1
 	f.service._load_catalogs()
