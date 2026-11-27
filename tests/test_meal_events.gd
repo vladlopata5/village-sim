@@ -108,7 +108,7 @@ func isolated(person: RefCounted = null) -> Dictionary:
 	person.set_traits([Trait.GLUTTON])
 	var control := PlayerRegistry.new(); control.register_resident(person)
 	var clock := Clock.new(); root.add_child(clock); clock.set_process(false); clock.total_minutes = 500
-	var service := Service.new(); root.add_child(service); service.setup(control,clock,func(_data): return true)
+	var service := Service.new(preload("res://scripts/settlement_chronicle.gd").new()); root.add_child(service); service.setup(control,clock,func(_data): return true)
 	service.selector.rng.seed = 123
 	service.executor.rng = MealRng.new()
 	var producer := MealProducer.new(); root.add_child(producer); service.observe_meals(producer,person); service.observe_meals(producer,person)

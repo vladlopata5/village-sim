@@ -41,7 +41,9 @@ var story_director = preload("res://scripts/night_story_director.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
 var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
-var game_events = preload("res://scripts/game_event_service.gd").new()
+var chronicle = preload("res://scripts/settlement_chronicle.gd").new()
+var legacy_events_enabled := true # Assembly option; the old narrative channel is optional.
+var game_events: Node
 var social_feed: PanelContainer
 const PlayerControl = preload("res://scripts/player_control.gd")
 var player_control = PlayerControl.new()
@@ -59,6 +61,7 @@ var decision_dispatcher: Node
 
 var world_locations: RefCounted
 func _ready() -> void:
+	if legacy_events_enabled: game_events = preload("res://scripts/game_event_service.gd").new(chronicle)
 	building_unlocks.resident_active=_event_resident_active
 	placement.unlocks=building_unlocks
 	game_logger.setup(game_time)
@@ -89,15 +92,16 @@ func _ready() -> void:
 	social_events.setup(social_world, game_time, buildings, _event_resident_active)
 	add_child(social_contacts)
 	social_contacts.setup(player_control,game_time,_event_resident_active,social_events)
-	add_child(game_events)
-	game_events.setup(player_control, game_time, _event_resident_active)
-	game_events.bind_unlocks(building_unlocks)
-	game_events.attach_social(social_events)
-	game_events.attach_operations(social_contacts)
+	if is_instance_valid(game_events):
+		add_child(game_events)
+		game_events.setup(player_control, game_time, _event_resident_active)
+		game_events.bind_unlocks(building_unlocks)
+		game_events.attach_social(social_events)
+		game_events.attach_operations(social_contacts)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
-	game_events.resident_message.connect(social_feed.add_resident_message)
+	if is_instance_valid(game_events): game_events.resident_message.connect(social_feed.add_resident_message)
 	_setup_day_events()
 	_build_hud()
 	interaction_menu = InteractionMenu.new()

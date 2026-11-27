@@ -107,7 +107,7 @@ func _ready() -> void:
 	chronicle_window = preload("res://scenes/ui/chronicle_window.tscn").instantiate()
 	$HUD.add_child(chronicle_window)
 	game_ui.register_window(&"chronicle", chronicle_window)
-	chronicle_window.setup(game_events.chronicle)
+	chronicle_window.setup(chronicle)
 	work_areas_window = preload("res://scenes/ui/work_areas_window.tscn").instantiate()
 	$HUD.add_child(work_areas_window)
 	game_ui.register_window(&"areas",work_areas_window)

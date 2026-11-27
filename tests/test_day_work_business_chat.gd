@@ -13,7 +13,7 @@ func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	check(definitions.size() == 12 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the twelve-entry background catalog")
 	var definition: Dictionary = definitions[0]
-	var legacy := Service.new()
+	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	var archive: Dictionary = legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id == BUSINESS)[0]
 	check(not archive.enabled, "Old definition remains disabled in the real catalog")
 	check(definition.effects.is_empty() and definition.chat.speaker == "actor", "Only mandatory actor chat; no gameplay consequences")

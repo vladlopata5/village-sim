@@ -11,7 +11,7 @@ func _run() -> void:
 			for group in definition.get("effect_groups", []): check(not group.effects.is_empty(), "No empty probabilistic bundle remains")
 			for group in definition.get("exclusive_groups", []): check(not group.options.is_empty(), "No empty weighted group remains")
 	check(all.size() == 49 and all.filter(func(d): return d.enabled).size() == 29, "All 49 definitions and 29 enabled definitions remain after retiring the old quarrel")
-	var service := Service.new()
+	var service := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	check(service.catalog.definition_count == 49 and service.catalog.errors.is_empty(), "The real loader accepts all production catalogs")
 	var requested: Dictionary = service.catalog.requested_facts("social.resolved", {"actor": {"kind": "resident", "id": "a"}, "other": {"kind": "resident", "id": "b"}})
 	check(not requested.has("memories"), "Even archived definitions no longer request resident memory projections")

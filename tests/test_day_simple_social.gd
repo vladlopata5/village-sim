@@ -39,7 +39,7 @@ func catalog_contract() -> void:
 		check(current.conditions.size() == (5 if id.begins_with("social.meal_") else 3), "MEAL adds only the two original EATING checks")
 	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 4, "Four remaining WORK definitions are unchanged and enabled")
 	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 4, "Four remaining MEAL definitions are unchanged and enabled")
-	var legacy := Service.new()
+	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	check(legacy.catalog.definition_count == 49, "All archived definitions remain loaded")
 	var active_count := 0
 	for bucket in legacy.catalog._by_trigger.values():

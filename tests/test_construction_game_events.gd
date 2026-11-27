@@ -17,7 +17,7 @@ func unit() -> Dictionary:
 	var a := Resident.new("a", "Анна", 25); var b := Resident.new("b", "Борис", 30)
 	for person in [a, b, Resident.new("inactive", "Неактивный", 20)]: control.register_resident(person)
 	var clock := Clock.new(); root.add_child(clock); clock.set_process(false); clock.total_minutes = 635
-	var events := GameEvents.new(); root.add_child(events)
+	var events := GameEvents.new(preload("res://scripts/settlement_chronicle.gd").new()); root.add_child(events)
 	events.setup(control, clock, func(person): return person.id != "inactive")
 	events.candidate_picker.rng = ControlledRng.new(); events.selector.rng = ControlledRng.new(); events.executor.rng = ControlledRng.new()
 	return {"control": control, "clock": clock, "events": events, "a": a, "b": b}

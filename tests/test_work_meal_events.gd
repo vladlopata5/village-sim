@@ -43,7 +43,7 @@ func _run() -> void:
 	quit(int(failures!=0))
 
 func catalog_and_scope() -> void:
-	var service:=Service.new()
+	var service:=Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	var definitions: Array=service.catalog.definitions_for("social.resolved")
 	check(definitions.filter(func(d):return d.id.begins_with(PREFIXES[0]) or d.id.begins_with(PREFIXES[1])).size()==18,"Exactly nine definitions per context are loaded by the production service")
 	check(service.selector._chances["social.resolved"]==.5,"The production gate remains 50 percent")

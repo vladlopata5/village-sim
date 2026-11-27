@@ -15,7 +15,7 @@ func run() -> void:
 	var ui: Control = world.game_ui; var window: Control = world.chronicle_window
 	var initial_history: int=window.store.size()
 	await process_frame
-	check(window is BaseWindow and not window.visible and window.store == world.game_events.chronicle, "Same list framework, real world history, starts closed")
+	check(window is BaseWindow and not window.visible and window.store == world.chronicle and window.store == world.game_events.chronicle, "Same list framework, real world history, starts closed")
 	check(world.construction_panel.buttons.has(&"chronicle") and world.construction_panel.buttons[&"chronicle"].text.contains("Летопись"), "A real quick button on the existing green strip")
 	world.construction_panel.buttons[&"chronicle"].pressed.emit(); await process_frame
 	check(window.visible and not window.empty_label.visible and ui.pointer_blocked(window.get_global_rect().get_center()), "Startup discovery visible; world input blocked inside window")

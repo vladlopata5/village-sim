@@ -36,7 +36,8 @@ func fixture(people: Array = []) -> Dictionary:
 	root.add_child(clock)
 	clock.set_process(false)
 	clock.total_minutes = 635
-	var service := Service.new()
+	var history := preload("res://scripts/settlement_chronicle.gd").new()
+	var service := Service.new(history)
 	root.add_child(service)
 	service.setup(control, clock, func(person): return not person.id.begins_with("inactive"))
 	# This fixture tests the original single-definition R2-B3/B4b contract.

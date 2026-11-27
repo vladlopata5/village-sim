@@ -37,7 +37,8 @@ func fixture(people: Array = []) -> Dictionary:
 	var control := PairRegistry.new()
 	for person in people: control.register_resident(person)
 	var clock := Clock.new(); root.add_child(clock); clock.set_process(false); clock.total_minutes = 635
-	var service := Service.new(); root.add_child(service)
+	var history := preload("res://scripts/settlement_chronicle.gd").new()
+	var service := Service.new(history); root.add_child(service)
 	service.setup(control, clock, func(person): return not person.id.begins_with("inactive"))
 	# Keep the R2-B5 regression's controlled two-definition catalog. New content
 	# competes in production and in test_event_catalog_content, not in this fixture.

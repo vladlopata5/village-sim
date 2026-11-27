@@ -447,7 +447,7 @@ UI сохраняет только представление: вкладки, �
 | `scripts/resident_data.gd`, `scripts/diary_entry.gd` | Mood, needs, skills, traits/preferences, directed relationships, личный дневник | Нет HP, родословной и общего notification ledger |
 | `scripts/resource_container.gd`, `scripts/building_instance.gd`, `scripts/building_definition.gd` | Amount/capacity отдельно по ресурсу, construction ledger, recipes и footprints | Фактические stocks и progress читаются напрямую |
 | `scripts/world_3d/building_use_3d.gd` | Текущие physical occupants/slots | Не источник кадровых назначений |
-| `scripts/social_feed.gd`, `scripts/game_event_service.gd` | Кратковременный чат и независимая общая летопись | Новые сообщения сверху; летопись по игровым датам; прочитанность/object navigation пока отсутствуют |
+| `scripts/social_feed.gd`, `scripts/main.gd`, `scripts/settlement_chronicle.gd` | Кратковременный чат и независимая общая летопись | Новые сообщения сверху; летопись по игровым датам; прочитанность/object navigation пока отсутствуют |
 | `scripts/game_time.gd`, `scripts/debug_panel.gd` | Игровой день/HH:MM/speeds/pause, developer F10 | Нет календарной даты; debug UI сохраняется отдельно |
 | `scripts/world_3d/main_3d.gd: cancel_construction` | Полная отмена UNDER_CONSTRUCTION; BUILT отвергается | Кнопка «Демонтировать» не подключается; в первой версии она видима и неактивна |
 

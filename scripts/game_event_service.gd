@@ -17,7 +17,7 @@ var context_builder=preload("res://scripts/event_context_builder.gd").new()
 var facts := Facts.new()
 var catalog := Catalog.new()
 var selector := DryRunner.new(catalog, facts)
-var executor := EffectExecutor.new()
+var executor: EffectExecutor
 var chronicle: RefCounted:
 	get: return executor.chronicle
 var candidate_picker := CandidatePicker.new()
@@ -41,7 +41,8 @@ var _operation_guard: Callable
 var _construction_sources: Array = [] # Weak building refs; no worker history.
 var _meal_sources: Array = [] # Weak controllers; no separate meal history.
 
-func _init() -> void:
+func _init(history: RefCounted) -> void:
+	executor = EffectExecutor.new(history)
 	selector.set_chance("operation.started",1.0)
 	selector.rng.randomize() # Own stream; never consumes social or resident RNG.
 	selector.set_chance("skill.raised", Balance.SKILL_RAISED_EVENT_CHANCE)

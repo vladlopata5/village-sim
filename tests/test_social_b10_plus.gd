@@ -36,7 +36,7 @@ func cleanup(f: Dictionary) -> void:
 	super.cleanup(f)
 
 func _run() -> void:
-	var defaults := Service.new()
+	var defaults := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	check(defaults.selector._chances["social.resolved"] == .5 and defaults.selector._chances["skill.raised"] == 1.0
 		and defaults.selector._chances["construction.completed"] == 1.0 and defaults.selector._chances["meal.completed"] == 1.0,
 		"Approved live gate configuration")

@@ -5,9 +5,8 @@ const Facts = preload("res://scripts/event_facts.gd")
 const Evaluator = preload("res://scripts/event_expression.gd")
 const TextRenderer = preload("res://scripts/event_text_renderer.gd")
 const Data = preload("res://scripts/event_store_data.gd")
-const Chronicle = preload("res://scripts/settlement_chronicle.gd")
 const ResidentFacts = preload("res://scripts/resident_event_facts.gd")
-var chronicle: RefCounted = Chronicle.new()
+var chronicle: RefCounted
 var building_unlocks: RefCounted
 signal resident_message(resident_id: String, resident_name: String, text: String)
 var rng: RefCounted = RandomNumberGenerator.new()
@@ -18,7 +17,9 @@ var _pending: Dictionary = {}
 var _outcomes: Dictionary = {}
 var _notices: Dictionary = {}
 
-func _init() -> void:
+func _init(history: RefCounted) -> void:
+	assert(history != null, "The game assembly supplies the settlement chronicle")
+	chronicle = history
 	rng.randomize() # Separate from event selection, social mechanics and AI.
 
 func setup(control: RefCounted, facts: RefCounted, active_guard: Callable) -> void:

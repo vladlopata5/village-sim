@@ -97,12 +97,13 @@ func run() -> void:
 	# Reject old mechanical effect and avoid catching up missed stories on later bind.
 	w=Setup.make_scene(self,false);a=w.residents[0]
 	var state=U.new();state.observe("grain","offline",a,1,w.game_time.total_minutes)
-	var service=load("res://scripts/game_event_service.gd").new();w.add_child(service)
+	var shared_history_size: int=w.chronicle.size()
+	var service=load("res://scripts/game_event_service.gd").new(w.chronicle);w.add_child(service)
 	service.setup(w.player_control,w.game_time,func(_person):return true)
 	service.bind_unlocks(state);service.bind_unlocks(state)
-	check(service.chronicle.size()==0,"Binding does not replay old gameplay")
+	check(service.chronicle==w.chronicle and service.chronicle.size()==shared_history_size,"Binding shares the world chronicle without replaying old gameplay")
 	state.observe("clay","new after bind",a,5,w.game_time.total_minutes)
-	check(service.chronicle.size()==1,"Idempotent binding has one narrative listener")
+	check(service.chronicle.size()==shared_history_size+1,"Idempotent binding has one narrative listener")
 	var obsolete=preload("res://tests/event_test_setup.gd").definition("obsolete","building.unlocked")
 	obsolete.effects=[{"op":"building.unlock"}]
 	check(not service.catalog.load_data({"definitions":[obsolete]},service.facts),"Obsolete opening effect is rejected")

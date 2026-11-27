@@ -32,7 +32,7 @@ func conditions_and_chance() -> void:
 		var f:=awkward_fixture();f.service.selector.set_chance("social.resolved",Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE);f.rng.value=roll
 		check(Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE==.5 and (fire(f).status=="completed")== (roll<.5),"Existing 50 percent followup gate, including exact boundary")
 		cleanup(f)
-	var service:=Service.new();var raw:=service.catalog.definitions_for("social.resolved").filter(func(d):return d.id==ID)
+	var service:=Service.new(preload("res://scripts/settlement_chronicle.gd").new());var raw:=service.catalog.definitions_for("social.resolved").filter(func(d):return d.id==ID)
 	check(raw.size()==1 and raw[0].weight==1,"Single definition with one weighted ticket for both orientations")
 	service.free()
 
