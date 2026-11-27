@@ -9,8 +9,6 @@ const EFFECT_FIELDS := {
 	"opinion.add": ["owner", "target", "amount"],
 	"skill.add_xp": ["owner", "skill", "amount"],
 	"moodlet.add": ["owner", "definition"],
-	"memory.add": ["owner", "kind", "text"],
-	"memory.reinforce": ["owner", "entry_id", "expected_version", "amount"],
 	"link.transition": ["owner", "target", "level"],
 	"chat.say": ["owner", "text"],
 	"none": []
@@ -184,12 +182,10 @@ func _validate_definition(raw: Dictionary, base_names: Dictionary, facts: RefCou
 	var condition_type := evaluator.validate(raw.get("when", true), names, facts, errors, label + "/when")
 	if condition_type not in ["bool", "any", "invalid"]: errors.append(label + ": when must be boolean")
 	var main: Variant = raw.get("main_role")
-	if raw.has("diary_importance") or raw.has("secondary_diary"): errors.append(label + ": obsolete separate diary policy")
 	if not main is String or (not names.role.has(main) and not names.binding.has(main)):
 		errors.append(label + ": main_role requires a declared role/binding")
 	var text: Variant = raw.get("text", {})
 	if not text is Dictionary or not _required_text(text.get("chronicle")): errors.append(label + ": event requires chronicle template")
-	if text is Dictionary and (text.has("diary_main") or text.has("diary_secondary")): errors.append(label + ": personal text belongs to memory.add")
 	if raw.has("cooldown"):
 		var cooldown: Variant = raw.cooldown
 		if not cooldown is Dictionary or not _integer(cooldown.get("minutes"), 0) or not cooldown.get("scope", []) is Array:
@@ -261,7 +257,7 @@ func _validate_descriptions(effects: Variant, names: Dictionary, facts: RefCount
 				var alias_type := Evaluator.new().validate(aliases[alias], names, facts, errors, label + "/text_bindings")
 				if alias_type not in ["entity", "any", "invalid"]: errors.append(label + ": text binding requires participant")
 				text_names.binding[alias] = "entity"
-		for key in ["owner", "target", "amount", "duration_minutes", "expires_at_minute", "salience", "strength", "skill", "kind", "topic", "definition", "permanent", "text", "entry_id", "expected_version", "level"]:
+		for key in ["owner", "target", "amount", "duration_minutes", "expires_at_minute", "skill", "definition", "text", "level"]:
 			if not effect.has(key): continue
 			if key == "text":
 				var source: Variant = effect[key]
@@ -273,7 +269,7 @@ func _validate_descriptions(effects: Variant, names: Dictionary, facts: RefCount
 				_validate_conditional_text(source, params, text_names, label + "/effects/text")
 			var evaluator := Evaluator.new()
 			var type := evaluator.validate(effect[key], names, facts, errors, label + "/effects/" + key)
-			var expected := "entity" if key in ["owner", "target"] else "string" if key in ["skill", "kind", "topic", "definition", "text", "entry_id"] else "bool" if key == "permanent" else "number"
+			var expected := "entity" if key in ["owner", "target"] else "string" if key in ["skill", "definition", "text"] else "number"
 			if type not in [expected, "any", "invalid"] and not (key == "text" and type == "array") and not (key in ["target", "expires_at_minute"] and type == "null"): errors.append(label + ": incompatible effect field " + key)
 		if not _probability(effect.get("chance", 1.0)): errors.append(label + ": invalid effect chance")
 		_validate_payload(effect, names, facts, label + "/effects")

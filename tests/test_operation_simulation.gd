@@ -91,7 +91,6 @@ func run() -> void:
 		before_links=current_links
 		daily.append({"day":day+1,"operations":operations,"possible_contacts":world.social_contacts.operation_statistics.social_possible-old_possible,"contacts":day_contacts,"personal_stories":day_personal,"social_stories":day_social,"initiated_per_resident":float(day_contacts)/population,"participations_per_resident":2.0*day_contacts/population,"mechanical_applied_sum":day_applied,"net_opinion_change":net,"absolute_opinion_change":absolute,"changed_link_pairs":transitions,"link_levels":levels})
 		world.game_time.total_minutes=day*1440+1380
-		preload("res://scripts/memory_store.gd").advance_all(actors.map(func(actor):return actor.data.memories),world.game_time.total_minutes)
 	check(world.social_contacts.operation_statistics.started-initial_starts==timings.size(),"Every controlled operation enters exactly once")
 	check(world.game_events.context_builder.full_snapshots<=world.social_contacts.operation_statistics.ordinary_attempts+world.social_contacts.operation_statistics.contacts,"No full snapshots on rejected branch gates")
 	var pair_histogram: Dictionary={}

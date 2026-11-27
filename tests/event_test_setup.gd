@@ -13,7 +13,7 @@ static func registry() -> RefCounted:
 	facts.register_entity({"kind": "building", "id": "kitchen"})
 	for key in ["equipment.clothing.appearance_rank", "equipment.clothing.acquired_minute", "housing.status_rank", "housing.assigned_minute"]: facts.register_fact(key, "resident", "number")
 	for key in ["profession", "action.activity"]: facts.register_fact(key, "resident", "string")
-	for key in ["profession.skill_ids", "memories.active", "tags"]: facts.register_fact(key, "resident", "array")
+	for key in ["profession.skill_ids", "tags"]: facts.register_fact(key, "resident", "array")
 	facts.register_fact("skill.rank", "resident", "number", "string")
 	facts.register_fact("presence.location", "resident", "entity")
 	facts.register_fact("building.type", "building", "string")
@@ -27,7 +27,6 @@ static func registry() -> RefCounted:
 		facts.set_value(entity, "skill.rank", 1 if id == "a" else 4, "construction")
 		facts.set_value(entity, "action.activity", "EATING" if id == "a" else "WORKING")
 		facts.set_value(entity, "presence.location", {"kind": "building", "id": "kitchen"})
-		facts.set_value(entity, "memories.active", [])
 	var building := {"kind": "building", "id": "kitchen"}
 	facts.set_value(building, "building.type", "food")
 	facts.set_value(building, "building.built", true)

@@ -106,7 +106,6 @@ func _ready() -> void:
 	intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_work_body().add_child(intent_label)
 	get_node("%SkillsToggle").toggled.connect(skills_label.set_visible)
-	get_node("%DiaryToggle").toggled.connect(_widget("Diary").set_visible)
 	get_node("%ClearHome").pressed.connect(_clear_home)
 
 func bind_control(control: RefCounted) -> void:
@@ -199,7 +198,6 @@ func _on_selection_changed() -> void:
 		_assignment_resident.skill_changed.disconnect(_on_skill_changed)
 		_assignment_resident.traits_changed.disconnect(_refresh_traits)
 		_assignment_resident.relationship_changed.disconnect(_on_relationship_changed)
-		_assignment_resident.memories.changed.disconnect(_refresh_diary)
 		_assignment_resident.trait_preferences_changed.disconnect(_on_preferences_changed)
 	_assignment_resident = _selection.selected_resident
 	_bind_moodlets()
@@ -210,13 +208,11 @@ func _on_selection_changed() -> void:
 		_assignment_resident.skill_changed.connect(_on_skill_changed)
 		_assignment_resident.traits_changed.connect(_refresh_traits)
 		_assignment_resident.relationship_changed.connect(_on_relationship_changed)
-		_assignment_resident.memories.changed.connect(_refresh_diary)
 		_assignment_resident.trait_preferences_changed.connect(_on_preferences_changed)
 	_bind_equipment()
 	_refresh_skills()
 	_refresh_traits()
 	_refresh_preferences()
-	_refresh_diary()
 	_on_roster_changed()
 	_widget("Scroll").scroll_vertical = 0
 	_refresh_assignments()
@@ -322,19 +318,6 @@ func _preference_names(list: Array[Trait.Type]) -> String:
 func _on_roster_changed() -> void:
 	_refresh_relationships()
 
-
-func _refresh_diary(_entry_id: String = "") -> void:
-	var lines := PackedStringArray(["Дневник"])
-	var previous_day := -1
-	var history := preload("res://scripts/settlement_chronicle.gd")
-	if _assignment_resident != null:
-		for entry in _assignment_resident.memories.chronological():
-			var day := history.day_for_minute(entry.created_minute)
-			if day != previous_day:
-				lines.append(history.date_text(entry.created_minute)); previous_day = day
-			lines.append("%s • %s" % [history.time_text(entry.created_minute),entry.get("text","")])
-	if lines.size() == 1: lines.append("Сохранившихся воспоминаний нет")
-	_widget("Diary").text = "\n".join(lines)
 
 func _work_changed(_resident_id: String) -> void: _refresh_work_place()
 func _areas_changed() -> void:
@@ -474,7 +457,6 @@ func refresh_work_task() -> void:
 		intent_label.text = "Рабочая задача: " + (_intent_text(reason) if is_work else "нет активной задачи")
 	intent_label.show()
 func _exit_tree() -> void:
-	if _assignment_resident != null and _assignment_resident.memories.changed.is_connected(_refresh_diary): _assignment_resident.memories.changed.disconnect(_refresh_diary)
 	if _moodlet_store != null and _moodlet_store.changed.is_connected(_refresh_moodlets): _moodlet_store.changed.disconnect(_refresh_moodlets)
 	if _equipment_view!=null and _equipment_view.changed.is_connected(_refresh_equipment):_equipment_view.changed.disconnect(_refresh_equipment)
 	_disconnect_need_signals()

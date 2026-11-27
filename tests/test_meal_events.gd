@@ -6,11 +6,6 @@ const Clock = preload("res://scripts/game_time.gd")
 class MealProducer extends Node:
 	signal meal_completed(snapshot: Dictionary)
 	func complete(snapshot: Dictionary) -> void: meal_completed.emit(snapshot)
-class RejectingMealStore extends "res://scripts/memory_store.gd":
-	func prepare_add(_record: Dictionary) -> Dictionary: return {}
-class RejectingMealResident extends Data:
-	func _init(id_value: String,name_value: String,age_value: int) -> void:
-		super(id_value,name_value,age_value);memories=RejectingMealStore.new(id_value)
 
 func run() -> void:
 	real_outcomes()
@@ -33,13 +28,13 @@ func real_outcomes() -> void:
 		world.game_events.resident_message.connect(func(id, resident_name, text): messages.append([id,resident_name,text]))
 		var intent := begin(world,80)
 		world.game_time.advance(29)
-		check(snapshots.is_empty() and actor.data.memories.find().is_empty() and rng.draws == 0, "No event or consequence RNG before successful completion")
+		check(snapshots.is_empty() and rng.draws == 0, "No event or consequence RNG before successful completion")
 		world.game_time.advance(1)
 		var fed:=true; var said: bool = rolls[0] < 0.5
 		check(snapshots.size() == 1 and snapshots[0].resident_id == actor.data.id and snapshots[0].hunger == 20 and snapshots[0].minute == 450 and not snapshots[0].meal_id.is_empty(), "Real meal publishes unique immutable completion context with final hunger")
 		var context: Dictionary = world.game_events.last_occurrence()
 		check(context.trigger == "meal.completed" and context.actor.id == actor.data.id and context.payload.meal_id == snapshots[0].meal_id, "The ordinary event adapter receives real completed meal identity")
-		check(actor.data.memories.size() == 0 and world.game_events.completed_events().size() == 1 and world.game_events.chronicle.size() == 1, "Completed meal retains its chronicle without personal record")
+		check(world.game_events.completed_events().size() == 1 and world.game_events.chronicle.size() == 1, "Completed meal retains its chronicle without personal record")
 		check(actor.data.moodlets.is_active("well_fed",450) == fed and messages.size() == int(said) and rng.draws == 1, "Guaranteed gameplay bonus, preserved chat roll: " + str(rolls))
 		if said:
 			check(messages[0] == [actor.data.id,actor.data.resident_name,"я вкусно поел"], "Exact resident sender and message, not a system notification")
@@ -50,7 +45,7 @@ func real_outcomes() -> void:
 		var count: int = world.social_feed.messages.size()
 		actor.needs._finish(); actor.needs.eat_outcome.emit(intent,&"completed",world.kitchen_data.id)
 		actor.needs.meal_completed.emit(snapshots[0]); world.game_events.executor.publish(context.occurrence_id)
-		check(rng.draws == 1 and selection_rng.draws == 2 and actor.data.memories.size() == 0 and world.social_feed.messages.size() == count and world.game_events.replay(context.occurrence_id).duplicate, "Repeated callbacks, trigger and publish cannot repeat rolls, diary, chat or moodlet")
+		check(rng.draws == 1 and selection_rng.draws == 2 and world.social_feed.messages.size() == count and world.game_events.replay(context.occurrence_id).duplicate, "Repeated callbacks, trigger and publish cannot repeat rolls, diary, chat or moodlet")
 		world.free()
 
 func eligibility_and_interruptions() -> void:
@@ -62,7 +57,7 @@ func eligibility_and_interruptions() -> void:
 			begin(world,hunger); world.game_time.advance(30)
 			var eligible: bool = glutton and hunger <= 80
 			check(snapshots.size() == 1 and snapshots[0].hunger == hunger-60, "Every successful meal emits, regardless of GLUTTON or threshold")
-			check(actor.data.memories.find().is_empty() and actor.data.moodlets.size() == int(eligible), "Gameplay and narrative retain GLUTTON and final HUNGER0/20/21 conditions")
+			check(actor.data.moodlets.size() == int(eligible), "Gameplay and narrative retain GLUTTON and final HUNGER0/20/21 conditions")
 			world.free()
 	for eating in [false,true]:
 		var world := fixture(); var actor: Node = world.resident_runtimes[0]; var snapshots: Array = []
@@ -70,12 +65,12 @@ func eligibility_and_interruptions() -> void:
 		actor.data.hunger = 60; check(actor.needs.try_eat(8000), "Cancelable meal begins")
 		if eating: actor.view._process(100); world.game_time.advance(20)
 		actor.intents.abort_current(actor.intents.current_intent); world.game_time.advance(30)
-		check(snapshots.is_empty() and actor.data.memories.find().is_empty() and actor.data.moodlets.size() == 0 and world.game_events.executor.rng.draws == 0, "Interrupted trip or paid meal never publishes completion or event")
+		check(snapshots.is_empty() and actor.data.moodlets.size() == 0 and world.game_events.executor.rng.draws == 0, "Interrupted trip or paid meal never publishes completion or event")
 		world.free()
 	var disabled := fixture(); var resident: Node = disabled.resident_runtimes[0]
 	disabled.game_events.enabled = false
 	begin(disabled,80); disabled.game_time.advance(30)
-	check(resident.data.moodlets.size() == 1 and resident.data.memories.find().is_empty(), "Gameplay moodlet is independent of disabled narration")
+	check(resident.data.moodlets.size() == 1, "Gameplay moodlet is independent of disabled narration")
 	disabled.free()
 
 func refresh_and_duplicates() -> void:
@@ -85,7 +80,7 @@ func refresh_and_duplicates() -> void:
 	var original: Dictionary = actor.data.moodlets.get_entry("well_fed")
 	var failing := MealRng.new(); failing.values = [0.9,0.1]; world.game_events.executor.rng = failing
 	begin(world,80); world.game_time.advance(30)
-	check(actor.data.moodlets.get_entry("well_fed").expires_at_minute == 600 and actor.data.moodlets.get_entry("well_fed").source_occurrence_id != original.source_occurrence_id and actor.data.memories.find().is_empty(), "Every independent successful meal refreshes the bonus despite a failed chat roll")
+	check(actor.data.moodlets.get_entry("well_fed").expires_at_minute == 600 and actor.data.moodlets.get_entry("well_fed").source_occurrence_id != original.source_occurrence_id, "Every independent successful meal refreshes the bonus despite a failed chat roll")
 	world.game_events.executor.rng = MealRng.new()
 	var callbacks: Array = []
 	var on_change := func(id: String):
@@ -131,7 +126,7 @@ func logger_reentrancy() -> void:
 		actor.needs._finish()
 	world.game_logger.line_logged.connect(callback)
 	begin(world,80); world.game_time.advance(30)
-	check(calls[0] == 1 and snapshots.size() == 1 and actor.data.memories.find().is_empty() and actor.data.moodlets.size() == 1, "Nested finish from logger cannot recursively finish or duplicate a meal event")
+	check(calls[0] == 1 and snapshots.size() == 1 and actor.data.moodlets.size() == 1, "Nested finish from logger cannot recursively finish or duplicate a meal event")
 	world.game_logger.line_logged.disconnect(callback)
 	world.free()
 
@@ -143,14 +138,11 @@ func dispose(f: Dictionary) -> void:
 	f.service.free(); f.producer.free(); f.clock.free()
 
 func atomic_chat() -> void:
-	var f := isolated(RejectingMealResident.new("reject","Отказ",25))
-	check(emit_meal(f,"unused-memory-store").status == "completed" and f.actor.moodlets.size() == 0 and f.messages.size() == 1 and f.service.chronicle.size() == 1, "Unused memory store cannot reject narrative without memory writes")
-	dispose(f)
-	f = isolated()
+	var f := isolated()
 	var definitions: Array = f.service.catalog.definitions_for("meal.completed")
 	definitions[0].effects[0].text = " "
 	check(f.service.catalog.load_data({"definitions":definitions},f.service.facts), "Structurally valid test with empty selected chat text")
-	check(emit_meal(f,"invalid-chat").status == "text_failed" and f.actor.memories.find().is_empty() and f.actor.moodlets.size() == 0 and f.messages.is_empty(), "Invalid chat aborts preparation before any diary or moodlet writes")
+	check(emit_meal(f,"invalid-chat").status == "text_failed" and f.actor.moodlets.size() == 0 and f.messages.is_empty(), "Invalid chat aborts preparation before any diary or moodlet writes")
 	dispose(f)
 	f = isolated()
 	var count := [0]
@@ -158,12 +150,12 @@ func atomic_chat() -> void:
 		count[0] += 1
 		emit_meal(f,"nested"); f.service.executor.publish(f.service.last_occurrence().occurrence_id)
 	f.service.resident_message.connect(callback)
-	check(emit_meal(f,"nested").status == "completed" and count[0] == 1 and f.messages.size() == 1 and f.actor.memories.find().is_empty(), "Chat callback cannot republish or reroll committed event")
+	check(emit_meal(f,"nested").status == "completed" and count[0] == 1 and f.messages.size() == 1, "Chat callback cannot republish or reroll committed event")
 	f.service.resident_message.disconnect(callback)
 	dispose(f)
 	f = isolated()
 	f.control.unregister_resident(f.actor.id)
-	check(emit_meal(f,"inactive").status == "inactive_source" and f.actor.memories.find().is_empty() and f.actor.moodlets.size() == 0 and f.messages.is_empty(), "Stale resident completion cannot issue consequences or chat")
+	check(emit_meal(f,"inactive").status == "inactive_source" and f.actor.moodlets.size() == 0 and f.messages.is_empty(), "Stale resident completion cannot issue consequences or chat")
 	dispose(f)
 
 func statistics() -> void:

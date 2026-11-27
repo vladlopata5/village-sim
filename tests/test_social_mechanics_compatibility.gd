@@ -18,7 +18,6 @@ func _run() -> void:
 	for i in mini(expected.traces.size(),traces.size()):
 		check(int(expected.traces[i].seed) == traces[i].seed and int(expected.traces[i].trait) == traces[i].trait and expected.traces[i].sha256 == traces[i].sha256, "Exact social-reactions-b rolls, reactions, directed opinions, RNG and confirmed payload: seed=%d trait=%d" % [traces[i].seed,traces[i].trait])
 	await real_controllers()
-	await diary_lifecycle()
 	print("Social mechanics compatibility: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 func mechanical_trace(seed_value: int, trait_type: int) -> Dictionary:
@@ -50,11 +49,3 @@ func mechanical_trace(seed_value: int, trait_type: int) -> Dictionary:
 	service._publish_commits(); check(contexts.size() == 30, "Repeated drain does not duplicate confirmed interactions")
 	service.free(); clock.free()
 	return {"seed":seed_value,"trait":trait_type,"sha256":JSON.stringify(trace).sha256_text()}
-func diary_lifecycle() -> void:
-	var scene := Setup.make_scene(self); configure_world(scene)
-	var actor: RefCounted = scene.resident_runtimes[0].data
-	Journal.add(actor,"временное",634)
-	Journal.add(actor,"ключевое",634)
-	actor.memories.advance(1380)
-	check(actor.memories.size() == 2 and actor.memories.find()[0].strength == 25, "General diary lifecycle survives removal of legacy stories")
-	scene.free(); await process_frame

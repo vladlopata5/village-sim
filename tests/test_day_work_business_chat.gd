@@ -46,7 +46,7 @@ func prepare_main() -> Node:
 func stores(world: Node) -> Array:
 	var result: Array = []
 	for person in world.residents:
-		result.append([person.memories.find(), person.moodlets.find(), person._skill_xp.duplicate(true)])
+		result.append([person.moodlets.find(), person._skill_xp.duplicate(true)])
 	return result
 
 func main_matrix() -> void:

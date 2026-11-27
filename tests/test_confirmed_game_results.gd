@@ -68,7 +68,7 @@ func skills() -> void:
 	check(fake==[null],"A synthetic legacy rank callback cannot manufacture a confirmed fact")
 	var before:=person.get_skill_xp(Skill.LOGISTICS);var rng_state: int=person.xp_rng.state
 	for fact in facts:fact.snapshot();fact.take_once(reader)
-	check(person.get_skill_xp(Skill.LOGISTICS)==before and person.xp_rng.state==rng_state and person.memories.size()==0 and person.moodlets.size()==0,"Reading rank facts has no gameplay, memory, moodlet or RNG consequences")
+	check(person.get_skill_xp(Skill.LOGISTICS)==before and person.xp_rng.state==rng_state and person.moodlets.size()==0,"Reading rank facts has no gameplay, memory, moodlet or RNG consequences")
 	disconnect_all(person,["skill_raised"]);facts.clear();clock.free()
 func make_site(registry: RefCounted,clock: Node) -> RefCounted:
 	var definition: RefCounted=Definition.for_type(Types.HOME);definition.construction_requirements={};definition.construction_work_required=1;definition.max_builders=2
@@ -107,9 +107,9 @@ func discoveries() -> void:
 	check(count[0]==8 and state._discovery_results.size()==8 and state.snapshot().seen.is_empty(),"Repeated operations do not accumulate a journal or extra facts")
 	var farm_fact: RefCounted=state.discovery_result(Types.FARM)
 	check(farm_fact.snapshot().minute==912 and farm_fact.snapshot().occurrence_id==state.discovery(Types.FARM).occurrence_id and farm_fact.snapshot().context.building_type==Types.FARM,"Discovery uses the frozen existing occurrence, time and operation")
-	var store_before:=person.moodlets.find();var memory_before:=person.memories.find();var xp_state: int=person.xp_rng.state
+	var store_before:=person.moodlets.find();var xp_state: int=person.xp_rng.state
 	for type in Unlocks.CONDITIONS.values():state.discovery_result(type).snapshot();state.discovery_result(type).take_once(reader)
-	check(person.moodlets.find()==store_before and person.memories.find()==memory_before and person.xp_rng.state==xp_state,"Fact reads cannot repeat progress_driver or touch memory/XP")
+	check(person.moodlets.find()==store_before and person.xp_rng.state==xp_state,"Fact reads cannot repeat progress_driver or touch memory/XP")
 	disconnect_all(state,["discovered"])
 func social_contacts() -> void:
 	var clock:=make_clock(1000);var registry:=Registry.new();var a:=Person.new("a","Иван",25);var b:=Person.new("b","Анна",22)
@@ -126,7 +126,7 @@ func social_contacts() -> void:
 	check(a.get_opinion(b.id)==1 and b.get_opinion(a.id)==1 and social.rng.draws==2,"Facts add no RNG or opinion changes to the normal two reactions")
 	social.interaction_committed.emit(resolved_contact)
 	check(facts.size()==1 and facts[0].active_resident("other",registry)==b,"A repeated confirmed social notification is processed once per reader")
-	check(a.memories.size()==0 and a.moodlets.size()==0 and registry.social_links.get_level(a,b)==0,"No narrative or automatic link transitions from facts")
+	check(a.moodlets.size()==0 and registry.social_links.get_level(a,b)==0,"No narrative or automatic link transitions from facts")
 	var unconfirmed:=preload("res://scripts/social_event.gd").new();check(unconfirmed.confirmed_result()==null,"Synthetic/unpublished social result is not a confirmed fact")
 	disconnect_all(social,["interaction_committed"])
 	var weak_facts: Array=[]
@@ -151,7 +151,7 @@ func meals() -> void:
 	check(actor.needs.meal_result()==null and weak_facts[0].get_ref()==null,"A completed meal leaves no receipt/history retained by the source")
 	actor.needs.meal_completed.emit({"meal_id":"fake","hunger":20})
 	check(delivered.size()==1,"Synthetic/late duplicate callback outside real delivery has no confirmed fact")
-	check(actor.data.memories.size()==0 and actor.data.moodlets.size()==0 and actor.data.hunger==20,"An ordinary non-GLUTTON meal gains no consequences from reading facts")
+	check(actor.data.moodlets.size()==0 and actor.data.hunger==20,"An ordinary non-GLUTTON meal gains no consequences from reading facts")
 	# A second completion may nest inside a legacy listener: preserve the outer receipt.
 	actor.needs.meal_completed.connect(func(_snapshot):
 		actor.data.hunger=80;actor.need_dynamics._fractions[0]=0

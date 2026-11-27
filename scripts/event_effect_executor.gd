@@ -76,13 +76,13 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			if not link.ok: return link
 			link.slot = "effect/%d" % index
 			continue
-		if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
+		if effect.get("op") not in ["moodlet.add", "chat.say", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
 	for group in definition.get("exclusive_groups", []):
 		for option in group.options:
-			if option.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add", "none"]: return _error("unsupported_effect", str(option.get("op")))
+			if option.get("op") not in ["moodlet.add", "chat.say", "opinion.add", "none"]: return _error("unsupported_effect", str(option.get("op")))
 	for group in definition.get("effect_groups", []):
 		for effect in group.effects:
-			if effect.get("op") not in ["memory.add", "moodlet.add", "chat.say", "memory.reinforce", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
+			if effect.get("op") not in ["moodlet.add", "chat.say", "opinion.add"]: return _error("unsupported_effect", str(effect.get("op")))
 	var chosen := _choose(definition)
 	if not chosen.ok: return _error("invalid_rng", chosen.error)
 	var main := _person(selection.get("main"))
@@ -142,13 +142,11 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 			if not _opinion_current(write): return _error("prepare_failed", "stale directed opinion")
 			continue
 		if write.kind != "chat.say":
-			var current_store: RefCounted = write.person.memories if write.kind.begins_with("memory.") else write.person.moodlets
+			var current_store: RefCounted = write.person.moodlets
 			var destination := "%s:%s" % [write.store.get_instance_id(), write.prepared.id]
 			if destinations.has(destination): return _error("prepare_failed", "duplicate store destination")
 			destinations[destination] = true
-			var prepared: Dictionary
-			if write.kind == "memory.reinforce": prepared = write.store.prepare_reinforce(write.raw.entry_id,write.raw.amount,minute,context.occurrence_id,write.raw.expected_version)
-			else: prepared = write.store.prepare_add(write.raw)
+			var prepared: Dictionary = write.store.prepare_add(write.raw)
 			if current_store != write.store or prepared != write.prepared: return _error("prepare_failed", "stale store: " + write.person.id)
 	if commit_guard.is_valid() and not commit_guard.call(): return _error("prepare_failed", "contact no longer active")
 	for write in opinions:
@@ -163,7 +161,6 @@ func _prepare_commit(selection: Dictionary, context: Dictionary, minute: int, so
 		if write.kind == "opinion.add":
 			write.changed = write.person._write_opinion(write.target.id, write.prepared.after, false)
 			write.relation = write.person.get_relationship(write.target.id)
-		elif write.kind == "memory.reinforce": write.store._apply_event_update(write.prepared)
 		elif write.kind != "chat.say": write.store._apply_event_add(write.prepared)
 	_notices[context.occurrence_id] = writes
 	return result
@@ -281,14 +278,6 @@ func _effect(item: Dictionary, env: Dictionary, definition: Dictionary, context:
 		return {"ok": true, "write": {"kind": effect.op, "person": opinion_owner, "target": target,
 			"amount": int(effect.amount), "links": _control.social_links, "revision": link.revision,
 			"traits": opinion_owner.traits.duplicate(), "prepared": {"id": item.slot, "before": opinion_owner.get_opinion(target.id)}}}
-	if effect.op == "memory.reinforce":
-		if not Data.only_keys(effect,["op","owner","entry_id","amount","expected_version","chance","weight"]): return _error("prepare_failed",item.slot+": invalid reinforcement arguments")
-		var recipient := _person(effect.get("owner"))
-		if recipient == null: return _error("inactive_recipient",item.slot)
-		if not Data.text(effect.get("entry_id")) or not Data.number(effect.get("amount")) or not _whole(effect.get("expected_version")): return _error("prepare_failed",item.slot+": invalid reinforcement")
-		var update: Dictionary = recipient.memories.prepare_reinforce(effect.entry_id,effect.amount,minute,context.occurrence_id,int(effect.expected_version))
-		if update.is_empty(): return _error("prepare_failed",item.slot+": stale memory")
-		return {"ok":true,"write":{"kind":effect.op,"person":recipient,"store":recipient.memories,"raw":effect,"prepared":update}}
 	if effect.op == "chat.say":
 		if not Data.only_keys(effect, ["op", "owner", "text", "text_bindings", "chance", "weight"]): return _error("prepare_failed", item.slot + ": unsupported chat arguments")
 		var speaker := _person(effect.get("owner"))
@@ -297,40 +286,28 @@ func _effect(item: Dictionary, env: Dictionary, definition: Dictionary, context:
 		if not speech.ok or speech.text.strip_edges().is_empty(): return _error("text_failed", item.slot + ": invalid/empty chat text: " + str(speech.get("errors", [])))
 		return {"ok": true, "write": {"kind": effect.op, "person": speaker, "name": speaker.resident_name, "text": speech.text, "prepared": {"id": item.slot}}}
 	var allowed := ["op", "owner", "target", "tags", "context", "chance", "weight"]
-	allowed.append_array(["kind", "topic", "strength", "permanent", "provenance", "text", "text_bindings"] if effect.op == "memory.add" else ["definition", "duration_minutes", "expires_at_minute", "modifiers"])
+	allowed.append_array(["definition", "duration_minutes", "expires_at_minute", "modifiers"])
 	if not Data.only_keys(effect, allowed): return _error("prepare_failed", item.slot + ": unsupported arguments")
 	var person := _person(effect.get("owner"))
 	if person == null: return _error("inactive_recipient", item.slot + ": owner")
 	var details: Variant = effect.get("context", {})
 	if not details is Dictionary or details.has("_event"): return _error("prepare_failed", item.slot + ": reserved/invalid context")
-	var record := {"id": JSON.stringify([context.occurrence_id, definition.id, definition.revision, item.slot]), "type": effect.get("kind") if effect.op == "memory.add" else effect.get("definition"), "owner": effect.owner, "target": effect.get("target"), "tags": effect.get("tags", []), "context": details.duplicate(true), "source_occurrence_id": context.occurrence_id, "created_minute": minute}
+	var record := {"id": JSON.stringify([context.occurrence_id, definition.id, definition.revision, item.slot]), "type": effect.get("definition"), "owner": effect.owner, "target": effect.get("target"), "tags": effect.get("tags", []), "context": details.duplicate(true), "source_occurrence_id": context.occurrence_id, "created_minute": minute}
 	record.context["_event"] = {"id": "event:" + context.occurrence_id, "definition_id": definition.id, "revision": definition.revision, "slot": item.slot}
 	var store: RefCounted
-	if effect.op == "memory.add":
-		record.merge({"topic": effect.get("topic"), "strength": effect.get("strength"), "permanent": effect.get("permanent", false), "provenance": effect.get("provenance")})
-		if effect.has("text"):
-			var memory_text := TextRenderer.render_choice(effect.text, values.value, rng)
-			if not memory_text.ok or memory_text.text.strip_edges().is_empty(): return _error("text_failed", item.slot + ": invalid memory text")
-			record["text"] = memory_text.text
-		var participants: Array = []
-		for entity in env.role.values() + env.binding.values() + [effect.get("target")]:
-			if Facts.is_ref(entity) and entity not in participants: participants.append(entity)
-		record["participants"] = participants
-		store = person.memories
-	else:
-		if effect.has("duration_minutes") and effect.has("expires_at_minute"): return _error("prepare_failed", item.slot + ": two deadlines")
-		var expiry: Variant = effect.get("expires_at_minute")
-		if effect.has("duration_minutes"):
-			if not _whole(effect.duration_minutes) or effect.duration_minutes > 9223372036854775807 - minute: return _error("prepare_failed", item.slot + ": invalid duration")
-			expiry = minute + int(effect.duration_minutes)
-		if expiry != null:
-			if not _whole(expiry): return _error("prepare_failed", item.slot + ": invalid expiry")
-			expiry = int(expiry)
-		record.merge({"expires_at_minute": expiry, "modifiers": effect.get("modifiers", [])})
-		if not _discovery_record(context,definition).is_empty():
-			record.context.erase("_event")
-			record.source_occurrence_id="discovery:"+context.occurrence_id.sha256_text()
-		store = person.moodlets
+	if effect.has("duration_minutes") and effect.has("expires_at_minute"): return _error("prepare_failed", item.slot + ": two deadlines")
+	var expiry: Variant = effect.get("expires_at_minute")
+	if effect.has("duration_minutes"):
+		if not _whole(effect.duration_minutes) or effect.duration_minutes > 9223372036854775807 - minute: return _error("prepare_failed", item.slot + ": invalid duration")
+		expiry = minute + int(effect.duration_minutes)
+	if expiry != null:
+		if not _whole(expiry): return _error("prepare_failed", item.slot + ": invalid expiry")
+		expiry = int(expiry)
+	record.merge({"expires_at_minute": expiry, "modifiers": effect.get("modifiers", [])})
+	if not _discovery_record(context,definition).is_empty():
+		record.context.erase("_event")
+		record.source_occurrence_id="discovery:"+context.occurrence_id.sha256_text()
+	store = person.moodlets
 	var prepared: Dictionary = store.prepare_add(record)
 	if prepared.is_empty(): return _error("prepare_failed", item.slot + ": store rejected record")
 	return {"ok": true, "write": {"kind": effect.op, "person": person, "store": store, "raw": record, "prepared": prepared}}

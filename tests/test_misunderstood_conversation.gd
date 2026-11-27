@@ -42,7 +42,7 @@ func competition() -> void:
 			for roll in [0.0,.333332,.333334,.666665,.666668,1.0]:
 				var f:=misunderstood_fixture(reverse);f.service._load_catalogs()
 				if reverse:f.a.add_trait(Traits.Type.SOCIABLE);f.b.add_trait(Traits.Type.INTROVERTED)
-				else:prime(f,f.b);remember(f)
+				else:prime(f,f.b)
 				f.rng.value=roll;var before: int=f.service.completed_events().size()
 				var result:=fire(f,context);var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
 				var expected: Array=[]
@@ -71,20 +71,20 @@ func outcomes() -> void:
 				check(messages.map(func(row):return row[0])==expected_senders,"Each reaction's chat comes from the matching resident")
 				for side in 2:
 					var person: RefCounted=f.negative if side==0 else f.neutral
-					var present:=int(bool(bits&(4<<side)));var records: Array=person.memories.find()
-					check(records.is_empty() and person.moodlets.size()==present,"The unchanged group roll creates only its moodlet, never a memory")
+					var present:=int(bool(bits&(4<<side)))
+					check(person.moodlets.size()==present,"The unchanged group roll creates only its moodlet, never a memory")
 					if present:
 						var moodlet: Dictionary=person.moodlets.find()[0]
 						check(moodlet.type==["irritation","talked_out"][side] and moodlet.expires_at_minute==755 and person.mood==[40.0,50.0][side],"Actual side receives its existing moodlet for120 minutes")
 						check(person.moodlets.need_growth_factors(635)==({} if side==0 else {Need.Type.SOCIAL:.5}),"Only neutral side receives social growth factor, never negative-side moodlet")
 				check(f.negative.get_opinion(f.neutral.id)==-1 and f.neutral.get_opinion(f.negative.id)==0,"Only original directed reaction deltas; no event opinion mutation")
 				var token: String=f.service.last_occurrence().occurrence_id;var draws: int=f.service.executor.rng.draws
-				var before: Array=[f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()];f.clock.total_minutes+=10
+				var before: Array=[f.a.moodlets.find(),f.b.moodlets.find()];f.clock.total_minutes+=10
 				f.service.replay(token);f.service.executor.publish(token)
-				check(f.service.executor.rng.draws==draws and [f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Replay neither rerolls nor appends, refreshes or speaks")
+				check(f.service.executor.rng.draws==draws and [f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Replay neither rerolls nor appends, refreshes or speaks")
 				cleanup(f)
 	var boundary:=misunderstood_fixture();boundary.service.executor.rng.values=[.5,.5,.3,.3]
-	check(fire(boundary).status=="completed" and boundary.a.memories.size()+boundary.b.memories.size()+boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact 50/50 percent thresholds fail, chronicle still commits")
+	check(fire(boundary).status=="completed" and boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact 50/50 percent thresholds fail, chronicle still commits")
 	cleanup(boundary)
 
 func formulations() -> void:
@@ -163,16 +163,16 @@ func atomic_and_nested() -> void:
 		if scenario=="bad_text":definition.params.neutral_chat[9]="{partner.name:bad_case}";f.service.catalog._by_trigger["social.resolved"]=[definition]
 		var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
 		check(fire(f).status!="completed","Whole transaction refused: "+scenario)
-		check(f.a.memories.size()+f.b.memories.size()+f.a.moodlets.size()+f.b.moodlets.size()+f.service.chronicle.size()==0 and messages.is_empty() and f.service.cooldown_history().is_empty(),"No partial journal, moodlets, chronicle, chat or cooldown")
+		check(f.a.moodlets.size()+f.b.moodlets.size()+f.service.chronicle.size()==0 and messages.is_empty() and f.service.cooldown_history().is_empty(),"No partial journal, moodlets, chronicle, chat or cooldown")
 		check(f.negative.get_opinion(f.neutral.id)==-1 and f.neutral.get_opinion(f.negative.id)==0,"Failed event does not roll back or duplicate already committed social reactions")
 		cleanup(f)
 	var nested:=misunderstood_fixture();var observed: Array=[]
 	nested.negative.moodlets.changed.connect(func(_id):
-		observed.append([nested.a.memories.size(),nested.b.memories.size(),nested.a.moodlets.size(),nested.b.moodlets.size(),nested.service.chronicle.size(),nested.service.cooldown_history().size()])
+		observed.append([nested.a.moodlets.size(),nested.b.moodlets.size(),nested.service.chronicle.size(),nested.service.cooldown_history().size()])
 		nested.service.executor.publish(nested.service.last_occurrence().occurrence_id)
 		nested.social.resolve(nested.b,nested.a,SocialResult.Context.MEAL))
 	fire(nested)
-	check(observed==[[0,0,1,1,1,2]] and nested.service.completed_events().size()==1,"Store callbacks see fully committed pair; nested fact obeys cooldown")
+	check(observed==[[1,1,1,2]] and nested.service.completed_events().size()==1,"Store callbacks see fully committed pair; nested fact obeys cooldown")
 	cleanup(nested)
 
 func probability_sample() -> void:
@@ -204,10 +204,10 @@ func actual_card() -> void:
 	scene.game_events.selector.set_chance("social.resolved",1);scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new();scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[0,50]
 	var a: RefCounted=scene.residents[0];var b: RefCounted=scene.residents[1]
 	scene.social_events.resolve(a,b,SocialResult.Context.MEAL)
-	check(scene.game_events.chronicle.size()==history_before+1 and a.memories.size()==0 and b.memories.size()==0,"Live canonical social service commits paired experience")
+	check(scene.game_events.chronicle.size()==history_before+1,"Live canonical social service commits paired experience")
 	scene.resident_selection.select(b);scene.game_ui.info_panel.set_expanded(true);scene.game_ui.info_panel.select_tab(&"bio");await process_frame
 	var card: Control=scene.resident_card_view()
-	check(card.moodlets_label.text.contains("Наговорился") and card.get_node("%Diary").text.contains("Сохранившихся воспоминаний нет"),"Card shows the neutral moodlet and the still-present empty diary")
+	check(card.moodlets_label.text.contains("Наговорился"),"Card shows the neutral moodlet and the still-present empty diary")
 	var company: Dictionary=a.moodlets.get_entry("irritation")
 	var factors: Dictionary=b.moodlets.need_growth_factors(scene.game_time.total_minutes)
 	check(company.modifiers.size()==1 and company.modifiers[0].channel=="mood.offset" and company.modifiers[0].value==-10 and factors.get(Need.Type.SOCIAL)==.5,"Live canonical event applies existing per-side numeric descriptors: "+str([company.modifiers,factors]))

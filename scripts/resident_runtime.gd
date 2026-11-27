@@ -46,7 +46,6 @@ func is_actively_working() -> bool:
 func setup(resident: RefCounted, presentation: Node, clock: Node, locations: RefCounted, buildings: Array, housing: RefCounted = null) -> void:
 	data = resident
 	data.bind_result_clock(clock)
-	data.memories.bind_clock(clock)
 	data.moodlets.bind_clock(clock)
 	# Same minute stream, connected before this resident's schedule/needs/work callbacks.
 	clock.minute_changed.connect(_on_minute)
@@ -100,7 +99,6 @@ func setup(resident: RefCounted, presentation: Node, clock: Node, locations: Ref
 
 func _on_minute(minute: int) -> void:
 	if is_inside_tree() and data != null:
-		data.memories.advance(minute)
 		data.moodlets.advance(minute)
 
 func _process(_delta: float) -> void:

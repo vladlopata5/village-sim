@@ -147,7 +147,7 @@ func legacy_disabled() -> void:
 		var context: int = SIMPLE_CASES[index][0]
 		var result: RefCounted = f.social.resolve(f.a, f.b, context, ["EATING"], ["EATING"])
 		check(f.service.replay(result.confirmed_context().occurrence_id).status == "no_match", "Admitted old executor cannot run the disabled production definition")
-		check(f.service.completed_events().is_empty() and f.service.chronicle.size() == 0 and f.a.memories.size() + f.b.memories.size() + f.a.moodlets.size() + f.b.moodlets.size() == 0, "Disabled old definition leaves no history, personal effects or completed occurrence")
+		check(f.service.completed_events().is_empty() and f.service.chronicle.size() == 0 and f.a.moodlets.size() + f.b.moodlets.size() == 0, "Disabled old definition leaves no history, personal effects or completed occurrence")
 		cleanup(f)
 
 func real_meal_start() -> void:

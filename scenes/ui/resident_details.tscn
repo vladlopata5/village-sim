@@ -129,19 +129,6 @@ unique_name_in_owner = true
 text = "Снять назначение дома"
 focus_mode = 0
 
-[node name="DiaryToggle" type="Button" parent="Column/Scroll/Content/Bio"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Дневник за текущий день"
-focus_mode = 0
-toggle_mode = true
-[node name="Diary" type="Label" parent="Column/Scroll/Content/Bio"]
-layout_mode = 2
-unique_name_in_owner = true
-autowrap_mode = 3
-text = ""
-visible = false
-theme_override_font_sizes/font_size = 13
 [node name="Profession" type="Label" parent="Column/Scroll/Content/Work"]
 layout_mode = 2
 unique_name_in_owner = true

@@ -34,7 +34,6 @@ func _initialize() -> void:
 	for definition in data.definitions:
 		var facts := Setup.registry()
 		facts.set_value(Setup.person("b"), "equipment.clothing.appearance_rank", 3)
-		facts.set_value(Setup.person("a"), "memories.active", [{"id": "memory-1", "target": Setup.person("c"), "tags": ["negative"]}])
 		var runner := Setup.engine({"catalogs": data.catalogs, "definitions": [definition]}, facts)
 		var context := Setup.context(definition.trigger)
 		var selection: Dictionary = runner.run(context)
@@ -48,9 +47,6 @@ func _initialize() -> void:
 		check(TextRenderer.render_event(selection, context, labels) == rendered, "Rendering can repeat without event application")
 		if definition.id == "social.kitchen_encounter":
 			check(rendered.texts.personal == "Борис работает на кухне, пока Анна ест.", "Diary text follows resolved worker, not initiating actor")
-		if definition.id == "social.complaint":
-			check(rendered.texts.feed == "Анна пожаловался Борис на Степан.", "Third-party reference uses explicit projection")
-			check(not TextRenderer.render_event(selection, context).ok, "Missing label is a diagnostic, not a guessed resident")
 		# Large diagnostic outputs must not be scanned or rejected as world data.
 		selection.eligible = range(1000)
 		check(TextRenderer.render_event(selection, context, labels).ok, "Only selected text inputs are evaluated, not the whole eligibility list")

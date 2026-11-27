@@ -13,10 +13,8 @@ func _run() -> void:
 				var mask := 0
 				for side in 2:
 					var owner: String="actor" if side==0 else "other"
-					var remembered: bool=chosen.items.any(func(item):return item.description.op=="memory.add" and item.description.owner.role==owner)
 					var moodlet: bool=chosen.items.any(func(item):return item.description.op=="moodlet.add" and item.description.owner.role==owner)
 					if moodlet:mask|=1<<side
-					check(not remembered and (not moodlet or combination in [0,8]),"No statistical choice creates memory; only the original symmetric moodlet bundles remain")
 				counts[mask]+=1
 			var expected: Array=[.25,.25,.25,.25] if combination in [0,8] else [1.0,0,0,0]
 			for mask in 4:check(absf(counts[mask]/10000.0-expected[mask])<.02,"Observed 50-percent marginals and independent joint outcomes match the definition")

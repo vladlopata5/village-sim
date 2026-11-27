@@ -23,13 +23,13 @@ func _initialize() -> void:
 	var facts := Setup.registry()
 	var catalog := Catalog.new()
 	check(catalog.load_file("res://tests/fixtures/event_examples.json", facts), "Load JSON fixture: " + str(catalog.errors))
-	check(catalog.definition_count == 6, "Five B0 rules plus separate construction example")
+	check(catalog.definition_count == 5, "Remaining generic examples plus construction")
 	var disabled := DryRunner.new(catalog, facts)
 	disabled.set_chance("interaction.started", 1)
 	check(disabled.run(Setup.context("interaction.started")).status == "no_match", "Disabled examples do not select")
 	var data := Setup.enabled_data()
 	check(catalog.load_data(data, facts), "Validated active copies of test-only definitions")
-	check(not catalog.load_json("{ broken", facts) and catalog.definition_count == 6, "Bad JSON preserves last valid catalog")
+	check(not catalog.load_json("{ broken", facts) and catalog.definition_count == 5, "Bad JSON preserves last valid catalog")
 	var bad: Dictionary
 	for field in ["id", "schema_version", "revision", "enabled", "weight", "main_role"]:
 		bad = data.duplicate(true)
@@ -106,17 +106,8 @@ func _initialize() -> void:
 	var cancelled := Setup.context("interaction.ended", "cancelled")
 	cancelled.payload.reason = "cancelled"
 	check(engine.run(cancelled).status == "no_match", "Cancelled conversation cannot teach in example")
-	var grievance := {"id": "m1", "kind": "broken_promise", "target": Setup.person("c"), "tags": ["negative"]}
-	facts.set_value(a, "memories.active", [grievance])
-	result = engine.run(Setup.context("interaction.started", "complaint"), history)
-	check(result.selected.id == "social.complaint" and result.bindings.subject.id == "c", "Complaint binds third-party target from memory")
-	check(not result.roles.has("c") and result.main == a, "Third party is a reference, not another participant")
-	grievance.tags.append("hearsay")
-	facts.set_value(a, "memories.active", [grievance])
-	check(engine.run(Setup.context("interaction.started", "hearsay"), history).status == "no_match", "Example excludes gossip of gossip")
 	result = engine.run(Setup.context("skill.raised", "skill"))
 	check(result.selected.id == "personal.skill_milestone" and result.roles.size() == 1, "Unary skill event needs no partner")
-	check(facts.read(a, "memories.active").value.size() == 1, "Memory/moodlet descriptions are inert")
 	result = engine.run(Setup.context("action.started", "kitchen"))
 	check(result.selected.id == "social.kitchen_encounter" and result.main == b, "Event main participant can differ from trigger actor")
 	check(result.bindings.worker == b and result.bindings.diner == a, "Kitchen binds both actual activities")

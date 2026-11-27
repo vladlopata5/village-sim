@@ -12,8 +12,6 @@ static func wanted(requested: Dictionary, key: String, id: String) -> bool:
 	return requested.is_empty() or id in requested.get(key,[]) or "*" in requested.get(key,[])
 
 static func snapshot_many(people: Array, minute: int, social_links: RefCounted = null, requested: Dictionary = {}, maintain: bool = true) -> RefCounted:
-	if maintain and (requested.is_empty() or requested.has("memories")):
-		preload("res://scripts/memory_store.gd").advance_all(people.filter(func(p):return wanted(requested,"memories",p.id)).map(func(p):return p.memories),minute)
 	var facts:=Facts.new()
 	var schema:=snapshot_schema()
 	for key in schema:facts.register_fact(key,"resident",schema[key][0],schema[key][1])
@@ -26,7 +24,6 @@ static func snapshot_many(people: Array, minute: int, social_links: RefCounted =
 			var mood: float=person.mood if maintain else Modifiers.mood_from_offset(Modifiers.moodlet_numeric_state(person.moodlets.active(minute),minute).mood_offset)
 			facts.set_value(ref,"mood",mood)
 		if wanted(requested,"moodlets.active",person.id):facts.set_value(ref,"moodlets.active",person.moodlets.active(minute))
-		if wanted(requested,"memories",person.id):assert(facts.set_collection(ref,"memories",person.memories.find()))
 		if wanted(requested,"activity",person.id):facts.set_value(ref,"activity",preload("res://scripts/resident_activity.gd").Type.keys()[person.activity])
 		if wanted(requested,"need.value",person.id):
 			var needs=preload("res://scripts/need_type.gd").Type
@@ -57,7 +54,7 @@ static func snapshot_schema() -> Dictionary:
 		"need.value":["number","string"], "skill.xp":["number","string"], "activity":["string","none"], "presence":["collection","none"],
 		"mood": ["number", "none"], "traits": ["array", "none"], "opinion": ["number", "entity"],
 		"skill.rank": ["number", "string"], "skill.name": ["string", "string"],
-		"moodlets.active": ["array", "none"], "memories": ["collection", "none"],
+		"moodlets.active": ["array", "none"],
 		"link.level": ["number", "entity"], "link.normal_transition_ready": ["bool", "entity"],
 		"link.revision": ["number", "entity"],
 		"link.counts": ["record", "none"],

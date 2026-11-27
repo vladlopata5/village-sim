@@ -26,13 +26,13 @@ func fixture() -> Dictionary:
 	var f: Dictionary={"registry":Registry.new(),"clock":Clock.new(),"processor":Processor.new(),"a":Person.new("a","Иван",25),"b":Person.new("b","Анна",22),"messages":[]}
 	root.add_child(f.clock);f.clock.set_process(false);f.clock.total_minutes=600
 	f.b.grammatical_gender=preload("res://scripts/trait_type.gd").GrammaticalGender.FEMININE
-	for person in [f.a,f.b]:f.registry.register_resident(person);person.bind_result_clock(f.clock);person.moodlets.bind_clock(f.clock);person.memories.bind_clock(f.clock)
+	for person in [f.a,f.b]:f.registry.register_resident(person);person.bind_result_clock(f.clock);person.moodlets.bind_clock(f.clock)
 	f.processor.setup(f.registry,f.clock);f.processor.rng.seed=42
 	f.processor.resident_message.connect(func(id,name,text):f.messages.append([id,name,text]))
 	return f
 func cleanup(f: Dictionary) -> void:
 	for person in [f.a,f.b]:
-		for store in [person.moodlets,person.memories]:
+		for store in [person.moodlets]:
 			for connection in store.changed.get_connections():store.changed.disconnect(connection.callable)
 		for connection in person.skill_raised.get_connections():person.skill_raised.disconnect(connection.callable)
 	for connection in f.processor.resident_message.get_connections():f.processor.resident_message.disconnect(connection.callable)
@@ -44,8 +44,8 @@ func definition(id: String="background",weight: float=1.0) -> Dictionary:
 	return {"id":id,"trigger":"meal.completed","weight":weight,"conditions":[],"effects":[],"chat":{"speaker":"actor","text":"{actor.gender:Я поговорил|Я поговорила} {other.with}."}}
 func mood(owner_role: String="actor",type: String="sample") -> Dictionary:
 	return {"op":"moodlet.add","owner":owner_role,"definition":type,"duration_minutes":120,"modifiers":[{"channel":"mood.offset","value":10}],"context":{"display_name":"Тест"}}
-func memory() -> Dictionary:
-	return {"op":"memory.add","owner":"other","target":"actor","kind":"sample_memory","topic":"test","text":"Я запомнила {actor.name:acc}.","strength":20,"tags":["test"]}
+
+
 func run() -> void:
 	admission()
 	candidates_and_conditions()
@@ -88,17 +88,17 @@ func candidates_and_conditions() -> void:
 		check(f.processor.handle(fact(f),1.0,[],[first,last]).definition_id==("first" if draw<.25 else "last"),"Weighted selection follows the exact native RNG draw")
 	cleanup(f)
 func mandatory_effects() -> void:
-	var f:=fixture();var event:=definition();event.effects=[mood(),memory()]
+	var f:=fixture();var event:=definition();event.effects=[mood(),mood("other","second")]
 	var order: Array=[]
 	f.a.moodlets.changed.connect(func(_id):
-		check(f.b.memories.size()==1 and f.a.mood==60,"First notice already sees all silent writes")
+		check(f.b.moodlets.size()==1 and f.a.mood==60,"First notice already sees all silent writes")
 		order.append("moodlet"))
-	f.b.memories.changed.connect(func(_id):order.append("memory"))
+	f.b.moodlets.changed.connect(func(_id):order.append("second"))
 	f.processor.resident_message.connect(func(_id,_name,_text):order.append("chat"))
 	var result: Dictionary=f.processor.handle(fact(f),1.0,[],[event])
-	check(result.status=="completed" and f.a.moodlets.size()==1 and f.b.memories.size()==1,"Every selected effect is guaranteed without separate rolls")
-	check(order==["moodlet","memory","chat"] and f.messages==[["a","Иван","Я поговорил с Анной."]],"One mandatory resident chat after all committed notifications")
-	check(f.a.moodlets.get_entry("sample").expires_at_minute==720 and f.b.memories.find()[0].text=="Я запомнила Ивана.","Existing store deadlines and Russian renderer are reused")
+	check(result.status=="completed" and f.a.moodlets.size()==1 and f.b.moodlets.size()==1,"Every selected effect is guaranteed without separate rolls")
+	check(order==["moodlet","second","chat"] and f.messages==[["a","Иван","Я поговорил с Анной."]],"One mandatory resident chat after all committed notifications")
+	check(f.a.moodlets.get_entry("sample").expires_at_minute==720 and f.b.moodlets.get_entry("second").expires_at_minute==720,"Existing store deadlines and Russian renderer are reused")
 	cleanup(f)
 	f=fixture();event=definition();event.effects=[mood()]
 	f.a.moodlets.changed.connect(func(_id):f.registry.unregister_resident(f.a.id))

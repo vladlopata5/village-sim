@@ -31,6 +31,24 @@ func _run() -> void:
 		if definition.effects.is_empty() and definition.get("effect_groups", []).is_empty() and definition.get("exclusive_groups", []).is_empty(): chronicle_only.append(definition.id)
 	chronicle_only.sort()
 	check(chronicle_only == ["social.character_contrast", "social.old_grudge"], "Two chronicle-only definitions are reported, not automatically replaced or enabled")
+	var schema: Dictionary=PairFacts.snapshot_schema()
+	check(not schema.has("memories"),"Resident projection no longer advertises the retired fact")
+	for operation in ["memory.add","memory.reinforce"]:
+		for enabled in [false,true]:
+			var archived: Dictionary=preload("res://tests/event_test_setup.gd").definition("retired.api","skill.raised")
+			archived.enabled=enabled;archived.effects=[{"op":operation,"owner":{"role":"actor"},"chance":0}]
+			check(not service.catalog.load_data({"definitions":[archived]},service.facts),"Removed operations cannot be loaded even in the disabled archive")
+		var day_definition: Dictionary={"id":"retired.api","trigger":"meal.completed","effects":[{"op":operation,"owner":"actor"}],"chat":{"speaker":"actor","text":"Тест"}}
+		check(not preload("res://scripts/day_event_processor.gd").valid_definition(day_definition),"New channel also rejects removed effect types")
+		var f:=fixture();var entity: Dictionary={"kind":"resident","id":f.a.id}
+		var definition: Dictionary=definition_for(f,"personal.skill_progress");definition.effects.push_front({"op":operation,"owner":{"role":"actor"},"chance":0})
+		var input: Dictionary={"status":"selected","selected":definition,"roles":{"actor":entity},"bindings":{},"main":entity}
+		var result: Dictionary=f.service.executor.execute(input,{"occurrence_id":"unsupported/"+operation,"actor":entity},635,f.a)
+		check(result.status=="unsupported_effect" and f.a.moodlets.size()==0 and f.service.chronicle.size()==0,"Bypassing the loader still cannot partially apply a removed operation")
+		cleanup(f)
+	var condition: Dictionary=preload("res://tests/event_test_setup.gd").definition("retired.fact","skill.raised")
+	condition.when={"exists":{"from":{"fact":[{"role":"actor"},"memories"]},"as":"entry","where":true}}
+	check(not service.catalog.load_data({"definitions":[condition]},service.facts),"Removed resident fact cannot be used by a condition")
 	service.free()
 	print("Catalog without memories: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))

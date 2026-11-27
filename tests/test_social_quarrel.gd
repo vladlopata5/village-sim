@@ -26,7 +26,7 @@ func conditions_and_contexts() -> void:
 				var result := fire(f, context)
 				var expected: bool = mood <= 20 and reactions == [0,0]
 				check((result.status == "completed") == expected, "Quarrel conditions mood/context/reactions: " + str([mood,context,reactions]))
-				check(f.service.chronicle.size() == int(expected) and f.a.memories.size() == 0 and f.b.memories.size() == 0, "Exactly one world entry, no private duplicate")
+				check(f.service.chronicle.size() == int(expected), "Exactly one world entry, no private duplicate")
 				check(f.a.mood == mood and not f.service.last_occurrence().payload.has("mood"), "Real mood is read without mutation or changing social.resolved")
 				check(PairFacts.snapshot(f.a,f.b,635).read({"kind":"resident","id":"a"},"mood").value == mood, "Mood fact is a real snapshot")
 				cleanup(f)
@@ -45,7 +45,7 @@ func outcomes_and_grammar() -> void:
 			check(fire(f).status == "completed", "Every combination is a successful event")
 			var angry: bool = anger_roll < 0.4
 			check(f.service.chronicle.size() == 1 and f.service.chronicle.entries()[0].text == "Иван поссорился с Анной.", "Mandatory objective grammatical chronicle")
-			check(f.a.memories.size() == 0 and f.a.moodlets.find({"type":"angry"}).size() == int(angry) and messages.size() == int(angry), "No memory / preserved shared40% moodlet and message")
+			check(f.a.moodlets.find({"type":"angry"}).size() == int(angry) and messages.size() == int(angry), "No memory / preserved shared40% moodlet and message")
 			check(f.service.executor.rng.draws == 1 + int(angry), "One group draw; text choice only on success")
 			if angry:
 				check(f.a.moodlets.get_entry("angry").expires_at_minute == 755 and f.a.moodlets.get_entry("angry").modifiers.is_empty(), "Standard inert angry120")
@@ -83,10 +83,9 @@ func atomic_refusals() -> void:
 				if n == 1: f.control.unregister_resident("b")
 		var notices: Array = []
 		f.service.chronicle.changed.connect(func(_id): notices.append("history"))
-		f.a.memories.changed.connect(func(_id): notices.append("memory"))
 		f.a.moodlets.changed.connect(func(_id): notices.append("moodlet"))
 		f.service.resident_message.connect(func(_id,_name,_text): notices.append("chat"))
-		check(fire(f).status != "completed" and f.service.chronicle.size() == 0 and f.a.memories.size() == 0 and f.a.moodlets.find({"type":"angry"}).is_empty() and notices.is_empty(), "No partial state or notices: " + scenario)
+		check(fire(f).status != "completed" and f.service.chronicle.size() == 0 and f.a.moodlets.find({"type":"angry"}).is_empty() and notices.is_empty(), "No partial state or notices: " + scenario)
 		check(f.service.cooldown_history().is_empty(), "Failed event has no cooldown")
 		cleanup(f)
 

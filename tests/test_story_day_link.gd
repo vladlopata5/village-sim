@@ -27,7 +27,7 @@ func fixture() -> Dictionary:
 		f.registry.register_resident(person)
 		person.bind_result_clock(f.clock)
 		person.moodlets.bind_clock(f.clock)
-		person.memories.bind_clock(f.clock)
+
 	f.processor.setup(f.registry, f.clock)
 	f.processor.resident_message.connect(func(id, name, text): f.messages.append([id, name, text]))
 	f["background"] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
@@ -171,7 +171,7 @@ func ended_and_atomic() -> void:
 	var atomic_fixture := fixture()
 	launch(atomic_fixture, [story_definition()])
 	var event := story_event()
-	event.effects = [mood(), memory()]
+	event.effects = [mood(), mood("other","second")]
 	atomic_fixture.catalog.configure([event])
 	var store := CallbackStore.new("a")
 	atomic_fixture.a.moodlets = store
@@ -181,7 +181,7 @@ func ended_and_atomic() -> void:
 		atomic_fixture.a.remove_trait(Trait.GLUTTON)
 		atomic_fixture.director.process_night()
 	var outcome := handle_link(atomic_fixture, social_fact(atomic_fixture))
-	check(outcome.status == "prepare_failed" and atomic_fixture.a.moodlets.size() == 0 and atomic_fixture.b.memories.size() == 0 and atomic_fixture.messages.is_empty(), "Final story validation preserves all-or-nothing effects and suppresses chat when the story ended during preparation")
+	check(outcome.status == "prepare_failed" and atomic_fixture.a.moodlets.size() == 0 and atomic_fixture.messages.is_empty(), "Final story validation preserves all-or-nothing effects and suppresses chat when the story ended during preparation")
 	cleanup(atomic_fixture)
 	var refused_fixture := fixture()
 	launch(refused_fixture, [story_definition()])

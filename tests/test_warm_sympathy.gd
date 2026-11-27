@@ -24,18 +24,17 @@ func outcomes() -> void:
 			check(fire(f).status=="completed" and f.service.chronicle.size()==1,"Every new outcome has exactly one chronicle")
 			for side in 2:
 				var person: RefCounted=f.a if side==0 else f.b
-				var records: Array=person.memories.find()
-				check(records.is_empty(),"No personal record is created")
+
 				check(person.mood==(60 if bits&2 else 50) and person.moodlets.size()==int(bool(bits&2)),"Shared company effect remains unchanged")
 			check(messages.size()==int(bool(bits&1)),"One optional chat message")
 			if bits&1:check(messages[0]==["a" if sender==0 else "b","Со Степаном приятно проводить время!" if sender==0 else "С Анной приятно проводить время!"],"Correct sender/partner orientation")
 			var token: String=f.service.last_occurrence().occurrence_id;var draws: int=f.service.executor.rng.draws
-			var memories: Array=f.a.memories.find();f.clock.total_minutes+=10
+			f.clock.total_minutes+=10
 			f.service.replay(token);f.service.executor.execute({},f.service.last_occurrence(),645,f.a);f.service.executor.publish(token)
-			check(f.service.executor.rng.draws==draws and f.a.memories.find()==memories and messages.size()==int(bool(bits&1)),"Replay cannot change entries or repeat consequences")
+			check(f.service.executor.rng.draws==draws and messages.size()==int(bool(bits&1)),"Replay cannot change entries or repeat consequences")
 			cleanup(f)
 	var exact:=sympathy_fixture();exact.service.executor.rng.values=[0,0,.25,.5]
-	check(fire(exact).status=="completed" and exact.a.memories.size()==0 and exact.b.memories.size()==0 and exact.a.mood==50,"Exact25/50-percent boundaries fail")
+	check(fire(exact).status=="completed" and exact.a.mood==50,"Exact25/50-percent boundaries fail")
 	cleanup(exact)
 
 func formulations() -> void:
@@ -67,12 +66,12 @@ func probability_sample() -> void:
 
 func symmetric_cooldown() -> void:
 	var f := sympathy_fixture(); var observations: Array = []
-	f.a.moodlets.changed.connect(func(_entry_id): observations.append({"history":f.service.cooldown_history(), "moods":[f.a.mood,f.b.mood], "diaries":[f.a.memories.find().size(),f.b.memories.find().size()], "memories":[f.a.memories.size(),f.b.memories.size()]}))
+	f.a.moodlets.changed.connect(func(_entry_id): observations.append({"history":f.service.cooldown_history(), "moods":[f.a.mood,f.b.mood]}))
 	check(fire(f).status == "completed", "First pair event succeeds")
 	var history: Dictionary = f.service.cooldown_history()
 	check(history.size() == 2 and history.values() == [635, 635], "Both directed records committed with the same minute")
-	check(observations.size() == 1 and observations[0].history == history and observations[0].moods == [60.0,60.0] and observations[0].diaries == [0,0] and observations[0].memories == [0,0], "Both cooldowns and all consequences exist before any publication")
-	check(f.a.mood == 60 and f.b.mood == 60 and f.a.memories.size() == 0 and f.b.memories.size() == 0, "Both residents receive the committed transaction")
+	check(observations.size() == 1 and observations[0].history == history and observations[0].moods == [60.0,60.0], "Both cooldowns and all consequences exist before any publication")
+	check(f.a.mood == 60 and f.b.mood == 60, "Both residents receive the committed transaction")
 	var result: RefCounted = f.social.resolve(f.b, f.a, SocialResult.Context.WORK)
 	check(f.service.replay(result.confirmed_context().occurrence_id).status == "no_match", "Swapping roles cannot bypass cooldown")
 	f.clock.total_minutes = 874; check(fire(f).status == "no_match", "239 minutes remains blocked")

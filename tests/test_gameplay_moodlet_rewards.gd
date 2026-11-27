@@ -98,7 +98,7 @@ func meals_without_narration() -> void:
 		begin(world,80);world.game_time.advance(30)
 		var entry: Dictionary=actor.data.moodlets.get_entry("well_fed")
 		check(entry.created_minute==450 and entry.expires_at_minute==570 and not entry.context.has("_event") and notices==["well_fed"],"Actual successful meal guarantees one bonus independent of narration: "+mode)
-		check(actor.data.memories.size()==0 and actor.data.moodlets.need_growth_factors(450)[0]==0.5,"Failed/absent narration cannot veto hunger modifier: "+mode)
+		check(actor.data.moodlets.need_growth_factors(450)[0]==0.5,"Failed/absent narration cannot veto hunger modifier: "+mode)
 		actor.needs._finish();check(actor.data.moodlets.get_entry("well_fed")==entry and notices==["well_fed"],"Repeated finish cannot refresh the same completion: "+mode)
 		world.free()
 func meal_departures() -> void:

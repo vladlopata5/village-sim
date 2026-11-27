@@ -109,7 +109,7 @@ func outcomes_and_replay() -> void:
 					var person: RefCounted = f.a if side == 0 else f.b
 					var target: RefCounted = f.b if side == 0 else f.a
 					var present: bool = combination in [0, 8] and bool(mask & (1 << side))
-					check(person.memories.size() == 0 and person.moodlets.size() == int(present), "Independent 50-percent moodlets are retained without memories")
+					check(person.moodlets.size() == int(present), "Independent 50-percent moodlets are retained without memories")
 					if present:
 						var entry: Dictionary = person.moodlets.find()[0]
 						check(entry.type == ("pleasant_company" if combination == 0 else "irritation") and entry.target.id == target.id and entry.expires_at_minute == 755 and entry.modifiers == [{"channel":"mood.offset", "value":10.0 if combination == 0 else -10.0}], "Original moodlet owner, target, duration and value remain exact")
@@ -128,16 +128,16 @@ func atomic_records() -> void:
 				var failed_fixture:=story(context_index,combination)
 				var refusing:=RejectingStore.new("b");refusing.reject_after=1 if late else 0;failed_fixture.b.moodlets=refusing
 				var notices: Array=[];var messages: Array=[]
-				for store in [failed_fixture.a.memories,failed_fixture.b.memories,failed_fixture.a.moodlets,failed_fixture.b.moodlets]:store.changed.connect(func(id):notices.append(id))
+				for store in [failed_fixture.a.moodlets,failed_fixture.b.moodlets]:store.changed.connect(func(id):notices.append(id))
 				failed_fixture.service.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
 				check(fire_story(failed_fixture,context_index).status=="prepare_failed" and notices.is_empty() and messages.is_empty() and failed_fixture.service.chronicle.size()==0,"Early/late store refusal prevents chat, world history and every private effect")
-				check(failed_fixture.a.memories.size()+failed_fixture.b.memories.size()+failed_fixture.a.moodlets.size()+failed_fixture.b.moodlets.size()==0,"A failed paired moodlet never leaves an orphan memory on either side")
+				check(failed_fixture.a.moodlets.size()+failed_fixture.b.moodlets.size()==0,"A failed paired moodlet never leaves an orphan memory on either side")
 				cleanup(failed_fixture)
 			var f:=story(context_index,combination)
 			var observations: Array=[]
 			f.a.moodlets.changed.connect(func(_id):
-				observations.append([f.a.memories.size(),f.b.memories.size(),f.a.moodlets.size(),f.b.moodlets.size(),f.service.chronicle.size(),f.service.completed_events().size()]))
-			check(fire_story(f,context_index).status=="completed" and observations==[[0,0,1,1,1,1]],"Callbacks observe the entire transaction, including both sides")
+				observations.append([f.a.moodlets.size(),f.b.moodlets.size(),f.service.chronicle.size(),f.service.completed_events().size()]))
+			check(fire_story(f,context_index).status=="completed" and observations==[[1,1,1,1]],"Callbacks observe the entire transaction, including both sides")
 			var first_minute: int=f.clock.total_minutes
 			f.clock.total_minutes+=1
 			f.service.executor.rng=SequenceRng.new()

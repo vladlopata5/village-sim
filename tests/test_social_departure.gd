@@ -88,7 +88,7 @@ func reproduce() -> void:
 
 func snapshot(world: Node, a: RefCounted, b: RefCounted) -> Array:
 	return [a.get_opinion(b.id), b.get_opinion(a.id), world.player_control.social_links.get_link(a, b),
-		a.memories.find(), b.memories.find(), a.moodlets.active(world.game_time.total_minutes),
+		a.moodlets.active(world.game_time.total_minutes),
 		b.moodlets.active(world.game_time.total_minutes), world.game_events.completed_events(), world.game_events.last_occurrence()]
 
 func approach(departing: int) -> void:
@@ -178,7 +178,7 @@ func reentrant_opinions() -> void:
 	check(world.social_events.resolve(a, b, Social.Context.CONVERSATION) == null and observed == [[-1, -1]] and nested == [null, null],
 		"Opinion callback sees both committed directions, and cannot resolve another contact during departure")
 	check(a.get_opinion(b.id) == -1 and b.get_opinion(a.id) == -1 and published.is_empty()
-		and world.game_events.completed_events() == before[7] and world.game_events.last_occurrence() == before[8],
+		and world.game_events.completed_events() == before[5] and world.game_events.last_occurrence() == before[6],
 		"A committed pair keeps both values but invalidates its pending follow-up")
 	world.free()
 	await process_frame

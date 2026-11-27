@@ -24,21 +24,16 @@ func inventory() -> void:
 				check(not has_link_effect(definition),"No active production definition can change a link")
 			else:
 				disabled.append(definition.id)
-				check(has_link_effect(definition),"Only the former transitions are disabled")
+				if definition.id in DISABLED_TRANSITIONS:check(has_link_effect(definition),"Archived level transition remains explicit")
 	disabled.sort()
-	var expected: Array=DISABLED_TRANSITIONS.duplicate();expected.sort()
-	check(disabled==expected and active==41 and f.service.catalog.definition_count==49,"Exactly eight disabled stories; other 41 stay active")
+	var expected: Array=DISABLED_TRANSITIONS+["social.old_grudge","social.work_business_chat","social.work_useful_hint","social.work_extra_questions","social.work_ill_timed_joke","social.work_in_the_way","social.meal_funny_story","social.meal_quiet_lunch","social.meal_awkward_question","social.meal_failed_joke","social.meal_bad_manners"];expected.sort()
+	check(disabled==expected and active==30 and f.service.catalog.definition_count==49,"All nineteen archived definitions remain disabled; thirty remain active")
 	cleanup(f)
 
 func seed_link(f: Dictionary, level: int) -> void:
 	var links: RefCounted=f.control.social_links
 	if level!=0:check(links.commit_transition(links.prepare_transition(f.a,f.b,level,0,true),0),"Programmatic fixture transition")
 	f.clock.total_minutes=LINK_COOLDOWN+635
-	for person in [f.a,f.b]:person.memories.advance(f.clock.total_minutes)
-	for person in [f.a,f.b]:
-		var target: RefCounted=f.b if person==f.a else f.a
-		for tag in ["positive","negative"]:
-			check(person.memories.add({"id":tag,"type":"prior_interaction","topic":"social","text":"Прежняя встреча","tags":["social",tag],"target":{"kind":"resident","id":target.id},"strength":100,"created_minute":f.clock.total_minutes-1,"source_occurrence_id":"previous/"+tag,"provenance":{"kind":"experienced"}}),"Strong prior memories do not reactivate a disabled event")
 
 func verify_disabled(id: String, level: int, opinion: int) -> void:
 	for context in LEGACY_STORY_CONTEXTS:
@@ -70,7 +65,7 @@ func verify_disabled(id: String, level: int, opinion: int) -> void:
 					f.service._on_social_committed(result)
 					check(f.service.replay(occurrence.occurrence_id).duplicate and [f.a.get_opinion("b"),f.b.get_opinion("a")]==opinions and f.social.rng.cursor==draws,"Duplicate notification never reapplies a contact")
 			check(f.service.completed_events().is_empty() and f.service.cooldown_history().is_empty() and f.service.chronicle.size()==0 and notices.is_empty(),"Disabled story has no narrative/cooldown consequences "+id)
-			check(f.a.memories.size()==2 and f.b.memories.size()==2 and f.a.moodlets.size()==0 and f.b.moodlets.size()==0,"Disabled story adds no memory or moodlet "+id)
+			check(f.a.moodlets.size()==0 and f.b.moodlets.size()==0,"Disabled story adds no memory or moodlet "+id)
 			cleanup(f)
 
 func full_catalog_contacts() -> void:

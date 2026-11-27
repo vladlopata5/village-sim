@@ -65,7 +65,7 @@ func schema(key: String) -> Dictionary:
 
 func include_entity_registry(registry: RefCounted) -> void:
 	# Personal triggers can bind another registered participant without copying
-	# their needs/memories or enumerating resident controllers.
+	# their needs or enumerating resident controllers.
 	_entities.merge(registry._entities.duplicate(), false)
 
 func register_entity(entity: Dictionary, active: bool = true) -> bool:

@@ -3,7 +3,6 @@ const Def = preload("res://scripts/building_definition.gd")
 const Types = preload("res://scripts/building_type.gd").Type
 const P = preload("res://scripts/resident_profession.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
-const Journal = preload("res://tests/journal_test_setup.gd")
 const OUT = "C:/Users/SW/Documents/Codex/outputs/ui-e2-info-panel/"
 var checks := 0
 var failures := 0
@@ -58,7 +57,6 @@ func run() -> void:
 	var b=world.residents[1]
 	a.set_opinion(StringName(b.id),24)
 	b.set_opinion(StringName(a.id),-12)
-	for n in range(12): Journal.add(a,"Запись текущего дня %d: тест длинного настоящего дневника жителя" % n,420+n)
 	var home_result: Dictionary=world.debug_spawn.spawn_building(Vector3(-15,0,15),Def.for_type(Types.HOME))
 	var saw_result: Dictionary=world.debug_spawn.spawn_building(Vector3(-15,0,-14),Def.for_type(Types.SAWMILL))
 	var store_result: Dictionary=world.debug_spawn.spawn_building(Vector3(29,0,-15),Def.for_type(Types.STORAGE))
@@ -104,11 +102,10 @@ func run() -> void:
 			check(panel.active_tab==tab,"Actual tab GUI click: "+String(tab))
 			await capture(world,prefix+"resident_"+String(tab),rendered)
 		panel.select_tab(&"bio")
-		world.resident_card_view().get_node("%DiaryToggle").button_pressed=true
 		await process_frame
 		var scroll: ScrollContainer=world.resident_card_view().get_node("%Scroll")
 		scroll.scroll_vertical=1000
-		await capture(world,prefix+"diary_scrolled",rendered)
+		await capture(world,prefix+"bio_scrolled",rendered)
 		var wheel:=InputEventMouseButton.new()
 		wheel.button_index=MOUSE_BUTTON_WHEEL_UP
 		wheel.pressed=true

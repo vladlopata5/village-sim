@@ -1,5 +1,5 @@
 extends RefCounted
-## One presentation path for diaries and speech. No writes or gameplay callbacks.
+## One presentation path for chronicles and speech. No writes or gameplay callbacks.
 const Facts = preload("res://scripts/event_facts.gd")
 const Grammar = preload("res://scripts/event_russian_grammar.gd")
 static var _pattern: RegEx

@@ -85,11 +85,8 @@ func maintenance_and_departure() -> void:
 	test_story.start_conditions.append({"role": "actor", "field": "mood", "op": "eq", "value": mood})
 	check(world.story_director.configure([test_story]), "Only the test injects a small non-production definition")
 	world.story_director.rng.seed = _lead_seed(world.residents.size(), world.residents.size() - 1)
-	check(actor.data.memories.add({"id": "night-test", "type": "test", "topic": "test", "text": "Тест ночного обслуживания", "strength": 30, "created_minute": 1379, "source_occurrence_id": "test/night", "tags": [], "provenance": {"kind": "experienced"}}), "A normal memory is prepared for existing nightly decay")
 	check(actor.data.moodlets.add({"id": "expires", "type": "expires", "created_minute": 1379, "expires_at_minute": 1380, "source_occurrence_id": "test/moodlet", "modifiers": [{"channel": "mood.offset", "value": 10}, {"channel": "need_growth_rate", "need": "hunger", "multiplier": 0.5}]}), "A normal modifier expires exactly at the boundary")
 	var order: Array = []
-	actor.data.memories.changed.connect(func(id):
-		if id == "night-test": order.append("memory"))
 	actor.data.moodlets.changed.connect(func(id):
 		if id == "expires": order.append("moodlet"))
 	actor.data.get_need(0).changed.connect(func(): order.append("need"))
@@ -103,8 +100,8 @@ func maintenance_and_departure() -> void:
 	var contacts: int = world.social_contacts.operation_statistics.contacts
 	world.game_time.debug_skip_minutes(1)
 	print("NIGHT_MAINTENANCE_ORDER ", JSON.stringify(order))
-	check(order == ["memory", "moodlet", "need", "minute_done", "director"], "Existing memory -> moodlet -> need updates finish before the director phase callback")
-	check(actor.data.memories.get_entry("night-test").strength == 25 and actor.data.moodlets.size() == 0 and actor.data.hunger == 11, "Night maintenance and the exact-minute normal hunger rate remain intact")
+	check(order == ["moodlet", "need", "minute_done", "director"], "Existing moodlet -> need updates finish before the director phase callback")
+	check(actor.data.moodlets.size() == 0 and actor.data.hunger == 11, "Night maintenance and the exact-minute normal hunger rate remain intact")
 	check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].roles.actor.instance == actor.data.get_instance_id(), "Story conditions see the updated need and expired mood bonus")
 	check(world.day_events.rng.state == day_rng and world.social_contacts.operation_statistics.contacts == contacts, "The night pass neither consumes daytime RNG nor creates another social contact")
 	check("finished=0 started=1 active=1" in processed(lines)[0], "Existing logger reports the confirmed pass results")

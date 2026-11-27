@@ -6,7 +6,6 @@ const P = preload("res://scripts/resident_profession.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
 const Need = preload("res://scripts/need_type.gd").Type
 const Skill = preload("res://scripts/skill_type.gd").Type
-const Journal = preload("res://tests/journal_test_setup.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: call_deferred("run")
@@ -69,18 +68,9 @@ func run() -> void:
 	check(resident.skills_label.text.contains("Строительство: Новичок") and not resident.skills_label.text.contains("XP"),"Skill signal updates rank-only presentation")
 	resident.get_node("%SkillsToggle").button_pressed=true
 	check(resident.skills_label.visible,"Skills foldout operates")
-	var prior_diary_count: int=a.memories.find().size()
-	world.game_time.total_minutes=1500
-	world.game_time.minute_changed.emit(1500)
-	Journal.add(a,"Старый ключевой факт",360)
-	Journal.add(a,"Сегодняшняя запись",1490)
-	var diary: Label=resident.get_node("%Diary")
-	check(diary.text.contains("Сегодняшняя запись") and diary.text.contains("Старый ключевой факт") and a.memories.find().size()==prior_diary_count+2,"Diary filters current day without deleting old KEY or changing retention")
-	resident.get_node("%DiaryToggle").button_pressed=true
-	check(diary.visible,"Diary foldout operates")
-	world.game_time.total_minutes=2880
-	world.game_time.minute_changed.emit(2880)
-	check(panel.day_summary.text=="День 3 · Весна" and diary.text.contains("Сегодняшняя запись"),"Midnight changes day and diary empty state")
+	check(resident.find_child("Diary",true,false)==null and resident.find_child("DiaryToggle",true,false)==null,"Personal diary controls are absent")
+	world.game_time.total_minutes=2880;world.game_time.minute_changed.emit(2880)
+	check(panel.day_summary.text=="День 3 · Весна","Midnight still updates the day header")
 	var old_connections: int=a.relationship_changed.get_connections().size()
 	selection.select(b)
 	check(a.relationship_changed.get_connections().size()==old_connections-1 and not a.get_need(Need.HUNGER).changed.is_connected(resident._refresh),"Old relationship/need subscriptions disconnected")

@@ -138,7 +138,6 @@ func independent_result() -> void:
 	f.contacts.operation_rng=rolls
 	f.contacts.submit_operation(actor,RefCounted.new(),"LEISURE")
 	check(f.a.get_skill_xp(Skill.Type.CONSTRUCTION)==400 and f.service.completed_events().size()==2 and f.service.chronicle.size()==2,"Nested rank result is queued and committed independently of the operation-start lottery")
-	check(f.a.memories.find({"type":"skill_progress"}).is_empty(),"Rank chronicle survives without a retired personal record")
 	actor.free();cleanup(f)
 
 func projection() -> void:

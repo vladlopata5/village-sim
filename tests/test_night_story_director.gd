@@ -117,7 +117,7 @@ func roles_and_no_side_effects() -> void:
 	f.director.configure([story])
 	var before: Array = []
 	for person in f.people:
-		before.append([person.mood, person._skill_xp.duplicate(true), person.memories.find(), person.moodlets.find(), person._relationships.duplicate()])
+		before.append([person.mood, person._skill_xp.duplicate(true), person.moodlets.find(), person._relationships.duplicate()])
 	# Pick the only possible lead. The unconstrained second role must not steal special.
 	var probe := RandomNumberGenerator.new()
 	for value in 100:
@@ -130,7 +130,7 @@ func roles_and_no_side_effects() -> void:
 	check(active.roles.actor.id == f.people[0].id and active.roles.special.id == f.people[1].id and active.roles.any.id == f.people[2].id, "Random assignments preserve a feasible completion for the remaining roles")
 	for index in f.people.size():
 		var person: RefCounted = f.people[index]
-		check(before[index] == [person.mood, person._skill_xp.duplicate(true), person.memories.find(), person.moodlets.find(), person._relationships.duplicate()], "Director changes no gameplay data, memory or moodlets")
+		check(before[index] == [person.mood, person._skill_xp.duplicate(true), person.moodlets.find(), person._relationships.duplicate()], "Director changes no gameplay data, memory or moodlets")
 	check(f.registry.social_links.get_level(f.people[0], f.people[1]) == 0, "No link-level effects")
 	f.clock.free()
 

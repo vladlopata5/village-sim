@@ -61,9 +61,7 @@ signal assignments_changed
 var assignments: Array[Assignment] = []
 var inventory = Inventory.new() # Work cargo only.
 var equipment = preload("res://scripts/resident_equipment.gd").new()
-const MemoryStore = preload("res://scripts/memory_store.gd")
 const MoodletStore = preload("res://scripts/moodlet_store.gd")
-var memories: MemoryStore
 var moodlets: MoodletStore
 signal traits_changed
 var _traits: Array[Trait.Type] = []
@@ -150,7 +148,6 @@ func _init(unique_id: String, initial_name: String, initial_age: int, initial_pr
 	id = unique_id
 	xp_rng.seed = unique_id.hash() ^ 0x58505247
 	opinion_rng.seed = unique_id.hash() ^ 0x4F50494E # Independent of AI/social reaction RNG.
-	memories = MemoryStore.new(unique_id)
 	moodlets = MoodletStore.new(unique_id)
 	# Guaranteed state transitions run before existing UI/AI need observers.
 	for type in NeedType.Type.values():

@@ -39,7 +39,7 @@ func all_gender_forms() -> void:
 func live_text_choices() -> void:
 	for context_index in 2:
 		for combination in legacy_combinations(context_index):
-			var chats: Array=[];var chronicles: Array=[];var memories: Array=[]
+			var chats: Array=[];var chronicles: Array=[]
 			for variant in 5:
 				var f:=story(context_index,combination)
 				var owners:=owners_for(combination)
@@ -61,7 +61,7 @@ func live_text_choices() -> void:
 
 				check(f.service.executor.rng.draws==rolls.size(),"Variant selection consumes exactly the existing consequence/text draws")
 				cleanup(f)
-			check(distinct(chats)==5 and distinct(chronicles)==5 and (memories.is_empty() or distinct(memories)==5),"All five real variants appear in every applicable channel")
+			check(distinct(chats)==5 and distinct(chronicles)==5,"All five real variants appear in every applicable channel")
 
 func distinct(values: Array) -> int:
 	var unique := {}
@@ -76,7 +76,7 @@ func invalid_text_rejects_everything() -> void:
 	# Bypass loading only to test the executor's independent preparation boundary.
 	f.service.catalog._by_trigger["social.resolved"]=[definition]
 	var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
-	check(fire_story(f,0).status!="completed" and messages.is_empty() and f.service.chronicle.size()==0 and f.a.memories.size()+f.b.memories.size()+f.a.moodlets.size()+f.b.moodlets.size()==0,"Invalid unused wording cannot partially apply an event")
+	check(fire_story(f,0).status!="completed" and messages.is_empty() and f.service.chronicle.size()==0 and f.a.moodlets.size()+f.b.moodlets.size()==0,"Invalid unused wording cannot partially apply an event")
 	cleanup(f)
 
 func corrected_sentence_cases() -> void:

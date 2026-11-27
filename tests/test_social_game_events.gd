@@ -86,7 +86,7 @@ func hotheaded_result() -> void:
 	var result: RefCounted = f.social.resolve(f.a, f.b, SocialResult.Context.CONVERSATION)
 	var payload: Dictionary = result.confirmed_context().payload
 	check(payload.opinion_delta_1 == -1 and payload.applied_delta_1 == -2 and payload.opinion_after_1 == -2 and f.a.get_opinion("b") == -2 and f.b.get_opinion("a") == 1 and rounding.draws == 1, "HOTHEADED commits exactly one rounded directed change before JSON follow-up")
-	check(social_count(f) == 1 and f.a.memories.size() == 0 and f.a.moodlets.size() == 1 and f.a.memories.find().size() == 0, "Existing event effects apply once without scaling opinion again")
+	check(social_count(f) == 1 and f.a.moodlets.size() == 1, "Existing event effects apply once without scaling opinion again")
 	var event_draws: int = f.rng.draws; var effect_draws: int = f.service.executor.rng.draws
 	f.social.interaction_committed.emit(result)
 	check(social_count(f) == 1 and rounding.draws == 1 and f.rng.draws == event_draws and f.service.executor.rng.draws == effect_draws and f.a.get_opinion("b") == -2, "Duplicate event notification neither rerolls nor changes opinion")
@@ -101,7 +101,7 @@ func calm_result() -> void:
 		var payload: Dictionary = result.confirmed_context().payload
 		var expected := -1 if draw < 0.75 else 0
 		check(payload.opinion_delta_1 == -1 and payload.applied_delta_1 == expected and payload.opinion_before_1 == 0 and payload.opinion_after_1 == expected and f.a.get_opinion("b") == expected and f.b.get_opinion("a") == 1 and rounding.draws == 1, "CALM JSON context keeps zero outcome and independent reverse reaction")
-		check(social_count(f) == 1 and f.a.memories.size() == 0 and f.a.memories.find().size() == 0, "Original event conditions still use social reaction when opinion rounds to zero")
+		check(social_count(f) == 1, "Original event conditions still use social reaction when opinion rounds to zero")
 		var event_draws: int = f.rng.draws; var effect_draws: int = f.service.executor.rng.draws
 		f.social.interaction_committed.emit(result)
 		check(social_count(f) == 1 and rounding.draws == 1 and f.rng.draws == event_draws and f.service.executor.rng.draws == effect_draws and f.a.get_opinion("b") == expected, "Duplicate notification never rerolls CALM zero/nonzero outcomes")
@@ -116,7 +116,7 @@ func confirmed_results() -> void:
 		check(confirmed.trigger == "social.resolved" and confirmed.actor.id == "a" and confirmed.other.id == "b" and confirmed.minute == 635, "Confirmed identity, initiator and game minute")
 		check(confirmed.payload.interaction == SocialResult.Context.keys()[context] and confirmed.payload.reaction_1 == "NEGATIVE" and confirmed.payload.reaction_2 == "POSITIVE" and confirmed.payload.location_id == "kitchen", "Common adapter receives real result for " + str(context))
 		check(confirmed.payload.opinion_delta_1 == -1 and confirmed.payload.applied_delta_1 == -1 and f.a.get_opinion("b") == -1 and f.b.get_opinion("a") == 1, "Only legacy directional changes apply once")
-		check(social_count(f) == 1 and f.a.memories.find().size() == 0 and f.a.memories.size() == 0 and f.a.moodlets.size() == 1, "Social JSON preserves moodlets and creates no diary")
+		check(social_count(f) == 1 and f.a.moodlets.size() == 1, "Social JSON preserves moodlets and creates no diary")
 		var moodlet: Dictionary = f.a.moodlets.find()[0]
 		check(moodlet.target.id == "b" and moodlet.context.skill == "gathering" and moodlet.expires_at_minute == 755 and moodlet.modifiers.is_empty(), "JSON envy lasts 120 minutes without behavior modifiers")
 		check(f.control.population_reads == population_reads, "New pair processing does not enumerate the settlement")
@@ -124,7 +124,7 @@ func confirmed_results() -> void:
 		var draws: int = f.rng.draws; var effect_draws: int = f.service.executor.rng.draws
 		confirmed.payload.reaction_1 = "POSITIVE"
 		f.social.interaction_committed.emit(result)
-		check(social_count(f) == 1 and f.rng.draws == draws and f.service.executor.rng.draws == effect_draws and f.a.get_opinion("b") == -1 and f.a.memories.find().size() == 0, "Duplicate result neither rerolls nor reapplies legacy/new mechanics")
+		check(social_count(f) == 1 and f.rng.draws == draws and f.service.executor.rng.draws == effect_draws and f.a.get_opinion("b") == -1, "Duplicate result neither rerolls nor reapplies legacy/new mechanics")
 		check(result.confirmed_context().payload.reaction_1 == "NEGATIVE", "Read-only confirmed context remains immutable")
 		cleanup(f)
 	var bounded_fixture := fixture()
@@ -157,10 +157,10 @@ func conditions() -> void:
 		if scenario == "chance_zero": f.service.selector.set_chance("social.resolved", 0)
 		if scenario == "empty_catalog": load_content(f, {"definitions": []})
 		if scenario == "inactive_other": f.control.unregister_resident("b")
-		var diaries: int = f.a.memories.find().size(); var memories: int = f.a.memories.size(); var moods: int = f.a.moodlets.size()
+		var moods: int = f.a.moodlets.size()
 		var before: int = f.a.get_opinion("b")
 		var result: RefCounted = f.social.resolve(f.a, f.b, SocialResult.Context.CONVERSATION)
-		check(social_count(f) == 0 and f.a.memories.find().size() == diaries and f.a.memories.size() == memories and f.a.moodlets.size() == moods, "No extra event for " + scenario)
+		check(social_count(f) == 0 and f.a.moodlets.size() == moods, "No extra event for " + scenario)
 		check(f.a.get_opinion("b") == clampi(before + result.opinion_delta_1, -25, 25), "Legacy result still applies when follow-up fails: " + scenario)
 		cleanup(f)
 	# New pride replaces the old skill context, still yielding one event ticket.
@@ -169,19 +169,18 @@ func conditions() -> void:
 	var context: Dictionary = multiple.service.last_occurrence()
 	var selection: Dictionary = multiple.service.selector.run(context)
 	check(selection.duplicate and selection.eligible == ["social.success_envy"] and selection.definitions_checked == 1 and multiple.b.moodlets.size() == 1 and selection.bindings.skill == "construction", "Latest pride supplies one skill context and one event ticket")
-	check(multiple.a.memories.size() == 0 and multiple.a.moodlets.find()[0].context.skill == selection.bindings.skill and multiple.b.moodlets.get_entry(selection.bindings.success.id).context.skill == selection.bindings.skill, "Chosen fact and consequence refer to the same pride skill")
+	check(multiple.a.moodlets.find()[0].context.skill == selection.bindings.skill and multiple.b.moodlets.get_entry(selection.bindings.success.id).context.skill == selection.bindings.skill, "Chosen fact and consequence refer to the same pride skill")
 	cleanup(multiple)
 
 func facts_and_reverse_main() -> void:
 	var f := fixture(); prime(f)
 	f.a.add_trait(Traits.Type.LAZY); f.a.set_opinion("b", 7); f.b.set_opinion("a", -4)
-	check(f.b.memories.add({"id":"projection", "type":"test", "topic":"test", "text":"Проекция", "strength":30, "created_minute":635, "source_occurrence_id":"test", "provenance":{"kind":"experienced"}}), "Explicit test record for the retained projection API")
 	var facts: RefCounted = PairFacts.snapshot(f.a, f.b, 635)
 	var a := {"kind": "resident", "id": "a"}; var b := {"kind": "resident", "id": "b"}
 	check(facts.read(a, "traits").value == ["lazy"] and facts.read(a, "opinion", b).value == 7 and facts.read(b, "opinion", a).value == -4, "Current traits and directed opinions are read-only facts")
-	check(facts.read(b, "skill.rank", "gathering").value == Skill.Rank.NOVICE and facts.read(b, "skill.name", "gathering").value == "Собирательство" and facts.read(b, "moodlets.active").value.size() == 1 and facts.read(b, "memories").value.size() == 1, "Skills, active states and memories come from existing resident stores")
-	var read: Dictionary = facts.read(b, "memories"); read.value.page(0)[0].strength = 0
-	check(f.b.memories.find()[0].strength == 30 and facts._entities.size() == 2, "Projected values are detached; only two resident identities are present")
+	check(facts.read(b, "skill.rank", "gathering").value == Skill.Rank.NOVICE and facts.read(b, "skill.name", "gathering").value == "Собирательство" and facts.read(b, "moodlets.active").value.size() == 1, "Skills, active states come from existing resident stores")
+	var read: Dictionary = facts.read(b,"moodlets.active");read.value[0].context.skill="spoofed"
+	check(f.b.moodlets.find()[0].context.skill=="gathering" and facts._entities.size() == 2, "Projected values are detached; only two resident identities are present")
 	# A committed delta remains a fact even if an existing callback later edits opinion.
 	f.a.set_opinion("b", 0)
 	var callback := func(_other):
@@ -202,10 +201,9 @@ func facts_and_reverse_main() -> void:
 	definition.effects = swap_roles(definition.effects)
 	definition.text.chronicle = "{other.name} завидует {actor.name}: {skill_name}"
 	load_content(f, data)
-	var before: int = f.a.memories.find().size()
 	result = f.social.resolve(f.a, f.b, SocialResult.Context.MEAL)
 	check(result.confirmed_context().actor.id == "a" and f.service.replay(result.confirmed_context().occurrence_id).main.id == "b", "JSON main_role can differ from the social initiator")
-	check(f.b.memories.find().size() == 0 and f.a.memories.find().size() == before and f.b.moodlets.find()[0].target.id == "a", "Reverse story has correct diary/effect owners and targets")
+	check(f.b.moodlets.find()[0].target.id == "a", "Reverse story has correct diary/effect owners and targets")
 	cleanup(f)
 
 func swap_roles(value: Variant) -> Variant:
@@ -232,7 +230,6 @@ func compatibility_and_identity() -> void:
 		for i in 30:
 			var result: RefCounted = f.social.resolve(f.a, f.b, (i % 3) as SocialResult.Context)
 			events.append([result.roll_1, result.roll_2, result.reaction_1, result.reaction_2, result.opinion_delta_1, result.opinion_delta_2, result.confirmed_context()])
-		check(f.a.memories.find().size()==0,"Universal follow-ups never create initiator diaries")
 		traces.append([events,f.social.rng.state,f.a.get_opinion("b"),f.b.get_opinion("a")])
 		cleanup(f)
 	check(traces[0] == traces[1], "Enabled follow-up preserves exact rolls, confirmed contexts, RNG state and directed relations")
@@ -253,12 +250,11 @@ func configure_world(scene: Node) -> void:
 
 func json_facts_and_guards() -> void:
 	var f := fixture(); prime(f); f.a.add_trait(Traits.Type.LAZY)
-	check(f.b.memories.add({"id":"legacy-projection", "type":"skill_progress", "topic":"test", "text":"Тест", "strength":30, "created_minute":635, "source_occurrence_id":"test", "provenance":{"kind":"experienced"}}), "Explicit record for generic retained memory-fact validation")
 	var data := social_content(f); var definition: Dictionary = data.definitions[0]
-	definition.when = {"all": [definition.when, {"eq": [{"fact": [{"role": "actor"}, "opinion", {"role": "other"}]}, -1]}, {"exists": {"from": {"fact": [{"role": "actor"}, "traits"]}, "as": "candidate", "where": {"eq": [{"local": "candidate"}, "lazy"]}}}, {"exists": {"from": {"fact": [{"role": "other"}, "memories"]}, "as": "candidate", "where": {"eq": [{"field": [{"local": "candidate"}, "type"]}, "skill_progress"]}}}]}
+	definition.when = {"all": [definition.when, {"eq": [{"fact": [{"role": "actor"}, "opinion", {"role": "other"}]}, -1]}, {"exists": {"from": {"fact": [{"role": "actor"}, "traits"]}, "as": "candidate", "where": {"eq": [{"local": "candidate"}, "lazy"]}}}]}
 	load_content(f, data)
 	f.social.resolve(f.a, f.b, SocialResult.Context.WORK)
-	check(social_count(f) == 1, "Real JSON reads current directed opinion, traits and existing memories")
+	check(social_count(f) == 1, "Real JSON reads current directed opinion, traits")
 	cleanup(f)
 	f = fixture(); prime(f); data = social_content(f)
 	data.definitions[0].cooldown = {"minutes": 60, "scope": [{"role": "actor"}, {"role": "other"}]}
@@ -278,7 +274,7 @@ func json_facts_and_guards() -> void:
 		replacement.add_skill_xp(Skill.Type.GATHERING, 400)
 	f.social.event_resolved.connect(replace)
 	f.social.resolve(f.a, f.b, SocialResult.Context.CONVERSATION)
-	check(social_count(f) == 0 and f.a.memories.find().is_empty() and replacement.memories.find().size() == 0, "Old confirmed result cannot target a replacement data object with reused ID")
+	check(social_count(f) == 0, "Old confirmed result cannot target a replacement data object with reused ID")
 	f.social.event_resolved.disconnect(replace)
 	cleanup(f)
 	f = fixture(); prime(f)
@@ -287,17 +283,17 @@ func json_facts_and_guards() -> void:
 	f.social.event_resolved.connect(func(result): captured.append(result))
 	f.a.moodlets.changed.connect(func(_entry_id):
 		var context: Dictionary = f.service.last_occurrence()
-		snapshots.append([f.a.memories.size(), f.a.moodlets.size(), f.service.replay(context.occurrence_id).status])
+		snapshots.append([f.a.moodlets.size(), f.service.replay(context.occurrence_id).status])
 		f.social.interaction_committed.emit(captured[0]))
 	f.social.resolve(f.a, f.b, SocialResult.Context.CONVERSATION)
-	check(snapshots == [[0, 1, "completed"]] and social_count(f) == 1 and f.rng.draws == 2 and f.service.executor.rng.draws == 1, "Real social follow-up publishes complete bundle/metadata; reentrant duplicate is silent")
+	check(snapshots == [[1, "completed"]] and social_count(f) == 1 and f.rng.draws == 2 and f.service.executor.rng.draws == 1, "Real social follow-up publishes complete bundle/metadata; reentrant duplicate is silent")
 	cleanup(f)
 	f = fixture(); prime(f); data = social_content(f)
 	data.definitions[0].effects[0].duration_minutes = -1
 	load_content(f, data)
 	var failed: RefCounted = f.social.resolve(f.a, f.b, SocialResult.Context.WORK)
 	check(f.service.replay(failed.confirmed_context().occurrence_id).status == "prepare_failed" and f.a.get_opinion("b") == -1 and f.b.get_opinion("a") == 1, "Failed extra event never rolls back or duplicates committed legacy relations")
-	check(f.a.memories.find().is_empty() and f.a.memories.size() == 0 and f.a.moodlets.size() == 0 and f.service.selector.facts == f.service.facts and f.service.executor._facts == f.service.facts, "Social preparation failure leaves no partial bundle or retained pair registry")
+	check(f.a.moodlets.size() == 0 and f.service.selector.facts == f.service.facts and f.service.executor._facts == f.service.facts, "Social preparation failure leaves no partial bundle or retained pair registry")
 	cleanup(f)
 	f = fixture(); prime(f)
 	var nested := [false]; var commits: Array = []
@@ -322,7 +318,7 @@ func real_controllers() -> void:
 	check(actor.social.try_social_at(StringName(target.data.id), 8000), "Actual social controller begins conversation")
 	actor.view._process(100)
 	check(contexts.size() == 2 and contexts[0].occurrence_id != contexts[1].occurrence_id and scene.social_contacts.operation_statistics.contacts == 2, "Both confirmed conversation operations enter the common branch once")
-	check(actor.data.memories.size() == 0 and actor.data.moodlets.find({"type":"success_envy"}).size() == 1, "Actual conversation reaches universal JSON/effects")
+	check(actor.data.moodlets.find({"type":"success_envy"}).size() == 1, "Actual conversation reaches universal JSON/effects")
 	actor.social._on_minute(636)
 	check(contexts.size() == 2, "Conversation minute ticks do not create new universal triggers")
 	scene.free(); await process_frame
@@ -336,7 +332,6 @@ func real_controllers() -> void:
 	check(actor.needs.try_eat(8000) and contexts.is_empty(), "Real meal route does not trigger before paid arrival")
 	actor.view._process(100)
 	check(contexts.is_empty() and actor.needs.meal_location_id().is_empty(), "Food pickup does not pretend standing diner and kitchen worker share a meal place")
-	check(actor.data.memories.find({"type": "success_envy"}).is_empty(), "No social consequences without an actual shared place; real dining adapter is covered by test_work_meal_events")
 	scene.free(); await process_frame
 	scene = Setup.make_scene(self); configure_original_events(scene)
 	actor = scene.resident_runtimes[1]; target = scene.resident_runtimes[3]
@@ -354,7 +349,6 @@ func real_controllers() -> void:
 	check(actor.builder.request_work(), "Initiator accepts another actual builder slot")
 	preload("res://tests/handling_test_step.gd").move_domain(actor, 100)
 	check(contexts.is_empty() and scene.social_contacts.operation_statistics.started>=2, "Outdoor construction cycles enter the common mechanism without random street contacts")
-	check(actor.data.memories.find({"type":"success_envy"}).is_empty(), "A peer's pride does not fabricate an outdoor social contact")
 	scene.free(); await process_frame
 
 func configure_original_events(scene: Node) -> void:

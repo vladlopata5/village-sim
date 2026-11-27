@@ -141,7 +141,6 @@ func _minute(_minutes: int) -> void:
 	if day != _last_day:
 		_last_day = day
 		day_summary.text = "День %d · %s" % [day,clock.get_season_name()]
-		resident_details._refresh_diary()
 func _resident_removed(id: String) -> void:
 	if selection.selected_resident != null and selection.selected_resident.id == id: selection.clear()
 func _building_removed(id: StringName) -> void:

@@ -57,19 +57,19 @@ func outcomes() -> void:
 				check(messages.map(func(row):return row[0])==expected_senders,"Zero/one/two messages have independent actual senders")
 				for side in 2:
 					var person: RefCounted=f.a if side==0 else f.b;var partner: RefCounted=f.b if side==0 else f.a
-					var present:=int(bool(bits&(4<<side)));var records: Array=person.memories.find()
-					check(records.is_empty() and person.moodlets.size()==present,"The original moodlet probability remains; no personal record is added")
+					var present:=int(bool(bits&(4<<side)))
+					check(person.moodlets.size()==present,"The original moodlet probability remains; no personal record is added")
 					if present:
 						var moodlet: Dictionary=person.moodlets.get_entry("talked_out")
 						check(moodlet.expires_at_minute==755 and moodlet.target.id==partner.id and person.mood==50 and moodlet.modifiers==[{"channel":"need_growth_rate","need":"social","multiplier":.5}] and person.moodlets.need_growth_factors(635)=={Need.Type.SOCIAL:.5},"Talked-out moodlet halves only social growth for120 minutes without mood offset")
 				check(f.a.get_opinion(f.b.id)==0 and f.b.get_opinion(f.a.id)==0,"Only original social deltas in both directions")
 				var token: String=f.service.last_occurrence().occurrence_id;var draws: int=f.service.executor.rng.draws
-				var before: Array=[f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()];f.clock.total_minutes+=10
+				var before: Array=[f.a.moodlets.find(),f.b.moodlets.find()];f.clock.total_minutes+=10
 				f.service.replay(token);f.service.executor.publish(token)
-				check(f.service.executor.rng.draws==draws and [f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Duplicate occurrence never refreshes, rerolls, writes or speaks")
+				check(f.service.executor.rng.draws==draws and [f.a.moodlets.find(),f.b.moodlets.find()]==before and messages.size()==expected_senders.size() and f.service.chronicle.size()==1,"Duplicate occurrence never refreshes, rerolls, writes or speaks")
 				cleanup(f)
 	var boundary:=empty_fixture();boundary.service.executor.rng.values=[.5,.5,.3,.3]
-	check(fire(boundary).status=="completed" and boundary.a.memories.size()+boundary.b.memories.size()+boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact optional chance boundaries fail, mandatory chronicle succeeds");cleanup(boundary)
+	check(fire(boundary).status=="completed" and boundary.a.moodlets.size()+boundary.b.moodlets.size()==0,"Exact optional chance boundaries fail, mandatory chronicle succeeds");cleanup(boundary)
 
 func formulations() -> void:
 	for reverse in [false,true]:
@@ -166,14 +166,14 @@ func atomic_notifications() -> void:
 			if draw==4:f.control.unregister_resident(f.b.id)
 		if scenario=="bad_text":definition.params.chat_text[9]="{partner.name:bad_case}";f.service.catalog._by_trigger["social.resolved"]=[definition]
 		var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
-		check(fire(f).status!="completed" and f.a.memories.size()+f.b.memories.size()+f.a.moodlets.size()+f.b.moodlets.size()+f.service.chronicle.size()==0 and messages.is_empty() and f.service.cooldown_history().is_empty(),"Whole package rejected without partial effects: "+scenario)
+		check(fire(f).status!="completed" and f.a.moodlets.size()+f.b.moodlets.size()+f.service.chronicle.size()==0 and messages.is_empty() and f.service.cooldown_history().is_empty(),"Whole package rejected without partial effects: "+scenario)
 		cleanup(f)
 	var nested:=empty_fixture();var observed: Array=[]
 	nested.a.moodlets.changed.connect(func(_id):
-		observed.append([nested.a.memories.size(),nested.b.memories.size(),nested.a.moodlets.size(),nested.b.moodlets.size(),nested.service.chronicle.size(),nested.service.cooldown_history().size()])
+		observed.append([nested.a.moodlets.size(),nested.b.moodlets.size(),nested.service.chronicle.size(),nested.service.cooldown_history().size()])
 		nested.service.executor.publish(nested.service.last_occurrence().occurrence_id);nested.social.resolve(nested.b,nested.a,SocialResult.Context.MEAL))
 	fire(nested)
-	check(observed==[[0,0,1,1,1,2]] and nested.service.completed_events().size()==1,"Nested callbacks see complete data and cannot bypass cooldown");cleanup(nested)
+	check(observed==[[1,1,1,2]] and nested.service.completed_events().size()==1,"Nested callbacks see complete data and cannot bypass cooldown");cleanup(nested)
 
 func statistics() -> void:
 	var f:=empty_fixture();var definition:=definition_for(f,ID);var n:=20000
@@ -201,10 +201,10 @@ func actual_card() -> void:
 	check(scene.game_events.catalog.load_data({"definitions":[definition]},scene.game_events.facts),"Canonical service loads production definition")
 	scene.game_events.selector.set_chance("social.resolved",1);scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new();scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[50,50]
 	var a: RefCounted=scene.residents[0];var b: RefCounted=scene.residents[1];var old_mood: float=b.mood;scene.social_events.resolve(a,b,SocialResult.Context.MEAL)
-	check(scene.game_events.chronicle.size()==history_before+1 and a.memories.size()==0 and b.memories.size()==0,"Live social service retains paired moodlets without personal records")
+	check(scene.game_events.chronicle.size()==history_before+1,"Live social service retains paired moodlets without personal records")
 	scene.resident_selection.select(b);scene.game_ui.info_panel.set_expanded(true);scene.game_ui.info_panel.select_tab(&"bio");await process_frame
 	var card: Control=scene.resident_card_view()
-	check(card.moodlets_label.text.contains("Наговорился") and card.get_node("%Diary").text.contains("Сохранившихся воспоминаний нет"),"Actual card shows moodlet and empty diary")
+	check(card.moodlets_label.text.contains("Наговорился"),"Actual card shows moodlet and empty diary")
 	check(b.mood==old_mood and b.moodlets.need_growth_factors(scene.game_time.total_minutes)=={Need.Type.SOCIAL:.5},"Canonical event has no mood offset and exposes the general social growth factor")
 	check(not scene.resident_runtimes[0].moodlet_actions._unlocked("angry") and not scene.resident_runtimes[1].moodlet_actions._unlocked("angry"),"Talked-out moodlet never unlocks angry action")
 	scene.free();await process_frame
