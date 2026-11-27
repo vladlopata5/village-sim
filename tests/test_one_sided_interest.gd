@@ -49,7 +49,7 @@ func competition() -> void:
 				if reverse and context==SocialResult.Context.CONVERSATION:expected.append("social.character_contrast")
 				if context!=SocialResult.Context.WORK:expected.append(ID)
 				if not reverse:expected.append("social.success_admiration")
-				if context==SocialResult.Context.WORK:expected.append("social.work_useful_hint" if reverse else "social.work_kind_word")
+				if context==SocialResult.Context.WORK and not reverse:expected.append("social.work_kind_word")
 				expected.sort()
 				check(selection.eligible==expected,"Exact production candidates for both orientations, with old context rules intact")
 				if expected.is_empty():check(result.status=="no_match","Reverse WORK has no eligible story")
@@ -72,12 +72,10 @@ func outcomes() -> void:
 				check(messages.map(func(row):return row[0])==expected_senders,"Each reaction's chat comes from the matching resident")
 				for side in 2:
 					var person: RefCounted=f.positive if side==0 else f.neutral
-					var partner: RefCounted=f.neutral if side==0 else f.positive
 					var present:=int(bool(bits&(4<<side)));var records: Array=person.memories.find()
-					check(records.size()==present and person.moodlets.size()==present,"One roll creates BOTH memory and moodlet, or neither")
+					check(records.is_empty() and person.moodlets.size()==present,"The unchanged group roll creates only its moodlet, never a memory")
 					if present:
-						var memory: Dictionary=records[0];var moodlet: Dictionary=person.moodlets.find()[0]
-						check(memory.strength==[20,15][side] and memory.tags==["social",["positive","neutral"][side]] and memory.target.id==partner.id and memory.provenance.kind=="experienced" and not memory.permanent and memory.topic=="social" and memory.type==["pleasant_interaction","neutral_interaction"][side] and memory.provenance.kind=="experienced","Approved structured journal fields")
+						var moodlet: Dictionary=person.moodlets.find()[0]
 						check(moodlet.type==["pleasant_company","talked_out"][side] and moodlet.expires_at_minute==755 and person.mood==[60.0,50.0][side],"Actual side receives its existing moodlet for120 minutes")
 						check(person.moodlets.need_growth_factors(635)==({} if side==0 else {Need.Type.SOCIAL:.5}),"Only neutral side receives social growth factor, never positive-side moodlet")
 				check(f.positive.get_opinion(f.neutral.id)==1 and f.neutral.get_opinion(f.positive.id)==0,"Only original directed reaction deltas; no event opinion mutation")
@@ -101,7 +99,7 @@ func formulations() -> void:
 					person.resident_name="Анна" if genders&(1<<side) else "Степан"
 				var choices: Array=[index,(index+1)%10,(index+3)%10,(index+7)%10,(index+9)%10]
 				var draws: Array=[0,0,0,0]
-				for choice in choices:draws.append((choice+.1)/10.0)
+				for choice in [choices[0], choices[1], choices[4]]:draws.append((choice+.1)/10.0)
 				f.service.executor.rng.values=draws
 				var messages: Array=[];f.service.resident_message.connect(func(id,_name,text):messages.append([id,text]))
 				var definition:=definition_for(f,ID)
@@ -111,8 +109,7 @@ func formulations() -> void:
 					var values: Dictionary={"speaker":person.event_text_projection(),"partner":partner.event_text_projection()}
 					var prefix: String=["positive","neutral"][side]
 					check(messages[side]==[person.id,Renderer.render(definition.params[prefix+"_chat"][choices[side]],values).text],"Independent chat variant and speaker gender")
-					var text: String=person.memories.find()[0].text
-					check(text==Renderer.render(definition.params[prefix+"_diary"][choices[2+side]],values).text,"Independent journal variant relative to its own partner")
+					var text: String=messages[side][1]
 					check(not text.contains(" с с ") and not text.contains(" с со ") and not "{" in text,"No duplicated preposition or unresolved token")
 				var chronicle: String=f.service.chronicle.entries()[0].text
 				check(chronicle==Renderer.render(definition.text.chronicle[choices[4]],{"positive":f.positive.event_text_projection(),"neutral":f.neutral.event_text_projection()}).text,"Independent chronicle choice uses actual semantic participants")
@@ -124,8 +121,6 @@ func formulations() -> void:
 	check(Renderer.render(d.text.chronicle[1],projections).text.begins_with("Анна обнаружила удивительно интересного собеседника. Степан обнаружил"),"Each chronicle predicate follows its own participant")
 	var examples: Dictionary={"speaker":example.a.event_text_projection(),"partner":example.b.event_text_projection()}
 	check(Renderer.render(d.params.positive_chat[0],examples).text=="Вот это собеседник! Я даже не заметила, как разговор закончился.","Speaker gender differs from partner gender")
-	check(Renderer.render(d.params.neutral_diary[5],examples).text.begins_with("Со Степаном вполне можно поболтать."),"Neutral diary has one complete with-preposition")
-	check(Renderer.render(d.params.neutral_diary[2],examples).text.contains("я не уверена"),"Neutral first-person feminine form")
 	cleanup(example)
 
 func symmetric_pair() -> void:
@@ -164,19 +159,19 @@ func atomic_and_nested() -> void:
 			f.neutral.moodlets=RejectingStore.new(f.neutral.id);f.neutral.moodlets.reject_after=0 if scenario=="reject" else 1
 		if scenario=="inactive":f.service.executor.rng.on_draw=func(draw):
 			if draw==4:f.control.unregister_resident(f.neutral.id)
-		if scenario=="bad_text":definition.params.neutral_diary[9]="{partner.name:bad_case}";f.service.catalog._by_trigger["social.resolved"]=[definition]
+		if scenario=="bad_text":definition.params.neutral_chat[9]="{partner.name:bad_case}";f.service.catalog._by_trigger["social.resolved"]=[definition]
 		var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
 		check(fire(f).status!="completed","Whole transaction refused: "+scenario)
 		check(f.a.memories.size()+f.b.memories.size()+f.a.moodlets.size()+f.b.moodlets.size()+f.service.chronicle.size()==0 and messages.is_empty() and f.service.cooldown_history().is_empty(),"No partial journal, moodlets, chronicle, chat or cooldown")
 		check(f.positive.get_opinion(f.neutral.id)==1 and f.neutral.get_opinion(f.positive.id)==0,"Failed event does not roll back or duplicate already committed social reactions")
 		cleanup(f)
 	var nested:=interest_fixture();var observed: Array=[]
-	nested.positive.memories.changed.connect(func(_id):
+	nested.positive.moodlets.changed.connect(func(_id):
 		observed.append([nested.a.memories.size(),nested.b.memories.size(),nested.a.moodlets.size(),nested.b.moodlets.size(),nested.service.chronicle.size(),nested.service.cooldown_history().size()])
 		nested.service.executor.publish(nested.service.last_occurrence().occurrence_id)
 		nested.social.resolve(nested.b,nested.a,SocialResult.Context.MEAL))
 	fire(nested)
-	check(observed==[[1,1,1,1,1,2]] and nested.service.completed_events().size()==1,"Store callbacks see fully committed pair; nested fact obeys cooldown")
+	check(observed==[[0,0,1,1,1,2]] and nested.service.completed_events().size()==1,"Store callbacks see fully committed pair; nested fact obeys cooldown")
 	cleanup(nested)
 
 func probability_sample() -> void:
@@ -189,8 +184,7 @@ func probability_sample() -> void:
 			for item in chosen.items:
 				var effect: Dictionary=item.description;var side:=0 if effect.owner.binding=="positive" else 1
 				if effect.op=="chat.say":bits|=1<<side
-				if effect.op=="memory.add":bits|=4<<side
-				if effect.op=="moodlet.add":check(chosen.items.any(func(other):return other.description.op=="memory.add" and other.description.owner==effect.owner),"Sampled bundle never splits memory and moodlet")
+				if effect.op=="moodlet.add":bits|=4<<side
 			for bit in 4:marginal[bit]+=int(bool(bits&(1<<bit)))
 			joint[bits]+=1;message_counts[int(bool(bits&1))+int(bool(bits&2))]+=1
 		for bit in 4:check(absf(float(marginal[bit])/n-([.5,.5,.3,.3][bit]))<.02,"Seeded independent marginal probability")
@@ -209,10 +203,10 @@ func actual_card() -> void:
 	scene.game_events.selector.set_chance("social.resolved",1);scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new();scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[100,50]
 	var a: RefCounted=scene.residents[0];var b: RefCounted=scene.residents[1]
 	scene.social_events.resolve(a,b,SocialResult.Context.MEAL)
-	check(scene.game_events.chronicle.size()==history_before+1 and a.memories.size()==1 and b.memories.size()==1,"Live canonical social service commits paired experience")
+	check(scene.game_events.chronicle.size()==history_before+1 and a.memories.size()==0 and b.memories.size()==0,"Live canonical social service commits paired experience")
 	scene.resident_selection.select(b);scene.game_ui.info_panel.set_expanded(true);scene.game_ui.info_panel.select_tab(&"bio");await process_frame
 	var card: Control=scene.resident_card_view()
-	check(card.moodlets_label.text.contains("Наговорился") and card.get_node("%Diary").text.contains(b.memories.find()[0].text),"Card shows actual neutral moodlet and unified diary entry")
+	check(card.moodlets_label.text.contains("Наговорился") and card.get_node("%Diary").text.contains("Сохранившихся воспоминаний нет"),"Card shows the neutral moodlet and the still-present empty diary")
 	var company: Dictionary=a.moodlets.get_entry("pleasant_company")
 	var factors: Dictionary=b.moodlets.need_growth_factors(scene.game_time.total_minutes)
 	check(company.modifiers.size()==1 and company.modifiers[0].channel=="mood.offset" and company.modifiers[0].value==10 and factors.get(Need.Type.SOCIAL)==.5,"Live canonical event applies existing per-side numeric descriptors: "+str([company.modifiers,factors]))

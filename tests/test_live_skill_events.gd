@@ -84,20 +84,20 @@ func _run() -> void:
 	check(f.a.add_skill_xp(Skill.Type.CONSTRUCTION, 1), "Real rank crossing")
 	check(raises == [[1, Skill.Type.CONSTRUCTION, 0, 1]], "One immutable transition snapshot")
 	check(signals == [[Skill.Type.CONSTRUCTION, 399, 0], [Skill.Type.CONSTRUCTION, 1, 0]], "Existing skill_changed arguments/count preserved")
-	check(f.a.memories.find().size() == 1 and f.b.memories.find().is_empty(), "Mandatory Diary belongs to the raised resident")
-	var entry: Dictionary = f.a.memories.find()[0]
-	check(entry.text == "Я замечаю прогресс в навыке «Строительство»: «Профан» → «Новичок»." and entry.created_minute == 635 and entry.strength == 30, "Renderer, existing skill name, game minute and declared importance")
-	check(f.a.get_skill_xp(Skill.Type.CONSTRUCTION) == 400 and f.a.mood == mood and f.a.relationships.is_empty(), "Diary does not add XP, mood or opinion")
+	check(f.a.memories.find().is_empty() and f.b.memories.find().is_empty() and f.service.chronicle.size() == 1, "Mandatory chronicle replaces the removed personal record")
+	var entry: Dictionary = f.service.chronicle.entries()[0]
+	check(entry.text.contains("звание «Новичок» в навыке «Строительство»") and entry.minute == 635, "Renderer, skill title and original game minute")
+	check(f.a.get_skill_xp(Skill.Type.CONSTRUCTION) == 400 and f.a.mood == mood and f.a.relationships.is_empty(), "Narration does not add XP, mood or opinion")
 	check(f.service.completed_events().size() == 1 and f.rng.draws == 2, "Core chance + weighted choice, one completed event")
 	var occurrence: Dictionary = f.service.last_occurrence()
 	check(occurrence.payload.skill == "construction" and occurrence.payload.previous_rank == 0 and occurrence.payload.new_rank == 1, "Typed source context")
 	f.clock.total_minutes = 636
 	f.a.skill_raised.emit(1, Skill.Type.CONSTRUCTION, 0, 1)
-	check(f.service.replay(occurrence.occurrence_id).duplicate and f.rng.draws == 2 and f.a.memories.find().size() == 1, "Duplicate delivery/replay does not roll or write again")
+	check(f.service.replay(occurrence.occurrence_id).duplicate and f.rng.draws == 2 and f.a.memories.find().is_empty() and f.service.chronicle.size() == 1, "Duplicate delivery/replay does not roll or write again")
 	f.control.unregister_resident("a")
 	f.control.register_resident(f.a)
 	f.a.skill_raised.emit(1, Skill.Type.CONSTRUCTION, 0, 1)
-	check(f.rng.draws == 2 and f.a.memories.find().size() == 1, "Re-registering the same resident does not rename/replay an old transition")
+	check(f.rng.draws == 2 and f.a.memories.find().is_empty() and f.service.chronicle.size() == 1, "Re-registering the same resident does not rename/replay an old transition")
 	var before_jump := raises.size()
 	f.a.add_skill_xp(Skill.Type.CONSTRUCTION, 20000)
 	var count: int = raises.size()
@@ -114,12 +114,13 @@ func _run() -> void:
 	f.a.skill_raised.connect(func(id, _skill, previous, next): trace.append([id, previous, next]))
 	f.a.add_skill_xp(Skill.Type.LOGISTICS, 400)
 	check(trace == ["changed:0", "changed:1", [1, 0, 1], [2, 1, 2]], "Post-commit facts follow existing notifications in commit order")
-	check(f.a.memories.find().size() == 2 and f.a.memories.find()[0].text.ends_with("«Профан» → «Новичок».") and f.a.memories.find()[1].text.ends_with("«Новичок» → «Любитель»."), "Each nested transition keeps its own old/new ranks")
+	check(f.a.memories.find().is_empty() and f.service.chronicle.size() == 2 and f.service.chronicle.entries()[0].text.contains("«Новичок»") and f.service.chronicle.entries()[1].text.contains("«Любитель»"), "Each nested transition keeps its own old/new ranks")
 	cleanup(f)
 	# No chance/no match, and inactive or removed residents.
-	for scenario in ["chance", "no_match", "inactive", "removed"]:
+	for scenario in ["chance", "disabled", "no_match", "inactive", "removed"]:
 		f = fixture([Data.new("inactive-a" if scenario == "inactive" else "a", "Анна", 25)])
 		if scenario == "chance": f.service.selector.set_chance("skill.raised", 0)
+		if scenario == "disabled": f.service.enabled = false
 		if scenario == "no_match": check(f.service.catalog.load_data({"definitions": []}, f.service.facts), "Empty valid catalog")
 		if scenario == "removed": f.control.unregister_resident(f.a.id)
 		f.a.add_skill_xp(Skill.Type.GATHERING, 400)
@@ -128,7 +129,7 @@ func _run() -> void:
 	# Invalid mandatory text does not commit or start cooldown.
 	f = fixture()
 	var data := content(f.service)
-	data.definitions[0].effects[0].text = "{actor.missing}"
+	data.definitions[0].text.chronicle = "{actor.missing}"
 	data.definitions[0].cooldown = {"minutes": 60, "scope": [{"role": "actor"}]}
 	check(f.service.catalog.load_data(data, f.service.facts), "Unknown runtime field is checked by renderer")
 	f.a.add_skill_xp(Skill.Type.GATHERING, 400)
@@ -138,13 +139,13 @@ func _run() -> void:
 	f.service.replay(occurrence.occurrence_id)
 	check(f.rng.draws == draws, "Failed formatting is also deduplicated")
 	cleanup(f)
-	# Diary validation is shared by legacy append and the new atomic prepare path.
+	# The unused memory store no longer participates in production execution.
 	f = fixture([RejectingResident.new("a", "Анна", 25)])
 	f.a.add_skill_xp(Skill.Type.GATHERING, 400)
-	check(f.service.replay(f.service.last_occurrence().occurrence_id).status == "prepare_failed" and f.service.completed_events().is_empty(), "Rejected append cannot create a committed event")
+	check(f.service.replay(f.service.last_occurrence().occurrence_id).status == "completed" and f.service.completed_events().size() == 1 and f.a.memories.size() == 0, "Unused memory store cannot veto production narration")
 	f.a.accept = true
 	f.a.add_skill_xp(Skill.Type.GATHERING, 600)
-	check(f.service.completed_events().size() == 1 and f.a.memories.find().size() == 1, "Later distinct transition may succeed")
+	check(f.service.completed_events().size() == 2 and f.a.memories.find().is_empty() and f.service.chronicle.size() == 2, "Later distinct transition also succeeds without a personal record")
 	cleanup(f)
 	# Reentrant facts wait; all event data/metadata are committed before notifications.
 	f = fixture()
@@ -152,32 +153,34 @@ func _run() -> void:
 	data.definitions[0].cooldown = {"minutes": 60, "scope": []}
 	check(f.service.catalog.load_data(data, f.service.facts), "Definition cooldown")
 	var pending: Array = []
-	f.a.memories.changed.connect(func(_entry_id):
+	f.service.executor.rng = CountingRng.new()
+	f.a.moodlets.changed.connect(func(_entry_id):
 		pending.append(f.service.replay(f.service.last_occurrence().occurrence_id).status)
 		f.a.skill_raised.emit(1, Skill.Type.GATHERING, 0, 1)
 		f.b.add_skill_xp(Skill.Type.GATHERING, 400))
 	f.a.add_skill_xp(Skill.Type.GATHERING, 400)
-	check(pending == ["completed"] and f.a.memories.find().size() == 1 and f.b.memories.find().is_empty(), "Publication sees committed metadata; nested duplicate + other actor do not bypass cooldown")
+	check(pending == ["completed"] and f.a.memories.find().is_empty() and f.b.memories.find().is_empty() and f.service.chronicle.size() == 1, "Publication sees committed metadata; nested duplicate + other actor do not bypass cooldown")
 	check(f.service.completed_events().size() == 1 and f.service.cooldown_history().size() == 1, "Only acknowledged event updates cooldown")
 	f.clock.total_minutes += 60
 	f.b.add_skill_xp(Skill.Type.GATHERING, 600)
-	check(f.b.memories.find().size() == 1 and f.service.completed_events().size() == 2, "Exact cooldown expiry permits a later transition")
+	check(f.b.memories.find().is_empty() and f.service.chronicle.size() == 2 and f.service.completed_events().size() == 2, "Exact cooldown expiry permits a later transition")
 	cleanup(f)
 	# Main role is resolved independently from the trigger initiator.
 	for remove_recipient in [false, true]:
 		f = fixture()
+		f.service.executor.rng = CountingRng.new()
 		data = content(f.service)
 		data.catalogs = {"recipient": {"kind": "resident", "id": "b"}}
 		data.definitions[0].bind = [{"as": "recipient", "type": "resident_ref", "value": {"catalog": "recipient"}}]
 		data.definitions[0].main_role = "recipient"
 		data.definitions[0].effects[0].owner = {"binding":"recipient"}
-		data.definitions[0].effects[0].text = "{recipient.name}: {payload.skill_name}"
+		data.definitions[0].text.chronicle = "{recipient.name}: {payload.skill_name}"
 		check(f.service.catalog.load_data(data, f.service.facts), "Generic recipient binding, no separate selector")
 		if remove_recipient: f.rng.on_draw = func(n):
 			if n == 2: f.control.unregister_resident("b")
 		f.a.add_skill_xp(Skill.Type.GATHERING, 400)
-		check(f.a.memories.find().is_empty(), "Initiator is not automatically the Diary owner")
-		check(f.b.memories.find().size() == (0 if remove_recipient else 1), "Recipient is revalidated after selection")
+		check(f.a.memories.find().is_empty(), "Initiator receives no personal record")
+		check(f.b.memories.find().is_empty() and f.b.moodlets.size() == (0 if remove_recipient else 1), "Recipient is revalidated after selection")
 		cleanup(f)
 	await live_builder_cycle()
 	await canonical_diary()
@@ -194,7 +197,7 @@ func all_skills_and_rank_payloads() -> void:
 		var payload: Dictionary = f.service.last_occurrence().payload
 		check(payload.skill == Skill.Type.keys()[skill].to_lower() and payload.previous_rank == Skill.Rank.PROFANE and payload.new_rank == Skill.Rank.NOVICE, "Every new skill uses the same rank event contract")
 		check(payload.previous_rank_name == "Профан" and payload.new_rank_name == "Новичок" and not payload.has("new_level"), "Event payload names titles and has no legacy level")
-		check(f.a.memories.find().size() == count and f.a.memories.find().back().text.contains(Skill.display_name(skill)) and not f.a.memories.find().back().text.contains("XP"), "One title-only diary per actual new-skill rank")
+		check(f.a.memories.size() == 0 and f.service.chronicle.size() == count and f.service.chronicle.entries().back().text.contains(Skill.display_name(skill)), "Every rank keeps its title-only chronicle without memory")
 	var snapshots := preload("res://scripts/resident_event_facts.gd").snapshot(f.a, f.b, 635)
 	for skill in Skill.Type.values():
 		var key: String = Skill.Type.keys()[skill].to_lower()
@@ -202,7 +205,7 @@ func all_skills_and_rank_payloads() -> void:
 	var draws: int = f.rng.draws
 	for transition in [[-1, 0, 1], [99, -1, 1], [100, 0, 5], [101, 2, 2], [102, 2, 1]]:
 		f.a.skill_raised.emit(transition[0], Skill.Type.MINING, transition[1], transition[2])
-	check(f.rng.draws == draws and f.a.memories.find().size() == count, "Invalid or non-increasing rank notifications cannot create events")
+	check(f.rng.draws == draws and f.a.memories.find().size() == 0, "Invalid or non-increasing rank notifications cannot create events")
 	cleanup(f)
 
 func live_builder_cycle() -> void:
@@ -223,35 +226,32 @@ func live_builder_cycle() -> void:
 	check(actor.data.get_skill_xp(Skill.Type.CONSTRUCTION) == 392 and actor.data.memories.find().is_empty(), "Starting work grants neither XP nor achievement")
 	scene.game_time.debug_skip_minutes(60)
 	check(actor.data.get_skill_xp(Skill.Type.CONSTRUCTION) == 400 and actor.data.get_skill_rank(Skill.Type.CONSTRUCTION) == 1, "Unchanged completed Builder cycle awards actual XP")
-	check(actor.data.memories.find().size() == 1 and scene.game_events.completed_events().size() == 1 and actor.data.memories.find()[0].text.contains("Строительство"), "Work completion reaches JSON engine and Diary in live scene assembly")
+	check(actor.data.memories.size() == 0 and scene.game_events.completed_events().size() == 1, "Work completion reaches the real event engine without a diary")
 	var stranger := Data.new("not-registered", "Неизвестный", 20)
 	stranger.add_skill_xp(Skill.Type.GATHERING, 400)
 	check(stranger.memories.find().is_empty(), "Unregistered data cannot receive a game event")
 	actor.queue_free()
 	actor.data.add_skill_xp(Skill.Type.CONSTRUCTION, 600)
-	check(actor.data.memories.find().size() == 1, "Queued-for-deletion runtime is not active even while data remains registered")
+	check(actor.data.memories.find().size() == 0, "Queued-for-deletion runtime is not active even while data remains registered")
 	scene.free()
 	await process_frame
 
 func canonical_diary() -> void:
 	var world = load("res://scenes/main_3d.tscn").instantiate()
-	root.add_child(world)
-	world.game_time.set_process(false)
-	world.game_logger.console_enabled = false
+	root.add_child(world); world.game_time.set_process(false); world.game_logger.console_enabled = false
 	world.social_events.enabled = false
 	var person: RefCounted = world.residents[0]
 	world.resident_selection.select(person)
-	var before_events: int=world.game_events.completed_events().size()
+	var before: int = world.game_events.chronicle.size()
 	person.add_skill_xp(Skill.Type.CONSTRUCTION, 400)
-	check(person.memories.find().size() == 1 and world.game_events.completed_events().size() == before_events+1, "Canonical Main3D is wired to the live event service")
-	check(world.resident_card_view().get_node("%Diary").text.contains(person.memories.find()[0].text), "Existing ResidentCard updates from the new Diary entry without UI changes")
+	check(person.memories.size() == 0 and world.game_events.chronicle.size() == before + 1, "Actual Main3D skill narration keeps chronicle and creates no diary")
+	check(world.resident_card_view().get_node("%Diary").text.contains("Сохранившихся воспоминаний нет"), "Retained diary UI stays empty without new records")
 	var newcomer := Data.new("event-new", "Новый", 25)
 	var runtime: Node = world.register_spawned_resident(newcomer, Vector3(0, 0, -25))
 	check(runtime != null, "Actual spawned runtime registered")
 	newcomer.add_skill_xp(Skill.Type.LOGISTICS, 400)
-	check(newcomer.memories.find().size() == 1 and newcomer.memories.find()[0].text.contains("Логистика"), "Newly registered residents use the same trigger adapter")
+	check(newcomer.memories.size() == 0 and world.game_events.chronicle.size() == before + 2 and world.game_events.chronicle.entries().back().text.contains("Логистика"), "New residents use the same rank adapter without memories")
 	world.player_control.unregister_resident(newcomer.id)
 	newcomer.add_skill_xp(Skill.Type.LOGISTICS, 600)
-	check(newcomer.memories.find().size() == 1, "Removed resident data stays silent without changing global lifecycle")
-	world.free()
-	await process_frame
+	check(newcomer.memories.size() == 0 and world.game_events.chronicle.size() == before + 2, "Removed resident data stays silent without changing lifecycle")
+	world.free(); await process_frame

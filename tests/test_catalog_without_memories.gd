@@ -1,0 +1,48 @@
+extends "res://tests/test_event_catalog_content.gd"
+const FILES := ["skill_progress", "social_success_envy", "catalog_expansion", "construction_completed", "meal_completed", "social_work_meal", "building_unlocks"]
+
+func _run() -> void:
+	var all: Array = []
+	for file in FILES:
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/%s.json" % file))
+		all.append_array(raw.definitions)
+		check(no_memory(raw), "Entire old catalog has no memory effect, fact or obsolete diary parameter: " + file)
+		for definition in raw.definitions:
+			for group in definition.get("effect_groups", []): check(not group.effects.is_empty(), "No empty probabilistic bundle remains")
+			for group in definition.get("exclusive_groups", []): check(not group.options.is_empty(), "No empty weighted group remains")
+	check(all.size() == 49 and all.filter(func(d): return d.enabled).size() == 30, "All 49 definitions and existing 30 enabled flags are retained")
+	var service := Service.new()
+	check(service.catalog.definition_count == 49 and service.catalog.errors.is_empty(), "The real loader accepts all production catalogs")
+	var requested: Dictionary = service.catalog.requested_facts("social.resolved", {"actor": {"kind": "resident", "id": "a"}, "other": {"kind": "resident", "id": "b"}})
+	check(not requested.has("memories"), "Even archived definitions no longer request resident memory projections")
+	var moods := {"personal.skill_progress": .3, "social.success_envy": .3, "social.success_admiration": .4, "personal.skill_progress_advanced": 1.0, "personal.construction_finished": .5}
+	for id in moods:
+		var definition: Dictionary = all.filter(func(d): return d.id == id)[0]
+		check(definition.effects.size() == 1 and definition.effects[0].op == "moodlet.add" and definition.effects[0].chance == moods[id], "Existing direct moodlet probability is preserved: " + id)
+	for id in ["social.work_kind_word", "social.work_failed_praise", "social.meal_treat", "social.meal_persistent_host"]:
+		var definition: Dictionary = all.filter(func(d): return d.id == id)[0]
+		check(definition.effects.size() == 1 and definition.effects[0].op == "chat.say" and definition.effects[0].chance == 1.0 and definition.get("effect_groups", []).is_empty(), "The empty memory-only group disappears without changing mandatory chat")
+	for id in ["social.work_pleasant_encounter", "social.work_argument", "social.meal_pleasant_company", "social.meal_last_piece"]:
+		var definition: Dictionary = all.filter(func(d): return d.id == id)[0]
+		check(definition.effect_groups.size() == 2 and definition.effect_groups.all(func(g): return g.chance == .5 and g.effects.size() == 1 and g.effects[0].op == "moodlet.add"), "Independent 50-percent moodlet groups retain their numeric probability")
+	var chronicle_only: Array = []
+	for definition in all:
+		check(not definition.text.chronicle.is_empty(), "Every retained definition still has its observable mandatory chronicle")
+		if definition.effects.is_empty() and definition.get("effect_groups", []).is_empty() and definition.get("exclusive_groups", []).is_empty(): chronicle_only.append(definition.id)
+	chronicle_only.sort()
+	check(chronicle_only == ["social.character_contrast", "social.old_grudge"], "Two chronicle-only definitions are reported, not automatically replaced or enabled")
+	service.free()
+	print("Catalog without memories: %d checks, %d failures" % [checks, failures])
+	quit(int(failures != 0))
+
+func no_memory(value: Variant) -> bool:
+	if value is Dictionary:
+		if value.get("op", "") in ["memory.add", "memory.reinforce"]: return false
+		if value.get("fact") is Array and value.fact.size() > 1 and value.fact[1] == "memories": return false
+		for key in value:
+			if String(key).contains("diary") or String(key).contains("memory"): return false
+			if not no_memory(value[key]): return false
+	elif value is Array:
+		for item in value:
+			if not no_memory(item): return false
+	return true

@@ -60,9 +60,9 @@ func positive_definitions() -> void:
 		else:result=fire(f)
 		check(result.status=="completed" and result.definition_id==id and f.service.completed_events().size()==before+1,"Actual confirmed trigger selects "+id)
 		check(result.main.id==("b" if id=="social.warm_sympathy" else "a"),"Declared main role unchanged")
-		check(f.a.memories.size()==1,"Remaining active legacy events retain their personal records")
-		if id=="social.warm_sympathy":check(f.b.memories.size()==1 and f.a.mood==60 and f.b.mood==60,"Both canonical records and shared company")
-		if id=="social.rough_conversation":check(f.a.memories.find()[0].strength==45 and f.a.moodlets.find({"type":"angry"}).size()==1,"Approved negative strength and unchanged anger group")
+		check(f.a.memories.size()==0 and f.b.memories.size()==0,"Active legacy events no longer create personal records")
+		if id=="social.warm_sympathy":check(f.b.memories.size()==0 and f.a.mood==60 and f.b.mood==60,"No personal records; shared company retained")
+		if id=="social.rough_conversation":check(f.a.memories.size()==0 and f.a.moodlets.find({"type":"angry"}).size()==1,"No memory; unchanged anger group")
 		cleanup(f)
 
 func negative_definitions() -> void:
@@ -113,13 +113,13 @@ func competition() -> void:
 	skill_fixture.a.add_skill_xp(Skill.Type.CONSTRUCTION, 600)
 	skill_result = skill_fixture.service.replay(skill_fixture.service.last_occurrence().occurrence_id)
 	var skill_selection: Dictionary = skill_fixture.service.selector.run(skill_fixture.service.last_occurrence())
-	check(skill_selection.eligible == ["personal.skill_progress", "personal.skill_progress_advanced"] and skill_result.definition_id == "personal.skill_progress_advanced" and skill_fixture.a.memories.find().size() == 2, "Threshold achievement competes with ordinary story, never runs additionally")
+	check(skill_selection.eligible == ["personal.skill_progress", "personal.skill_progress_advanced"] and skill_result.definition_id == "personal.skill_progress_advanced" and skill_fixture.a.memories.find().size() == 0, "Threshold achievement competes with ordinary story, never runs additionally")
 	cleanup(skill_fixture)
 	for xp in [1800, 3000]:
 		var titled := fixture(); titled.rng.value = 1.0
 		titled.a.add_skill_xp(Skill.Type.FORESTRY, xp)
 		var result: Dictionary = titled.service.replay(titled.service.last_occurrence().occurrence_id)
-		check(result.definition_id == "personal.skill_progress_advanced" and titled.a.memories.find().back().text.contains(Skill.rank_name(titled.a.get_skill_rank(Skill.Type.FORESTRY))), "Experienced and Master also qualify, using title-only text")
+		check(result.definition_id == "personal.skill_progress_advanced" and titled.a.memories.size() == 0 and titled.service.chronicle.entries().back().text.contains(Skill.rank_name(titled.a.get_skill_rank(Skill.Type.FORESTRY))), "Experienced and Master also qualify, using title-only text")
 		cleanup(titled)
 	for followup in ["social.success_admiration", "social.success_envy"]:
 		var full := fixture(); full.rng.value = 1.0
@@ -135,8 +135,8 @@ func chances_and_cooldowns() -> void:
 			var f := fixture(); prepare_story(f, id); only(f, id); f.service.executor.rng.values = [roll, roll, roll, roll, roll, roll, roll]
 			var result := fire(f)
 			check(result.status == "completed", "Narrative succeeds independently of optional consequence")
-			if id == "social.warm_sympathy": check(f.a.memories.find().size() == (1 if roll == 0 else 0) and f.b.memories.find().size() == (1 if roll == 0 else 0), "Both optional diaries use their own JSON probabilities")
-			else: check(f.a.memories.size() + f.a.moodlets.find({"type":"admiration"}).size() + f.a.moodlets.find({"type":"angry"}).size() == (2 if roll == 0 else 0), "New content consequence can pass or fail without suppressing the diary")
+			if id == "social.warm_sympathy": check(f.a.memories.find().size() == 0 and f.b.memories.find().size() == 0, "Neither optional moodlet outcome creates a diary")
+			else: check(f.a.memories.size() + f.a.moodlets.find({"type":"admiration"}).size() + f.a.moodlets.find({"type":"angry"}).size() == (1 if roll == 0 else 0), "Optional consequence can pass or fail without suppressing the chronicle")
 			var draws: int = f.service.executor.rng.draws
 			var token: String = f.service.last_occurrence().occurrence_id
 			var diaries: int = f.a.memories.find().size() + f.b.memories.find().size()
@@ -162,7 +162,8 @@ func chances_and_cooldowns() -> void:
 func retired_grudge() -> void:
 	var f := fixture(); MoodSetup.set_value(f.a, 20); f.social.rng.rolls = [0, 0]
 	only(f, "social.rough_conversation")
-	check(fire(f).status == "completed" and f.a.memories.size() == 1, "Another unchanged old event still creates a real negative memory")
+	check(fire(f).status == "completed" and f.a.memories.size() == 0, "Another old event keeps its non-memory consequences")
+	remember(f) # Explicit old data must not reactivate the disabled grudge.
 	f.clock.total_minutes += 1
 	f.service._load_catalogs()
 	only(f, "social.old_grudge")
@@ -257,5 +258,5 @@ func actual_conversation() -> void:
 	actor.view._process(100)
 	check(contexts.size() == 2 and completed.size() == 1 and scene.social_contacts.operation_statistics.contacts == 2, "Two real attempts remain; symmetric story cooldown blocks the second direction")
 	for result in completed: check(result.definition_id == "social.warm_sympathy" and result.main.id == contexts[result.occurrence_id].other.id, "Production sympathy resolves the actual other participant as main")
-	check(actor.data.memories.find().size() == 1 and target.data.memories.find().size() == 1 and actor.data.memories.size() == 1 and target.data.memories.size() == 1 and actor.data.moodlets.size() == 2 and actor.data.moodlets.get_entry("lonely").size() > 0 and actor.data.moodlets.find({"type":"pleasant_company"}).size() == 1, "One completed story has independent diaries/memories and company alongside the need state")
+	check(actor.data.memories.find().size() == 0 and target.data.memories.find().size() == 0 and actor.data.memories.size() == 0 and target.data.memories.size() == 0 and actor.data.moodlets.size() == 2 and actor.data.moodlets.get_entry("lonely").size() > 0 and actor.data.moodlets.find({"type":"pleasant_company"}).size() == 1, "One completed story keeps company alongside the need state and creates no memories")
 	scene.free(); await process_frame

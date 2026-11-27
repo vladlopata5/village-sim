@@ -195,44 +195,6 @@
       "weight": 1,
       "effects": [
         {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "success_envy",
-          "topic": {
-            "binding": "skill"
-          },
-          "tags": [
-            "envy",
-            "negative",
-            "skill"
-          ],
-          "target": {
-            "role": "other"
-          },
-          "strength": 35,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          },
-          "context": {
-            "skill": {
-              "binding": "skill"
-            },
-            "pride_moodlet_id": {
-              "field": [
-                {
-                  "binding": "success"
-                },
-                "id"
-              ]
-            }
-          },
-          "chance": 0.6,
-          "text": "Я завидую {other.name:dat}: {other.pronoun} лучше владеет навыком «{skill_name}»."
-        },
-        {
           "op": "moodlet.add",
           "owner": {
             "role": "actor"

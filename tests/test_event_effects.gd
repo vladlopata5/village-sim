@@ -36,6 +36,13 @@ func raise_rank(f: Dictionary) -> Dictionary:
 	f.a.add_skill_xp(Skill.Type.GATHERING, target - f.a.get_skill_xp(Skill.Type.GATHERING))
 	return f.service.replay(f.service.last_occurrence().occurrence_id)
 
+func content(service: Node) -> Dictionary:
+	var data := super.content(service)
+	data.definitions = [data.definitions[0]]
+	data.definitions[0].id = "test.memory_transaction"
+	data.definitions[0].effects.push_front({"op": "memory.add", "owner": {"role": "actor"}, "kind": "skill_progress", "topic": "test", "tags": [], "strength": 30, "permanent": false, "provenance": {"kind": "experienced"}, "context": {}, "chance": 1.0, "text": "Тестовая запись {actor.name}."})
+	return data # Retained backend support is exercised only with a synthetic definition.
+
 func _run() -> void:
 	probabilities(); groups(); atomic_failures(); notifications_and_reentrancy(); recipients()
 	await canonical_effects()
@@ -134,5 +141,5 @@ func canonical_effects() -> void:
 	world.game_events.executor.rng=SequenceRng.new();world.game_events.selector.rng=CountingRng.new()
 	var history_before: int=world.game_events.chronicle.size()
 	var resident: RefCounted=world.residents[0];resident.add_skill_xp(Skill.Type.CONSTRUCTION,400)
-	check(resident.memories.size()==1 and resident.moodlets.size()==1 and world.game_events.chronicle.size()==history_before+1,"Canonical skill event commits one personal record and the unchanged pride effect")
+	check(resident.memories.size()==0 and resident.moodlets.size()==1 and world.game_events.chronicle.size()==history_before+1,"Canonical skill event commits unchanged pride and chronicle, without a personal record")
 	world.free();await process_frame

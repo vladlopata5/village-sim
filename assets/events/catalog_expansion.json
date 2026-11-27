@@ -74,32 +74,6 @@
           },
           "modifiers": [],
           "chance": 0.4
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "admiration",
-          "topic": "social",
-          "tags": [
-            "social"
-          ],
-          "context": {
-            "skill": {
-              "binding": "skill"
-            }
-          },
-          "target": {
-            "role": "other"
-          },
-          "text": "Я восхищаюсь успехами {other.name:gen} в навыке «{skill_name}». Вот пример для меня!",
-          "chance": 0.7,
-          "strength": 25,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          }
         }
       ],
       "text": {
@@ -278,70 +252,6 @@
       },
       "effects": [
         {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "pleasant_interaction",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive"
-          ],
-          "target": {
-            "role": "other"
-          },
-          "strength": 30,
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false,
-          "text": {
-            "param": "diary_text"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "chance": 0.75
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "kind": "pleasant_interaction",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive"
-          ],
-          "target": {
-            "role": "actor"
-          },
-          "strength": 30,
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false,
-          "text": {
-            "param": "diary_text"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "chance": 0.75
-        },
-        {
           "op": "opinion.add",
           "owner": {
             "role": "actor"
@@ -373,20 +283,6 @@
         ]
       },
       "params": {
-        "diary_text": [
-          "Мне было приятно провести время {partner.with}",
-          "Кажется, мы {partner.with} неплохо ладим",
-          "Сегодня общение {partner.with} оставило приятное впечатление",
-          "Я {speaker.gender:обрадовался|обрадовалась} встрече {partner.with}",
-          "Иногда достаточно просто побыть рядом {partner.with}",
-          "Похоже, нам {partner.with} легко находить общий язык",
-          "Не {speaker.gender:ожидал|ожидала}, что мне будет так легко общаться {partner.with}",
-          "По-моему, {partner.name} — {partner.gender:приятный|приятная} {partner.gender:собеседник|собеседница}",
-          "Встреча {partner.with} оставила у меня хорошие впечатления",
-          "Сегодня мне понравилось, как мы {partner.with} поладили",
-          "Рядом {partner.with} я {speaker.gender:чувствовал|чувствовала} себя спокойно",
-          "Кажется, я {speaker.gender:нашёл|нашла} приятную компанию в лице {partner.name:gen}"
-        ],
         "chat_text": [
           "{partner.With} приятно проводить время!",
           "Похоже, мы {partner.with} неплохо ладим!",
@@ -570,40 +466,7 @@
           }
         ]
       },
-      "effects": [
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "unpleasant_interaction",
-          "topic": "conversation",
-          "tags": [
-            "negative",
-            "social",
-            "grudge"
-          ],
-          "target": {
-            "role": "other"
-          },
-          "strength": 45,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          },
-          "context": {
-            "interaction": {
-              "ctx": "payload.interaction"
-            }
-          },
-          "chance": 0.6,
-          "text": [
-            "Я {actor.gender:поссорился|поссорилась} {other.with}. Это было неприятно.",
-            "После общения {other.with} у меня осталось неприятное впечатление.",
-            "Мне тяжело вспоминать, как мы {other.with} поссорились."
-          ]
-        }
-      ],
+      "effects": [],
       "text": {
         "chronicle": "{actor.name} {actor.gender:поссорился|поссорилась} {other.with}."
       },
@@ -677,126 +540,10 @@
           }
         ]
       },
-      "effects": [
-        {
-          "op": "memory.reinforce",
-          "owner": {
-            "role": "actor"
-          },
-          "entry_id": {
-            "field": [
-              {
-                "binding": "grievance"
-              },
-              "id"
-            ]
-          },
-          "expected_version": {
-            "field": [
-              {
-                "binding": "grievance"
-              },
-              "_version"
-            ]
-          },
-          "amount": 10,
-          "chance": 1
-        }
-      ],
+      "effects": [],
       "text": {
         "chronicle": "{actor.name} {actor.gender:вспомнил|вспомнила} прежний неприятный случай после общения {other.with}."
-      },
-      "bind": [
-        {
-          "as": "grievance",
-          "select": {
-            "from": {
-              "fact": [
-                {
-                  "role": "actor"
-                },
-                "memories"
-              ]
-            },
-            "as": "candidate",
-            "where": {
-              "all": [
-                {
-                  "has_tag": [
-                    {
-                      "local": "candidate"
-                    },
-                    "negative"
-                  ]
-                },
-                {
-                  "eq": [
-                    {
-                      "field": [
-                        {
-                          "local": "candidate"
-                        },
-                        "target"
-                      ]
-                    },
-                    {
-                      "role": "other"
-                    }
-                  ]
-                },
-                {
-                  "gt": [
-                    {
-                      "field": [
-                        {
-                          "local": "candidate"
-                        },
-                        "strength"
-                      ]
-                    },
-                    0
-                  ]
-                },
-                {
-                  "eq": [
-                    {
-                      "field": [
-                        {
-                          "field": [
-                            {
-                              "local": "candidate"
-                            },
-                            "provenance"
-                          ]
-                        },
-                        "kind"
-                      ]
-                    },
-                    "experienced"
-                  ]
-                },
-                {
-                  "lt": [
-                    {
-                      "field": [
-                        {
-                          "local": "candidate"
-                        },
-                        "created_minute"
-                      ]
-                    },
-                    {
-                      "ctx": "minute"
-                    }
-                  ]
-                }
-              ]
-            },
-            "take": 1,
-            "order_by": "id"
-          }
-        }
-      ]
+      }
     },
     {
       "schema_version": 1,
@@ -894,30 +641,7 @@
           }
         ]
       },
-      "effects": [
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "character_contrast",
-          "topic": "social",
-          "tags": [
-            "social"
-          ],
-          "context": {},
-          "target": {
-            "role": "other"
-          },
-          "text": "Мне приятно искать компанию. {other.name} — человек более замкнутый; похоже, у нас разные привычки в общении.",
-          "chance": 0.7,
-          "strength": 15,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          }
-        }
-      ],
+      "effects": [],
       "text": {
         "chronicle": "{actor.name} и {other.name} пообщались, несмотря на различия в общительности."
       }
@@ -986,35 +710,6 @@
           },
           "modifiers": [],
           "chance": 1
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "skill_progress_advanced",
-          "topic": {
-            "ctx": "payload.skill"
-          },
-          "tags": [
-            "achievement",
-            "skill"
-          ],
-          "context": {
-            "skill": {
-              "ctx": "payload.skill"
-            },
-            "new_rank": {
-              "ctx": "payload.new_rank"
-            }
-          },
-          "text": "Я горжусь достижением: новое звание в навыке «{payload.skill_name}» — «{payload.new_rank_name}».",
-          "chance": 1,
-          "strength": 50,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          }
         }
       ],
       "text": {
@@ -1238,30 +933,6 @@
           "Я {speaker.gender:кивал|кивала} так долго, что теперь болит шея.",
           "В какой момент вежливость превращается в добровольное заточение?",
           "Если меня опять позовут поговорить, скажите, что я {speaker.gender:уехал|уехала}. Куда угодно."
-        ],
-        "positive_diary": [
-          "Сегодня получилось очень душевно поговорить. Кажется, меня действительно умеют слушать.",
-          "{partner.With} удивительно легко общаться. Даже не приходится задумываться, что сказать дальше.",
-          "Мне кажется, мы отлично понимаем друг друга. Особенно приятно, что никто не спорит.",
-          "Такой замечательный разговор! Жаль, что всё хорошее когда-нибудь заканчивается.",
-          "Надо чаще общаться {partner.with}. У меня ещё столько всего осталось рассказать.",
-          "Сегодня удалось выговориться от души. Иногда человеку просто необходимо внимание.",
-          "Похоже, я умею поддерживать действительно интересные беседы. Приятное открытие!",
-          "Какая редкость — {partner.gender:собеседник, который не перебивает|собеседница, которая не перебивает} на самом интересном месте.",
-          "Хорошо, когда рядом есть кто-то, кто готов выслушать даже историю о том, как я выбираю сапоги.",
-          "Беседа сегодня получилась замечательной. Странно только, что прощаться пришлось так долго."
-        ],
-        "negative_diary": [
-          "Сегодня пришлось выслушать невероятно долгую историю. К концу я уже {speaker.gender:забыл|забыла}, с чего она началась.",
-          "После беседы {partner.with} особенно ценю тишину. Какая же она приятная.",
-          "Кажется, меня приняли за {speaker.gender:очень заинтересованного слушателя|очень заинтересованную слушательницу}. Надо научиться меньше кивать.",
-          "Весь разговор {speaker.gender:пытался|пыталась} найти подходящий момент попрощаться. Подходящий момент так и не наступил.",
-          "Иногда очень хочется сказать человеку правду. Например, что мне совершенно неинтересно.",
-          "Теперь я знаю, что улыбаться из вежливости можно до боли в щеках.",
-          "Не понимаю, как можно столько говорить и ни разу не заметить, что {speaker.gender:собеседник уже мысленно ушёл|собеседница уже мысленно ушла}.",
-          "Неловкий получился разговор. Кажется, единственное, о чём мы договорились, — что пора расходиться.",
-          "Мне нужно научиться заканчивать разговоры. Желательно раньше, чем состарюсь.",
-          "Сегодня {speaker.gender:получил|получила} важный жизненный урок: не спрашивать «как дела?», если не {speaker.gender:готов|готова} услышать ответ."
         ]
       },
       "effects": [
@@ -1308,38 +979,6 @@
           "chance": 0.3,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "binding": "positive"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "binding": "negative"
-              },
-              "text": {
-                "param": "positive_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "positive"
-                },
-                "partner": {
-                  "binding": "negative"
-                }
-              },
-              "strength": 20,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "binding": "positive"
@@ -1369,38 +1008,6 @@
           "id": "negative_experience",
           "chance": 0.3,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "binding": "negative"
-              },
-              "kind": "awkward_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "binding": "positive"
-              },
-              "text": {
-                "param": "negative_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "negative"
-                },
-                "partner": {
-                  "binding": "positive"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -1530,18 +1137,6 @@
           "В следующий раз предлагаю просто молча покивать. Результат будет тот же.",
           "И ведь ничего особенно плохого не произошло. А раздражает!",
           "Интересно, у нас когда-нибудь получится поговорить и не испортить друг другу день?"
-        ],
-        "diary_text": [
-          "Сегодня поговорили {partner.with}. Ничего страшного не произошло, но повторять почему-то не хочется.",
-          "Кажется, у нас {partner.with} совершенно разные представления о том, как должна выглядеть приятная беседа.",
-          "Сегодняшний разговор лишний раз убедил меня, что иногда лучше заниматься своими делами.",
-          "Сначала казалось, что мы обсуждаем одно и то же. К концу стало ясно, что это совершенно разные вещи.",
-          "Не понимаю, почему общение {partner.with} каждый раз требует столько терпения.",
-          "Сегодня хотелось просто спокойно поговорить. Почему это оказалось такой сложной задачей?",
-          "Странно, как можно настолько по-разному смотреть на самые обычные вещи.",
-          "Разговор закончился, а неприятный осадок остался. Хотя повод был совершенно пустяковый.",
-          "В следующий раз постараюсь не начинать разговор с вопроса, на который не хочу знать ответ.",
-          "Не думаю, что мы поссорились. Но некоторое время лучше пообщаться с кем-нибудь другим."
         ]
       },
       "effects": [
@@ -1610,38 +1205,6 @@
           "chance": 0.75,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "diary_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -1671,38 +1234,6 @@
           "id": "other_experience",
           "chance": 0.75,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "diary_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -1832,18 +1363,6 @@
           "А ведь если ничего не делать, то иногда ничего и не происходит.",
           "Хорошо поговорили. То есть поговорили, это точно.",
           "Ну, в общем, такие вот дела. Хотя какие именно — сложно сказать."
-        ],
-        "diary_text": [
-          "Сегодня поговорили {partner.with}. О чём именно — уже не помню. Кажется, ни о чём важном.",
-          "{speaker.gender:Провёл|Провела} некоторое время за разговором. Время прошло, разговор закончился. Всё закономерно.",
-          "Сегодняшняя беседа ничем особенным не запомнилась. Зачем я тогда о ней записываю?",
-          "Обсудили погоду и прочие вещи, которые прекрасно существуют без нашего обсуждения.",
-          "Иногда приятно просто поговорить. Сегодня просто поговорили.",
-          "Сегодня {speaker.gender:обнаружил|обнаружила}, что можно довольно долго беседовать и так ни к чему не прийти.",
-          "Кажется, мы {partner.with} согласились практически со всем. Впрочем, ничего спорного и не обсуждали.",
-          "Разговор получился самым обыкновенным. Даже записать особенно нечего.",
-          "Неожиданно выяснилось, что мы прекрасно знаем, как выглядит обычный день.",
-          "Сегодняшняя беседа прошла спокойно. Если бы меня спросили, о чём она была, пришлось бы задуматься."
         ]
       },
       "effects": [
@@ -1890,38 +1409,6 @@
           "chance": 0.3,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "neutral_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "neutral"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "diary_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 15,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -1952,38 +1439,6 @@
           "id": "other_experience",
           "chance": 0.3,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "neutral_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "neutral"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "diary_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 15,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -2244,30 +1699,6 @@
           "{partner.gender:Приятный собеседник. Немного увлечённый|Приятная собеседница. Немного увлечённая}, но это не страшно.",
           "Забавно, как иногда обычная вежливость может кого-то обрадовать.",
           "Ну вот, пообщались. Теперь можно и делами заняться."
-        ],
-        "positive_diary": [
-          "Сегодня удалось замечательно поговорить {partner.with}. Оказывается, у нас немало общего.",
-          "Иногда совершенно случайный разговор оставляет удивительно приятное впечатление.",
-          "Общаться {partner.with} оказалось гораздо интереснее, чем я {speaker.gender:ожидал|ожидала}. Надо будет повторить.",
-          "Кажется, мы могли бы стать хорошими друзьями. Во всяком случае, мне бы этого хотелось.",
-          "Сегодня было очень приятно почувствовать, что мои мысли кому-то интересны.",
-          "Даже обыкновенные вещи становятся интереснее, когда обсуждаешь их с подходящим человеком.",
-          "Не понимаю, почему мы раньше так мало общались. Надо исправлять.",
-          "Мне кажется, беседа получилась замечательной. После неё весь день как-то приятнее.",
-          "Удивительно, сколько общего можно обнаружить за один разговор. Возможно, я немного {speaker.gender:увлёкся|увлеклась}, но это мелочи.",
-          "Надеюсь, у нас {partner.with} ещё будет возможность спокойно поболтать. Мне очень понравилось."
-        ],
-        "neutral_diary": [
-          "Сегодня немного поговорили {partner.with}. Ничего особенного, но время прошло вполне приятно.",
-          "Кажется, моя обычная беседа произвела неожиданно хорошее впечатление. Приятно, наверное.",
-          "Неплохой разговор. Хотя я не {speaker.gender:уверен|уверена}, что завтра вспомню, о чём именно мы говорили.",
-          "Сегодня общение получилось спокойным и непринуждённым. Вполне достаточно.",
-          "Удивительно, как сильно иногда люди радуются самым обыкновенным разговорам.",
-          "{partner.With} вполне можно поболтать. Хотя особой потребности в этом я не испытываю.",
-          "Кажется, у нас получилась приятная беседа. Во всяком случае, {partner.gender:собеседник остался явно доволен|собеседница осталась явно довольна}.",
-          "Сегодня удалось немного отвлечься от дел. Поговорили, посмеялись, разошлись.",
-          "Неожиданно оказалось, что мои совершенно обычные мысли кому-то очень интересны.",
-          "Хорошо, когда можно просто поговорить без споров и лишних переживаний. Сегодня именно так и получилось."
         ]
       },
       "effects": [
@@ -2314,38 +1745,6 @@
           "chance": 0.3,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "binding": "positive"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "binding": "neutral"
-              },
-              "text": {
-                "param": "positive_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "positive"
-                },
-                "partner": {
-                  "binding": "neutral"
-                }
-              },
-              "strength": 20,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "binding": "positive"
@@ -2375,38 +1774,6 @@
           "id": "neutral_experience",
           "chance": 0.3,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "binding": "neutral"
-              },
-              "kind": "neutral_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "neutral"
-              ],
-              "target": {
-                "binding": "positive"
-              },
-              "text": {
-                "param": "neutral_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "neutral"
-                },
-                "partner": {
-                  "binding": "positive"
-                }
-              },
-              "strength": 15,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -2667,30 +2034,6 @@
           "Мне кажется, мы вполне неплохо пообщались. Может, ещё как-нибудь повторим.",
           "Странно, почему на обычное замечание можно получить такой серьёзный взгляд.",
           "Ну, поговорили и поговорили. Не вижу причин придавать этому особое значение."
-        ],
-        "negative_diary": [
-          "Сегодняшний разговор оставил неприятное впечатление. Возможно, меня неправильно поняли. Или, наоборот, поняли слишком хорошо.",
-          "Не понимаю, почему после беседы {partner.with} у меня такое чувство, будто меня попытались задеть.",
-          "Наверное, ничего особенно обидного сказано не было. Но почему тогда так неприятно?",
-          "Мне кажется, {partner.gender:собеседник|собеседница} совершенно не замечает, насколько бестактными бывают {partner.gender:его|её} слова.",
-          "Сегодня {speaker.gender:столкнулся|столкнулась} с удивительной способностью человека говорить неприятные вещи и выглядеть при этом совершенно невинно.",
-          "Весь разговор {speaker.gender:пытался|пыталась} понять, шутят надо мной или говорят совершенно серьёзно. Так и не {speaker.gender:разобрался|разобралась}.",
-          "Возможно, я слишком остро {speaker.gender:отреагировал|отреагировала}. Но это не делает разговор приятнее.",
-          "В следующий раз постараюсь не воспринимать каждое слово так близко к сердцу. Хотя {partner.with} это непросто.",
-          "Самое неприятное — ощущение, что меня случайно обидели и даже не заметили.",
-          "Наверное, стоило сразу сказать, что мне не нравится. Теперь остаётся только мысленно придумывать ответы."
-        ],
-        "neutral_diary": [
-          "Сегодня поговорили {partner.with}. Обычная беседа, хотя к концу настроение {partner.gender:собеседника|собеседницы} почему-то изменилось.",
-          "Кажется, я случайно {speaker.gender:сказал|сказала} что-то неудачное. Жаль, совершенно не понимаю что.",
-          "Никаких особенных разногласий вроде не было. По крайней мере, я их не {speaker.gender:заметил|заметила}.",
-          "Иногда трудно понять, что происходит у людей в голове. Особенно когда они внезапно замолкают.",
-          "Сегодняшняя беседа показалась вполне нормальной. Странно только, что прощались как-то холодно.",
-          "Возможно, стоило внимательнее следить за реакцией {partner.gender:собеседника|собеседницы}. Хотя разговор казался самым обычным.",
-          "Мне кажется, у нас {partner.with} получилось неплохо поговорить. Надеюсь, это взаимно.",
-          "Неожиданно обнаружилось, что вполне безобидные слова могут вызвать совершенно непонятную реакцию.",
-          "Я не {speaker.gender:собирался|собиралась} никого задевать. Собственно, даже не знаю, было ли на что обижаться.",
-          "Сегодня общение получилось немного странным. Но, возможно, у {partner.gender:собеседника|собеседницы} просто был тяжёлый день."
         ]
       },
       "effects": [
@@ -2737,38 +2080,6 @@
           "chance": 0.3,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "binding": "negative"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "binding": "neutral"
-              },
-              "text": {
-                "param": "negative_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "negative"
-                },
-                "partner": {
-                  "binding": "neutral"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "binding": "negative"
@@ -2798,38 +2109,6 @@
           "id": "neutral_experience",
           "chance": 0.3,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "binding": "neutral"
-              },
-              "kind": "neutral_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "neutral"
-              ],
-              "target": {
-                "binding": "negative"
-              },
-              "text": {
-                "param": "neutral_diary"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "binding": "neutral"
-                },
-                "partner": {
-                  "binding": "negative"
-                }
-              },
-              "strength": 15,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {}
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -3011,176 +2290,6 @@
           {
             "any": [
               {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          },
-          {
-            "any": [
-              {
                 "eq": [
                   {
                     "ctx": "payload.interaction"
@@ -3216,13 +2325,6 @@
           "Приятно, когда не приходится мучительно придумывать тему для разговора.",
           "Кажется, у меня появился ещё один человек, с которым можно спокойно посидеть и поболтать.",
           "Не знаю, как так получилось, но мы вроде неплохо поладили."
-        ],
-        "diary": [
-          "Сегодня снова приятно поговорили {partner.with}. Кажется, мы постепенно становимся приятелями.",
-          "Раньше мы почти не общались, а теперь встречаться и разговаривать стало совершенно привычным делом.",
-          "Похоже, у нас {partner.with} нашлось больше общего, чем я сначала предполагал{speaker.gender:|а}.",
-          "Неожиданно обнаружилось, что мне нравится проводить время {partner.with}. Надо будет общаться почаще.",
-          "Кажется, у меня {partner.gender:появился новый приятель|появилась новая приятельница}. Ничего особенного не произошло, просто в какой-то момент стало понятно, что нам хорошо вместе."
         ]
       },
       "effects": [
@@ -3271,72 +2373,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_progress",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship"
-          ],
-          "strength": 25,
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_progress",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship"
-          ],
-          "strength": 25,
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -3485,172 +2521,6 @@
             ]
           },
           {
-            "exists": {
-              "from": {
-                "fact": [
-                  {
-                    "role": "actor"
-                  },
-                  "memories"
-                ]
-              },
-              "as": "candidate",
-              "where": {
-                "all": [
-                  {
-                    "has_tag": [
-                      {
-                        "local": "candidate"
-                      },
-                      "positive"
-                    ]
-                  },
-                  {
-                    "eq": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "target"
-                        ]
-                      },
-                      {
-                        "role": "other"
-                      }
-                    ]
-                  },
-                  {
-                    "gt": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "strength"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  {
-                    "lte": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "created_minute"
-                        ]
-                      },
-                      {
-                        "ctx": "minute"
-                      }
-                    ]
-                  },
-                  {
-                    "ne": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "source_occurrence_id"
-                        ]
-                      },
-                      {
-                        "ctx": "occurrence_id"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "exists": {
-              "from": {
-                "fact": [
-                  {
-                    "role": "other"
-                  },
-                  "memories"
-                ]
-              },
-              "as": "candidate",
-              "where": {
-                "all": [
-                  {
-                    "has_tag": [
-                      {
-                        "local": "candidate"
-                      },
-                      "positive"
-                    ]
-                  },
-                  {
-                    "eq": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "target"
-                        ]
-                      },
-                      {
-                        "role": "actor"
-                      }
-                    ]
-                  },
-                  {
-                    "gt": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "strength"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  {
-                    "lte": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "created_minute"
-                        ]
-                      },
-                      {
-                        "ctx": "minute"
-                      }
-                    ]
-                  },
-                  {
-                    "ne": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "source_occurrence_id"
-                        ]
-                      },
-                      {
-                        "ctx": "occurrence_id"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
             "any": [
               {
                 "eq": [
@@ -3688,13 +2558,6 @@
           "Ну всё, теперь от меня так просто не отделаешься. Друзья всё-таки.",
           "Странная штука дружба. Вроде ничего особенного не случилось, а человек стал гораздо ближе.",
           "Кажется, у нас теперь официальная дружба. Хотя кто у нас тут вообще занимается такими документами?"
-        ],
-        "diary": [
-          "Кажется, мы {partner.with} стали настоящими друзьями. Приятно знать, что рядом есть человек, на которого можно положиться.",
-          "Раньше мы были просто приятелями. Теперь я понимаю, что наша дружба значит для меня гораздо больше.",
-          "Сегодня поймал{speaker.gender:|а} себя на мысли, что давно считаю {partner.name:acc} {partner.gender:своим другом|своей подругой}. Интересно, почему раньше этого не замечал{speaker.gender:|а}.",
-          "У нас {partner.with} за плечами уже достаточно хороших воспоминаний. Надеюсь, впереди будет ещё больше.",
-          "Теперь у меня есть {partner.gender:ещё один настоящий друг|ещё одна настоящая подруга}. Надо бы как-нибудь это отметить. Хотя можно просто снова встретиться и поболтать."
         ]
       },
       "effects": [
@@ -3743,74 +2606,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_progress",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship",
-            "friendship"
-          ],
-          "strength": 40,
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_progress",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship",
-            "friendship"
-          ],
-          "strength": 40,
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -3870,20 +2665,6 @@
           "Неприятно, когда обычный разговор оставляет такое странное чувство.",
           "Надеюсь, мы ещё сможем нормально общаться. Как раньше.",
           "Вот так и бывает: вроде ничего особенного, а прежней дружеской лёгкости уже нет."
-        ],
-        "hurt_diary": [
-          "Сегодня снова вспомнились старые обиды на {partner.name:acc}. Похоже, наша дружба уже не та, что прежде.",
-          "Не хочется окончательно портить отношения {partner.with}, но прежней близости я больше не чувствую.",
-          "Когда-то мне казалось, что мы прекрасно понимаем друг друга. Теперь я в этом совсем не уверен{speaker.gender:|а}.",
-          "Дружба — странная вещь. Иногда достаточно вспомнить несколько неприятных моментов, чтобы посмотреть на человека совсем иначе.",
-          "Пожалуй, пока нам лучше оставаться просто приятелями. Не всякая дружба выдерживает испытание временем."
-        ],
-        "other_diary": [
-          "Кажется, мы {partner.with} немного отдалились. Жаль, ведь раньше действительно хорошо дружили.",
-          "Сегодняшний разговор заставил задуматься о нашей дружбе. Похоже, не всё между нами так хорошо, как было раньше.",
-          "Странно осознавать, что человек, которого считаешь {partner.gender:другом|подругой}, постепенно становится просто знакомым.",
-          "У нас {partner.with} было немало хороших моментов. Надеюсь, они не забудутся из-за нынешних разногласий.",
-          "Кажется, наша дружба переживает не лучшие времена. Может быть, однажды всё наладится."
         ]
       },
       "effects": [
@@ -3952,110 +2733,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "actor_hurt"
-              },
-              {
-                "param": "hurt_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship",
-            "friendship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "actor_hurt"
-              },
-              40,
-              25
-            ]
-          },
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "other_hurt"
-              },
-              {
-                "param": "hurt_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship",
-            "friendship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "other_hurt"
-              },
-              40,
-              25
-            ]
-          },
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -4144,89 +2821,6 @@
                   },
                   "NEGATIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          30
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -4245,89 +2839,6 @@
                   },
                   "NEGATIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          30
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -4381,20 +2892,6 @@
           "Кажется, наше приятельство потихоньку заканчивается.",
           "Ну, не со всеми же можно поддерживать хорошие отношения.",
           "Может, мы просто слишком много времени проводили вместе?"
-        ],
-        "hurt_diary": [
-          "Сегодня снова почувствовал{speaker.gender:|а} раздражение после общения {partner.with}. Пожалуй, приятельство себя исчерпало.",
-          "Раньше мне нравилось проводить время {partner.with}, но теперь всё чаще вспоминаются неприятные мелочи.",
-          "Кажется, мы больше не приятели. Особенной обиды нет, просто общаться стало неинтересно.",
-          "Иногда люди постепенно отдаляются друг от друга. Похоже, с нами произошло именно это.",
-          "Не хочу больше поддерживать приятельство только по привычке. Пусть мы останемся просто знакомыми."
-        ],
-        "other_diary": [
-          "Кажется, мы {partner.with} перестали быть приятелями. Немного жаль, хотя ничего страшного не произошло.",
-          "Раньше наше общение складывалось лучше. Теперь между нами появилась какая-то дистанция.",
-          "Сегодня заметил{speaker.gender:|а}, что мы {partner.with} уже совсем не так близки, как раньше.",
-          "Не всякое приятельство длится вечно. Возможно, наше просто подошло к концу.",
-          "Странно, как незаметно человек из {partner.gender:приятеля|приятельницы} превращается в {partner.gender:обычного знакомого|обычную знакомую}."
         ]
       },
       "effects": [
@@ -4463,108 +2960,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "actor_hurt"
-              },
-              {
-                "param": "hurt_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "actor_hurt"
-              },
-              30,
-              15
-            ]
-          },
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "other_hurt"
-              },
-              {
-                "param": "hurt_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "other_hurt"
-              },
-              30,
-              15
-            ]
-          },
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -4653,89 +3048,6 @@
                   },
                   "NEGATIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -4754,89 +3066,6 @@
                   },
                   "NEGATIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -4981,176 +3210,6 @@
           {
             "any": [
               {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "negative"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          },
-          {
-            "any": [
-              {
                 "eq": [
                   {
                     "ctx": "payload.interaction"
@@ -5186,13 +3245,6 @@
           "Не скажу, что мы враги. Просто {speaker.gender:предпочёл|предпочла} бы общаться пореже.",
           "Кажется, у нас взаимная неприязнь. Ну, хоть в чём-то наши мнения совпадают.",
           "Есть люди, с которыми приятно помолчать. А есть такие, с которыми и молчать неприятно."
-        ],
-        "diary": [
-          "Сегодня снова неприятно пообщались {partner.with}. Кажется, мы совершенно не подходим друг другу.",
-          "Не знаю почему, но {partner.name} действует мне на нервы. Даже обычный разговор оставляет неприятное впечатление.",
-          "Похоже, мы {partner.with} начали друг друга недолюбливать. Лучше лишний раз не пересекаться.",
-          "Вроде ничего ужасного не произошло, но после каждого разговора остаётся раздражение. Не хочется продолжать это знакомство.",
-          "Не обязательно любить всех вокруг. Думаю, мы {partner.with} вполне можем просто держаться друг от друга подальше."
         ]
       },
       "effects": [
@@ -5241,72 +3293,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship"
-          ],
-          "strength": 25,
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship"
-          ],
-          "strength": 25,
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -5366,20 +3352,6 @@
           "Ну вот, оказывается, можно обойтись без очередной перепалки.",
           "Не думаю, что мы внезапно подружились. Но, кажется, всё уже не так плохо.",
           "Интересно, это мы стали терпимее друг к другу или просто сегодня удачный день?"
-        ],
-        "reconcile_diary": [
-          "Сегодня неожиданно приятно поговорили {partner.with}. Возможно, пора оставить старые разногласия в прошлом.",
-          "Вспомнил{speaker.gender:|а}, что у нас {partner.with} бывали и хорошие моменты. Кажется, я слишком долго обращал{speaker.gender:|а} внимание только на плохое.",
-          "Пожалуй, {partner.name} {partner.gender:не такой уж неприятный человек|не такая уж неприятная}, как мне раньше казалось.",
-          "Не обязательно становиться друзьями, чтобы перестать друг друга недолюбливать. Кажется, мы наконец это поняли.",
-          "Сегодня впервые за долгое время не почувствовал{speaker.gender:|а} раздражения после разговора {partner.with}. Приятная неожиданность."
-        ],
-        "other_diary": [
-          "Сегодня мы {partner.with} поговорили спокойнее обычного. Возможно, наши отношения постепенно налаживаются.",
-          "Странно, но прежняя неприязнь уже не кажется такой важной. Хотя я пока не уверен{speaker.gender:|а}, что всё позади.",
-          "Кажется, мы наконец можем общаться без постоянных разногласий. По крайней мере, иногда.",
-          "Раньше каждая встреча {partner.with} оставляла неприятное впечатление. Сегодня всё было немного иначе.",
-          "Не знаю, что изменилось между нами. Но, похоже, теперь мы хотя бы можем оставаться обычными знакомыми."
         ]
       },
       "effects": [
@@ -5448,108 +3420,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "actor_reconciles"
-              },
-              {
-                "param": "reconcile_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_recovery",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "actor_reconciles"
-              },
-              25,
-              15
-            ]
-          },
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "other_reconciles"
-              },
-              {
-                "param": "reconcile_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_recovery",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "other_reconciles"
-              },
-              25,
-              15
-            ]
-          },
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -5638,89 +3508,6 @@
                   },
                   "POSITIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -5739,89 +3526,6 @@
                   },
                   "POSITIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gt": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          0
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -5964,172 +3668,6 @@
             ]
           },
           {
-            "exists": {
-              "from": {
-                "fact": [
-                  {
-                    "role": "actor"
-                  },
-                  "memories"
-                ]
-              },
-              "as": "candidate",
-              "where": {
-                "all": [
-                  {
-                    "has_tag": [
-                      {
-                        "local": "candidate"
-                      },
-                      "negative"
-                    ]
-                  },
-                  {
-                    "eq": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "target"
-                        ]
-                      },
-                      {
-                        "role": "other"
-                      }
-                    ]
-                  },
-                  {
-                    "gt": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "strength"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  {
-                    "lte": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "created_minute"
-                        ]
-                      },
-                      {
-                        "ctx": "minute"
-                      }
-                    ]
-                  },
-                  {
-                    "ne": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "source_occurrence_id"
-                        ]
-                      },
-                      {
-                        "ctx": "occurrence_id"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "exists": {
-              "from": {
-                "fact": [
-                  {
-                    "role": "other"
-                  },
-                  "memories"
-                ]
-              },
-              "as": "candidate",
-              "where": {
-                "all": [
-                  {
-                    "has_tag": [
-                      {
-                        "local": "candidate"
-                      },
-                      "negative"
-                    ]
-                  },
-                  {
-                    "eq": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "target"
-                        ]
-                      },
-                      {
-                        "role": "actor"
-                      }
-                    ]
-                  },
-                  {
-                    "gt": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "strength"
-                        ]
-                      },
-                      0
-                    ]
-                  },
-                  {
-                    "lte": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "created_minute"
-                        ]
-                      },
-                      {
-                        "ctx": "minute"
-                      }
-                    ]
-                  },
-                  {
-                    "ne": [
-                      {
-                        "field": [
-                          {
-                            "local": "candidate"
-                          },
-                          "source_occurrence_id"
-                        ]
-                      },
-                      {
-                        "ctx": "occurrence_id"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          },
-          {
             "any": [
               {
                 "eq": [
@@ -6167,13 +3705,6 @@
           "Есть люди, с которыми невозможно найти общий язык. Теперь я в этом окончательно убедил{speaker.gender:ся|ась}.",
           "Если придётся снова иметь дело {partner.with}, ничего хорошего из этого не выйдет.",
           "Мы уже давно не ладим. Пожалуй, теперь можно прямо сказать, что мы враги."
-        ],
-        "diary": [
-          "Сегодня окончательно убедил{speaker.gender:ся|ась}, что нам {partner.with} не по пути. Это уже не обычная неприязнь, а настоящая вражда.",
-          "Слишком много неприятного накопилось между нами. Больше не хочу иметь {partner.with} никаких общих дел.",
-          "Кажется, {partner.name} стал{partner.gender:|а} для меня настоящим врагом. Не думал{speaker.gender:|а}, что наши отношения настолько испортятся.",
-          "Раньше я ещё надеял{speaker.gender:ся|ась}, что мы сумеем поладить. Теперь подобные надежды кажутся бессмысленными.",
-          "Всё чаще вспоминаются неприятные моменты, связанные {partner.with}. Пожалуй, у нас достаточно причин держаться друг от друга подальше."
         ]
       },
       "effects": [
@@ -6222,74 +3753,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship",
-            "enmity"
-          ],
-          "strength": 40,
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "param": "diary"
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_decline",
-          "topic": "social",
-          "tags": [
-            "social",
-            "negative",
-            "relationship",
-            "enmity"
-          ],
-          "strength": 40,
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -6349,20 +3812,6 @@
           "Не думаю, что мы внезапно помирились. Но, пожалуй, и прежней вражды уже нет.",
           "Пока не собираюсь забывать наши разногласия. Посмотрим, что будет дальше.",
           "Вроде бы отношения немного изменились. Хотя доверять пока рано."
-        ],
-        "reconcile_diary": [
-          "Сегодня вспомнил{speaker.gender:|а}, что у нас {partner.with} бывали не только плохие моменты. Может быть, пора перестать враждовать.",
-          "Кажется, я постепенно отпускаю старые обиды на {partner.name:acc}. Они больше не кажутся такими важными.",
-          "Неожиданно для себя обнаружил{speaker.gender:|а}, что больше не испытываю прежней злости к {partner.name:dat}.",
-          "Мы {partner.with} всё ещё далеки от хороших отношений. Но, пожалуй, продолжать вражду тоже незачем.",
-          "Сегодня впервые за долгое время подумал{speaker.gender:|а}, что наши разногласия можно хотя бы попытаться оставить в прошлом."
-        ],
-        "other_diary": [
-          "Кажется, {partner.name} больше не настроен{partner.gender:|а} так враждебно. Не знаю, что об этом думать.",
-          "Сегодняшнее общение {partner.with} прошло неожиданно спокойно. Я пока не готов{speaker.gender:|а} забыть прежние обиды.",
-          "Похоже, наша вражда постепенно ослабевает. Но это ещё не значит, что мы сможем поладить.",
-          "Не уверен{speaker.gender:|а}, что стоит доверять {partner.name:dat} после всего, что между нами произошло.",
-          "Отношения {partner.with} стали немного спокойнее. Посмотрим, сохранится ли это надолго."
         ]
       },
       "effects": [
@@ -6431,110 +3880,6 @@
               "role": "actor"
             }
           }
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "actor_reconciles"
-              },
-              {
-                "param": "reconcile_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "actor"
-            },
-            "partner": {
-              "role": "other"
-            }
-          },
-          "kind": "relationship_recovery",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship",
-            "enmity"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "actor_reconciles"
-              },
-              40,
-              25
-            ]
-          },
-          "target": {
-            "role": "other"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "other"
-          },
-          "chance": 0.5,
-          "text": {
-            "if": [
-              {
-                "binding": "other_reconciles"
-              },
-              {
-                "param": "reconcile_diary"
-              },
-              {
-                "param": "other_diary"
-              }
-            ]
-          },
-          "text_bindings": {
-            "speaker": {
-              "role": "other"
-            },
-            "partner": {
-              "role": "actor"
-            }
-          },
-          "kind": "relationship_recovery",
-          "topic": "social",
-          "tags": [
-            "social",
-            "positive",
-            "relationship",
-            "enmity"
-          ],
-          "strength": {
-            "if": [
-              {
-                "binding": "other_reconciles"
-              },
-              40,
-              25
-            ]
-          },
-          "target": {
-            "role": "actor"
-          },
-          "provenance": {
-            "kind": "experienced"
-          },
-          "permanent": false
         }
       ],
       "text": {
@@ -6623,89 +3968,6 @@
                   },
                   "POSITIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "actor"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "other"
-                          }
-                        ]
-                      },
-                      {
-                        "gte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          30
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }
@@ -6724,89 +3986,6 @@
                   },
                   "POSITIVE"
                 ]
-              },
-              {
-                "exists": {
-                  "from": {
-                    "fact": [
-                      {
-                        "role": "other"
-                      },
-                      "memories"
-                    ]
-                  },
-                  "as": "candidate",
-                  "where": {
-                    "all": [
-                      {
-                        "has_tag": [
-                          {
-                            "local": "candidate"
-                          },
-                          "positive"
-                        ]
-                      },
-                      {
-                        "eq": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "target"
-                            ]
-                          },
-                          {
-                            "role": "actor"
-                          }
-                        ]
-                      },
-                      {
-                        "gte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "strength"
-                            ]
-                          },
-                          30
-                        ]
-                      },
-                      {
-                        "lte": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "created_minute"
-                            ]
-                          },
-                          {
-                            "ctx": "minute"
-                          }
-                        ]
-                      },
-                      {
-                        "ne": [
-                          {
-                            "field": [
-                              {
-                                "local": "candidate"
-                              },
-                              "source_occurrence_id"
-                            ]
-                          },
-                          {
-                            "ctx": "occurrence_id"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             ]
           }

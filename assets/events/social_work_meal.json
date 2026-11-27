@@ -60,13 +60,6 @@
           "После пары слов {partner.with} даже шум вокруг меньше раздражает.",
           "Сегодня мы {partner.with} обошлись без ворчания. Окружающие, наверное, насторожились.",
           "{partner.name:nom} {partner.gender:улыбнулся|улыбнулась} мне — и обычные хлопоты уже не такие унылые."
-        ],
-        "memory_text": [
-          "Приятно встретить {partner.name:acc} среди всей этой суеты. Сразу легче на душе.",
-          "Сегодня {partner.name:nom} {partner.gender:нашёл|нашла} повод для добрых слов. Пожалуй, день удался.",
-          "Иногда хватает короткого разговора, чтобы настроение стало лучше. {partner.With} именно так.",
-          "Хорошо, когда рядом есть {partner.name:nom}. Даже обычные хлопоты кажутся не такими утомительными.",
-          "Нужно чаще разговаривать {partner.with}. От этого почему-то становится спокойнее."
         ]
       },
       "effects": [
@@ -104,40 +97,6 @@
           "chance": 0.5,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -167,40 +126,6 @@
           "id": "other_experience",
           "chance": 0.5,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -288,13 +213,6 @@
           "Для {partner.name:gen} обычная любезность, а для меня — маленький праздник.",
           "Не {speaker.gender:ждал|ждала} похвалы от {partner.name:gen}. Приятная неожиданность!",
           "{partner.name:nom}, может, уже {partner.gender:забыл|забыла} свои слова. А я ещё радуюсь."
-        ],
-        "memory_text": [
-          "{partner.name:nom} сегодня {partner.gender:сказал|сказала} кое-что приятное. Наверное, даже не {partner.gender:понял|поняла}, насколько это было кстати.",
-          "Хорошо всё-таки услышать доброе слово. Особенно когда его совсем не ждёшь.",
-          "От {partner.name:gen} прозвучала неожиданная похвала. Мелочь, а настроение сразу лучше.",
-          "Забавно, как обычная фраза может поддержать. Нужно это запомнить.",
-          "У {partner.name:gen} удивительно хорошо получаются добрые слова. Даже случайные."
         ]
       },
       "effects": [
@@ -325,49 +243,7 @@
           "Простая любезность {other.name:gen} оказалась для {actor.name:gen} гораздо важнее, чем предполагалось. Так иногда складываются хорошие отношения.",
           "{other.name:nom} не {other.gender:придал|придала} значения сказанным словам, однако {actor.name:nom} ещё долго {actor.gender:вспоминал|вспоминала} их с удовольствием."
         ]
-      },
-      "effect_groups": [
-        {
-          "id": "actor_experience",
-          "chance": 0.5,
-          "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            }
-          ]
-        }
-      ]
+      }
     },
     {
       "schema_version": 1,
@@ -428,13 +304,6 @@
           "В добрых словах {partner.name:gen} столько подвоха, что доброты почти не осталось.",
           "«А ведь получается!» — {partner.gender:сказал|сказала} {partner.name:nom}. Можно было обойтись без этого «ведь».",
           "Не понимаю, {partner.name:nom} меня {partner.gender:похвалил|похвалила} или всё-таки {partner.gender:поддел|поддела}."
-        ],
-        "memory_text": [
-          "{partner.name:nom} сегодня {partner.gender:решил|решила} похвалить. Получилось так, что лучше бы {partner.gender:промолчал|промолчала}.",
-          "Не люблю такие комплименты. Сначала звучат приятно, а потом понимаешь, что именно сказали.",
-          "У {partner.name:gen} странное представление о добрых словах. После них хочется спорить.",
-          "Неясно, была ли это похвала или издёвка. Но настроение испорчено совершенно определённо.",
-          "Если {partner.name:nom} снова захочет сделать комплимент, лучше заранее сменить тему."
         ]
       },
       "effects": [
@@ -465,49 +334,7 @@
           "{actor.name:nom} {actor.gender:хотел|хотела} поддержать {other.name:acc}, но неудачный выбор слов вызвал раздражение. Искусство похвалы вновь оказалось сложнее ремесла.",
           "Попытка дружелюбного разговора закончилась недоразумением: {actor.name:nom} {actor.gender:видел|видела} комплимент, {other.name:nom} — скрытую издёвку."
         ]
-      },
-      "effect_groups": [
-        {
-          "id": "other_experience",
-          "chance": 0.5,
-          "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            }
-          ]
-        }
-      ]
+      }
     },
     {
       "schema_version": 1,
@@ -1023,13 +850,6 @@
           "После разговора {partner.with} несогласий только прибавилось.",
           "Мы {partner.with} так доказывали свою правоту, что забыли, с чего начали.",
           "Попробовали выяснить отношения {partner.with}. Выяснили немного, а настроение испортили."
-        ],
-        "memory_text": [
-          "{partner.With} опять вышел спор. Не понимаю, почему любая мелочь должна превращаться в состязание упрямства.",
-          "После разговора {partner.with} осталось только раздражение. И уверенность в собственной правоте.",
-          "Как же утомительно спорить {partner.with}. Даже молчание потом кажется наградой.",
-          "Лучше бы мы просто разошлись по своим делам. Но нет, обязательно нужно было выяснить, кто прав.",
-          "У {partner.name:gen} поразительный талант портить настроение несколькими словами. Надеюсь, мой ответ был достаточно убедителен."
         ]
       },
       "effects": [
@@ -1067,40 +887,6 @@
           "chance": 0.5,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -1130,40 +916,6 @@
           "id": "other_experience",
           "chance": 0.5,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "WORK"
-              }
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -1283,13 +1035,6 @@
           "После шуток {partner.name:gen} за столом и настроение лучше, и есть приятнее.",
           "{partner.With} даже обычная еда кажется вкуснее.",
           "Нужно повторить такой обед {partner.with}. Желательно с добавкой!"
-        ],
-        "memory_text": [
-          "Хорошо посидели {partner.with}. Еда была самой обычной, зато компания замечательная.",
-          "Иногда простой обед превращается в приятное событие. Сегодня именно такой случай.",
-          "{partner.With} приятно делить стол. И разговор поддержать можно, и помолчать не неловко.",
-          "После сегодняшней трапезы осталось удивительно тёплое чувство. Нужно чаще собираться вместе.",
-          "Не помню, что именно было на обед, зато помню, как хорошо было разговаривать {partner.with}."
         ]
       },
       "effects": [
@@ -1327,40 +1072,6 @@
           "chance": 0.5,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -1390,40 +1101,6 @@
           "id": "other_experience",
           "chance": 0.5,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            },
             {
               "op": "moodlet.add",
               "owner": {
@@ -1543,13 +1220,6 @@
           "{partner.name:nom} только {partner.gender:кивнул|кивнула} в благодарность. А мне всё равно приятно.",
           "{partner.name:nom} {partner.gender:согласился|согласилась} попробовать угощение. Без восторга, но я {speaker.gender:доволен|довольна}.",
           "Для {partner.name:gen} обычная любезность, а я радуюсь, что удалось поделиться."
-        ],
-        "memory_text": [
-          "Сегодня удалось угостить {partner.name:acc}. Приятно было поделиться, пусть это и совсем небольшая мелочь.",
-          "Хорошо, когда можно проявить немного щедрости. От этого и {speaker.gender:самому|самой} становится лучше.",
-          "{partner.name:nom} спокойно {partner.gender:принял|приняла} угощение. А мне почему-то приятно до сих пор.",
-          "Не жалко поделиться хорошей едой с хорошей компанией. Нужно делать это чаще.",
-          "Угощать других бывает не менее приятно, чем есть {speaker.gender:самому|самой}. Сегодня в этом снова {speaker.gender:убедился|убедилась}."
         ]
       },
       "effects": [
@@ -1580,49 +1250,7 @@
           "За обедом {actor.name:nom} {actor.gender:нашёл|нашла} возможность поделиться едой. {other.name:nom} {other.gender:согласился|согласилась} без лишних церемоний.",
           "Простое предложение угоститься порадовало {actor.name:acc} больше, чем {other.name:acc}. Щедрость не всегда нуждается в торжественной благодарности."
         ]
-      },
-      "effect_groups": [
-        {
-          "id": "actor_experience",
-          "chance": 0.5,
-          "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "pleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "positive"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            }
-          ]
-        }
-      ]
+      }
     },
     {
       "schema_version": 1,
@@ -1715,13 +1343,6 @@
           "Забота {partner.name:gen} за столом превращается в очередное испытание.",
           "{partner.name:nom} хочет всех угостить. А я хочу, чтобы меня наконец оставили в покое.",
           "От гостеприимства {partner.name:gen} приходится уклоняться с редким усердием."
-        ],
-        "memory_text": [
-          "{partner.name:nom} никак не {partner.gender:мог|могла} понять, что я не хочу добавки. Неужели это такая сложная мысль?",
-          "Терпеть не могу, когда заставляют есть. Даже из самых добрых побуждений.",
-          "Гостеприимство — хорошая вещь, пока оно не превращается в осаду.",
-          "Если {partner.name:nom} снова предложит угощение десять раз подряд, лучше сразу найти другой стол.",
-          "Странно, как можно одновременно проявлять заботу и совершенно не слушать собеседника."
         ]
       },
       "effects": [
@@ -1752,49 +1373,7 @@
           "{actor.name:nom} {actor.gender:старался|старалась} проявить щедрость, но чрезмерное усердие вызвало у {other.name:gen} раздражение.",
           "За столом возникло небольшое недоразумение: {actor.name:nom} {actor.gender:считал|считала} настойчивость любезностью, а {other.name:nom} — досадной помехой."
         ]
-      },
-      "effect_groups": [
-        {
-          "id": "other_experience",
-          "chance": 0.5,
-          "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            }
-          ]
-        }
-      ]
+      }
     },
     {
       "schema_version": 1,
@@ -2502,13 +2081,6 @@
           "Пытаемся решить {partner.with}, кому последняя порция. Доводы у каждого неопровержимые.",
           "Никто не уступил в споре {partner.with}. Зато мы вдвоём испортили аппетит.",
           "Я {speaker.gender:первый заметил|первая заметила}, {partner.name:nom} {partner.gender:первый потянулся|первая потянулась}. Теперь у нас тяжба из-за обеда."
-        ],
-        "memory_text": [
-          "Надо же было поссориться из-за последнего куска. Но {partner.name:nom} тоже {partner.gender:мог|могла} проявить немного благородства.",
-          "{partner.With} даже еду спокойно не поделить. В следующий раз лучше не садиться рядом.",
-          "Один несчастный кусочек — и столько споров. Самое обидное, что уступать совсем не хотелось.",
-          "{partner.name:nom} {partner.gender:проявил|проявила} удивительное упрямство за столом. Хотя, пожалуй, я тоже не собираюсь уступать в подобных вопросах.",
-          "От сегодняшнего обеда осталось неприятное чувство. Надо было просто взять другой кусок. Если бы он был."
         ]
       },
       "effects": [
@@ -2546,40 +2118,6 @@
           "chance": 0.5,
           "effects": [
             {
-              "op": "memory.add",
-              "owner": {
-                "role": "actor"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "other"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "actor"
-                },
-                "partner": {
-                  "role": "other"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            },
-            {
               "op": "moodlet.add",
               "owner": {
                 "role": "actor"
@@ -2609,40 +2147,6 @@
           "id": "other_experience",
           "chance": 0.5,
           "effects": [
-            {
-              "op": "memory.add",
-              "owner": {
-                "role": "other"
-              },
-              "kind": "unpleasant_interaction",
-              "topic": "social",
-              "tags": [
-                "social",
-                "negative"
-              ],
-              "target": {
-                "role": "actor"
-              },
-              "text": {
-                "param": "memory_text"
-              },
-              "text_bindings": {
-                "speaker": {
-                  "role": "other"
-                },
-                "partner": {
-                  "role": "actor"
-                }
-              },
-              "strength": 30,
-              "permanent": false,
-              "provenance": {
-                "kind": "experienced"
-              },
-              "context": {
-                "interaction": "MEAL"
-              }
-            },
             {
               "op": "moodlet.add",
               "owner": {

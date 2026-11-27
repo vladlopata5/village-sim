@@ -34,7 +34,7 @@ func all_gender_forms() -> void:
 					var rendered:=Renderer.render(variant,channel[2])
 					check(rendered.ok and not rendered.text.is_empty() and not "{" in rendered.text and not " с со " in rendered.text,"Each variant renders with every participant gender and actual local perspective")
 					if genders==1:print("WORK_MEAL_EXAMPLE ",JSON.stringify({"id":definition.id,"channel":channel[0],"text":rendered.text}))
-	check(total==220,"Exactly 90 chat, 90 chronicle and 40 shared memory variants")
+	check(total==180,"Exactly the original 90 chat and 90 chronicle variants remain")
 
 func live_text_choices() -> void:
 	for context_index in 2:
@@ -46,7 +46,7 @@ func live_text_choices() -> void:
 				var rolls: Array=[0.0]
 				for owner in owners:rolls.append(0.0)
 				rolls.append((variant+.1)/5.0)
-				for owner in owners:rolls.append(((variant+2)%5+.1)/5.0)
+
 				rolls.append(((variant+4)%5+.1)/5.0)
 				f.service.executor.rng.values=rolls
 				var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
@@ -58,12 +58,7 @@ func live_text_choices() -> void:
 				var history: String=f.service.chronicle.entries()[0].text
 				check(history==Renderer.render(definition.text.chronicle[(variant+4)%5],{"actor":f.a.event_text_projection(),"other":f.b.event_text_projection()}).text,"Chronicle selects independently from chat")
 				chats.append(messages[0]);chronicles.append(history)
-				for owner in owners:
-					var person: RefCounted=f.a if owner=="actor" else f.b
-					var target: RefCounted=f.b if person==f.a else f.a
-					var memory_text: String=person.memories.find()[0].text
-					check(memory_text==Renderer.render(definition.params.memory_text[(variant+2)%5],{"speaker":person.event_text_projection(),"partner":target.event_text_projection()}).text,"Personal record has its own variant and the opposite participant as partner")
-					if owner==owners[0]:memories.append(memory_text)
+
 				check(f.service.executor.rng.draws==rolls.size(),"Variant selection consumes exactly the existing consequence/text draws")
 				cleanup(f)
 			check(distinct(chats)==5 and distinct(chronicles)==5 and (memories.is_empty() or distinct(memories)==5),"All five real variants appear in every applicable channel")
@@ -112,7 +107,6 @@ func corrected_sentence_cases() -> void:
 			["work_argument","chronicle",3,"Повседневные хлопоты стали поводом для ссоры между {ai} и {bi}. Предмет разногласий вскоре утратил значение, чего нельзя сказать об обиде."],
 			["meal_pleasant_company","chronicle",0,"Совместная трапеза {ag} и {bg} прошла в тёплой обстановке. Участники остались довольны и едой, и обществом."],
 			["meal_pleasant_company","chronicle",2,"{an} и {bn} разделили стол и провели время в хорошем настроении. Встреча оставила у участников приятные впечатления."],
-			["meal_treat","memory",1,"Хорошо, когда можно проявить немного щедрости. От этого и {aself} становится лучше."],
 			["meal_quiet_lunch","chronicle",0,"{an} и {bn} провели трапезу почти в полном молчании. Участники отнеслись к этому совершенно спокойно."],
 			["meal_bad_manners","chronicle",2,"{bn} {bate} без особых церемоний, чем {bcaused} {ad} немало неудобства. Для {bown} {bg} обед прошёл совершенно обычно."],
 			["meal_last_piece","chronicle",1,"Последняя порция стала причиной разногласия между {ai} и {bi}. Участники сочли свои притязания совершенно справедливыми."],
@@ -141,7 +135,6 @@ func grammar_witnesses() -> void:
 	var definition:=definition_for(f,story_id(0,0))
 	var values: Dictionary={"speaker":f.a.event_text_projection(),"partner":f.b.event_text_projection()}
 	check(Renderer.render(definition.params.chat_text[0],values).text=="Хорошо встретиться со Степаном среди всей этой суеты. День сразу приятнее!","Instrumental and с/со are handled by the existing renderer")
-	check(Renderer.render(definition.params.memory_text[0],{"speaker":f.b.event_text_projection(),"partner":f.a.event_text_projection()}).text=="Приятно встретить Анну среди всей этой суеты. Сразу легче на душе.","The other recipient remembers the correct feminine accusative partner")
 	cleanup(f)
 	f=story(0,2);f.a.resident_name="Степан";f.a.grammatical_gender=Traits.GrammaticalGender.MASCULINE;f.b.resident_name="Анна";f.b.grammatical_gender=Traits.GrammaticalGender.FEMININE
 	definition=definition_for(f,story_id(0,2))

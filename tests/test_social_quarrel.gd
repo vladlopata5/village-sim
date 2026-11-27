@@ -26,7 +26,7 @@ func conditions_and_contexts() -> void:
 				var result := fire(f, context)
 				var expected: bool = mood <= 20 and reactions == [0,0]
 				check((result.status == "completed") == expected, "Quarrel conditions mood/context/reactions: " + str([mood,context,reactions]))
-				check(f.service.chronicle.size() == int(expected) and f.a.memories.size() == int(expected) and f.b.memories.size() == 0, "Exactly one world entry, no private duplicate")
+				check(f.service.chronicle.size() == int(expected) and f.a.memories.size() == 0 and f.b.memories.size() == 0, "Exactly one world entry, no private duplicate")
 				check(f.a.mood == mood and not f.service.last_occurrence().payload.has("mood"), "Real mood is read without mutation or changing social.resolved")
 				check(PairFacts.snapshot(f.a,f.b,635).read({"kind":"resident","id":"a"},"mood").value == mood, "Mood fact is a real snapshot")
 				cleanup(f)
@@ -37,24 +37,20 @@ func conditions_and_contexts() -> void:
 	cleanup(boundary)
 
 func outcomes_and_grammar() -> void:
-	for memory_roll in [0.0,0.59999,0.6,1.0]:
-		for anger_roll in [0.0,0.39999,0.4,1.0]:
-			for wording in [0.0,1.0]:
-				var f := quarrel_fixture(); var messages: Array = []
-				f.service.resident_message.connect(func(id, person_name, text): messages.append([id,person_name,text]))
-				f.service.executor.rng.values = [memory_roll,anger_roll] + ([0.0] if memory_roll < 0.6 else []) + [wording]
-				check(fire(f).status == "completed", "Every combination is a successful event")
-				var memory: bool = memory_roll < 0.6; var angry: bool = anger_roll < 0.4
-				check(f.service.chronicle.size() == 1 and f.service.chronicle.entries()[0].text == "Иван поссорился с Анной.", "Mandatory objective grammatical chronicle")
-				check(f.a.memories.size() == int(memory) and f.a.moodlets.find({"type":"angry"}).size() == int(angry) and messages.size() == int(angry), "Independent60% memory / shared40% moodlet and message")
-				check(f.service.executor.rng.draws == 2 + int(angry) + int(memory), "One group draw; text choice only on success")
-				if memory:
-					var entry: Dictionary = f.a.memories.find()[0]
-					check(entry.type == "unpleasant_interaction" and entry.target.id == "b" and entry.strength == 45 and entry.tags == ["negative","social","grudge"] and entry.provenance.kind == "experienced", "Standard generic negative memory")
-				if angry:
-					check(f.a.moodlets.get_entry("angry").expires_at_minute == 755 and f.a.moodlets.get_entry("angry").modifiers.is_empty(), "Standard inert angry120")
-					check(messages[0] == ["a","Иван","Какая же Анна дура!" if wording == 0 else "Анна умеет испортить настроение!"], "Female other and exact actor sender")
-				cleanup(f)
+	for anger_roll in [0.0,0.39999,0.4,1.0]:
+		for wording in [0.0,1.0]:
+			var f := quarrel_fixture(); var messages: Array = []
+			f.service.resident_message.connect(func(id, person_name, text): messages.append([id,person_name,text]))
+			f.service.executor.rng.values = [anger_roll,wording]
+			check(fire(f).status == "completed", "Every combination is a successful event")
+			var angry: bool = anger_roll < 0.4
+			check(f.service.chronicle.size() == 1 and f.service.chronicle.entries()[0].text == "Иван поссорился с Анной.", "Mandatory objective grammatical chronicle")
+			check(f.a.memories.size() == 0 and f.a.moodlets.find({"type":"angry"}).size() == int(angry) and messages.size() == int(angry), "No memory / preserved shared40% moodlet and message")
+			check(f.service.executor.rng.draws == 1 + int(angry), "One group draw; text choice only on success")
+			if angry:
+				check(f.a.moodlets.get_entry("angry").expires_at_minute == 755 and f.a.moodlets.get_entry("angry").modifiers.is_empty(), "Standard inert angry120")
+				check(messages[0] == ["a","Иван","Какая же Анна дура!" if wording == 0 else "Анна умеет испортить настроение!"], "Female other and exact actor sender")
+			cleanup(f)
 	var gender_fixture := quarrel_fixture(); gender_fixture.a.grammatical_gender = Traits.GrammaticalGender.FEMININE; gender_fixture.a.resident_name = "Анна"; gender_fixture.b.grammatical_gender = Traits.GrammaticalGender.MASCULINE; gender_fixture.b.resident_name = "Степан"
 	var gender_messages: Array = []; gender_fixture.service.resident_message.connect(func(_id,_name,text): gender_messages.append(text))
 	fire(gender_fixture)
@@ -84,7 +80,7 @@ func atomic_refusals() -> void:
 		load_content(f,data)
 		if scenario == "inactive":
 			f.service.executor.rng.on_draw = func(n):
-				if n == 2: f.control.unregister_resident("b")
+				if n == 1: f.control.unregister_resident("b")
 		var notices: Array = []
 		f.service.chronicle.changed.connect(func(_id): notices.append("history"))
 		f.a.memories.changed.connect(func(_id): notices.append("memory"))
@@ -108,16 +104,15 @@ func live_action() -> void:
 	world.free(); await process_frame
 
 func statistics() -> void:
-	# Only the generic selection of consequences; no10k world instances.
 	var f := quarrel_fixture(); var definition := definition_for(f,"social.rough_conversation")
 	var rng := RandomNumberGenerator.new(); rng.seed = 78193; f.service.executor.rng = rng
-	var counts := [0,0,0,0]
+	var angry_count := 0
 	for index in 10000:
 		var choice: Dictionary = f.service.executor._choose(definition)
-		var memory: bool = choice.items.any(func(item): return item.description.op == "memory.add")
 		var angry: bool = choice.items.any(func(item): return item.description.op == "moodlet.add")
+		check(not choice.items.any(func(item): return item.description.op == "memory.add"), "No retired memory consequence")
 		check(choice.items.any(func(item): return item.description.op == "chat.say") == angry, "Shared bundle remains indivisible")
-		counts[(0 if memory else 2) + (0 if angry else 1)] += 1
-	check(absi(counts[0]-2400) < 200 and absi(counts[1]-3600) < 200 and absi(counts[2]-1600) < 200 and absi(counts[3]-2400) < 200, "Independent outcomes near24/36/16/24")
-	print("Quarrel outcomes: ",counts)
+		angry_count += int(angry)
+	check(absi(angry_count-4000) < 200, "Original40% anger/message probability")
+	print("Quarrel N=10000 anger/chat: ",angry_count)
 	cleanup(f)

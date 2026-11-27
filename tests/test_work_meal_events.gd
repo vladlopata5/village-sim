@@ -30,7 +30,7 @@ func fire_story(f: Dictionary, context_index: int, tags_a: Array=["EATING","VISI
 	return f.service.replay(result.confirmed_context().occurrence_id) if result!=null else {"status":"invalid_fixture"}
 
 func owners_for(combination: int) -> Array:
-	return ["actor","other"] if combination in [0,8] else ["actor"] if combination==1 else ["other"] if combination==2 else []
+	return ["actor","other"] if combination in [0,8] else []
 
 func _run() -> void:
 	catalog_and_scope()
@@ -64,7 +64,7 @@ func catalog_and_scope() -> void:
 			check(definition.weight==1 and not definition.has("cooldown") and not definition.has("limits"),"One ordinary ticket; no new cooldown or frequency limits")
 			check(definition.params.chat_text.size()==5 and definition.text.chronicle.size()==5,"Five chat and five chronicle variants")
 			check(definition.effects.size()==1 and definition.effects[0].op=="chat.say" and definition.effects[0].owner.role==SPEAKERS[combination] and definition.effects[0].chance==1,"One resident's first-person message, with the incident's actual perspective")
-			check(definition.params.get("memory_text",[]).size()==(5 if combination in [0,1,2,8] else 0),"Only the eight requested stories have five memory variants")
+			check(definition.params.get("memory_text",[]).size()==0,"Memory-only text parameters have been removed")
 			cleanup(f)
 			for other_context in SocialResult.Context.values():
 				if other_context==(SocialResult.Context.WORK if context_index==0 else SocialResult.Context.MEAL):continue
@@ -93,44 +93,32 @@ func catalog_and_scope() -> void:
 func outcomes_and_replay() -> void:
 	for context_index in 2:
 		for combination in legacy_combinations(context_index):
-			var owners:=owners_for(combination)
-			for mask in (1<<owners.size()):
-				var f:=story(context_index,combination)
-				var rolls: Array=[0.0]
-				for index in owners.size():rolls.append(.499999 if mask&(1<<index) else .5)
-				f.service.executor.rng.values=rolls
-				var messages: Array=[]
-				f.service.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
-				var xp_a: Dictionary=f.a._skill_xp.duplicate(true);var xp_b: Dictionary=f.b._skill_xp.duplicate(true)
-				var result:=fire_story(f,context_index)
-				check(result.status=="completed" and result.definition_id==story_id(context_index,combination) and f.service.chronicle.size()==1,"One mandatory world record in every outcome, including no private effects")
-				var sender: RefCounted=f.a if SPEAKERS[combination]=="actor" else f.b
-				check(messages.size()==1 and messages[0][0]==sender.id and messages[0][1]==sender.resident_name and not messages[0][2].is_empty(),"One correctly attributed resident message")
-				for index in 2:
-					var person: RefCounted=f.a if index==0 else f.b
-					var target: RefCounted=f.b if index==0 else f.a
-					var owner: String="actor" if index==0 else "other"
-					var slot: int=owners.find(owner)
-					var remembered: bool=slot>=0 and bool(mask&(1<<slot))
-					var records: Array=person.memories.find()
-					check(records.size()==int(remembered),"Independent exact 50-percent memory result per eligible side")
-					if remembered:
-						var record: Dictionary=records[0]
-						check(record.target.id==target.id and record.strength==30 and record.topic=="social" and record.provenance.kind=="experienced" and not record.permanent and record.context.interaction==["WORK","MEAL"][context_index],"Standard owned memory retains target, context, strength and provenance")
-						check(record.tags==["social","positive" if combination in [0,1] else "negative"] and record.type==("pleasant_interaction" if combination in [0,1] else "unpleasant_interaction"),"General memory conditions can use the existing positive/negative tags")
-					var has_moodlet: bool=remembered and combination in [0,8]
-					check(person.moodlets.size()==int(has_moodlet),"Moodlet exists exactly when that side received its paired memory")
-					if has_moodlet:
-						var entry: Dictionary=person.moodlets.find()[0]
-						check(entry.type==("pleasant_company" if combination==0 else "irritation") and entry.target.id==target.id and entry.expires_at_minute==755 and entry.modifiers==[{"channel":"mood.offset","value":10.0 if combination==0 else -10.0}],"Unchanged existing moodlet: signed ten and 120 minutes, never angry")
-					var reaction: int=REACTIONS[combination][index]
-					check(person.get_opinion(target.id)==(-1 if reaction==0 else 1 if reaction==100 else 0),"Only the ordinary directed reaction changes opinion")
-				check(f.a._skill_xp==xp_a and f.b._skill_xp==xp_b and result.effects.all(func(e):return e.op in ["chat.say","memory.add","moodlet.add"]),"Narrative adds neither XP, opinion effects nor productive work")
-				var token: String=f.service.last_occurrence().occurrence_id
-				var before: Array=[f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find(),f.service.chronicle.entries()]
-				var draws: int=f.service.executor.rng.draws
-				f.clock.total_minutes+=10;f.service.replay(token);f.service.executor.publish(token)
-				check(draws==f.service.executor.rng.draws and messages.size()==1 and before==[f.a.memories.find(),f.b.memories.find(),f.a.moodlets.find(),f.b.moodlets.find(),f.service.chronicle.entries()],"Replay cannot repeat chat, refresh moodlets or append records")
+			var owners := owners_for(combination)
+			for mask in (1 << owners.size()):
+				var f := story(context_index, combination)
+				var rolls: Array = [0.0]
+				for index in owners.size(): rolls.append(.499999 if mask & (1 << index) else .5)
+				f.service.executor.rng.values = rolls
+				var messages: Array = []
+				f.service.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+				var result := fire_story(f, context_index)
+				check(result.status == "completed" and f.service.chronicle.size() == 1 and messages.size() == 1, "Every outcome keeps mandatory chat and chronicle")
+				var speaker: RefCounted = f.a if SPEAKERS[combination] == "actor" else f.b
+				check(messages[0][0] == speaker.id and messages[0][1] == speaker.resident_name, "Original chat author is retained")
+				for side in 2:
+					var person: RefCounted = f.a if side == 0 else f.b
+					var target: RefCounted = f.b if side == 0 else f.a
+					var present: bool = combination in [0, 8] and bool(mask & (1 << side))
+					check(person.memories.size() == 0 and person.moodlets.size() == int(present), "Independent 50-percent moodlets are retained without memories")
+					if present:
+						var entry: Dictionary = person.moodlets.find()[0]
+						check(entry.type == ("pleasant_company" if combination == 0 else "irritation") and entry.target.id == target.id and entry.expires_at_minute == 755 and entry.modifiers == [{"channel":"mood.offset", "value":10.0 if combination == 0 else -10.0}], "Original moodlet owner, target, duration and value remain exact")
+					var reaction: int = REACTIONS[combination][side]
+					check(person.get_opinion(target.id) == (-1 if reaction == 0 else 1 if reaction == 100 else 0), "Only the ordinary directed social reaction changes opinion")
+				var before: Array = [f.a.moodlets.find(), f.b.moodlets.find(), f.service.chronicle.entries()]
+				var draws: int = f.service.executor.rng.draws
+				f.clock.total_minutes += 10; f.service.replay(f.service.last_occurrence().occurrence_id)
+				check(f.service.executor.rng.draws == draws and messages.size() == 1 and before == [f.a.moodlets.find(), f.b.moodlets.find(), f.service.chronicle.entries()], "Replay does not repeat any remaining consequence")
 				cleanup(f)
 
 func atomic_records() -> void:
@@ -147,9 +135,9 @@ func atomic_records() -> void:
 				cleanup(failed_fixture)
 			var f:=story(context_index,combination)
 			var observations: Array=[]
-			f.a.memories.changed.connect(func(_id):
+			f.a.moodlets.changed.connect(func(_id):
 				observations.append([f.a.memories.size(),f.b.memories.size(),f.a.moodlets.size(),f.b.moodlets.size(),f.service.chronicle.size(),f.service.completed_events().size()]))
-			check(fire_story(f,context_index).status=="completed" and observations==[[1,1,1,1,1,1]],"Callbacks observe the entire transaction, including both sides")
+			check(fire_story(f,context_index).status=="completed" and observations==[[0,0,1,1,1,1]],"Callbacks observe the entire transaction, including both sides")
 			var first_minute: int=f.clock.total_minutes
 			f.clock.total_minutes+=1
 			f.service.executor.rng=SequenceRng.new()

@@ -156,39 +156,24 @@ func clock_lifecycle() -> void:
 	cleanup(f)
 
 func content_contract() -> void:
-	var service:=Service.new()
-	var rates: Dictionary={"personal.skill_progress":[1,30],"personal.skill_progress_advanced":[1,50],"personal.construction_finished":[1,40],"personal.well_fed":[.35,10],"social.success_envy":[.6,35],"social.success_admiration":[.7,25],"social.warm_sympathy":[.75,30],"social.rough_conversation":[.6,45],"social.character_contrast":[.7,15],"social.become_acquaintances":[.5,25],"social.become_friends":[.5,40],"social.friendship_decline":[.5,40],"social.acquaintances_drift_apart":[.5,30],"social.mutual_dislike":[.5,25],"social.find_common_ground":[.5,25],"social.become_enemies":[.5,40],"social.enmity_weakens":[.5,40]}
-	var count:=0
-	for trigger in ["social.resolved","skill.raised","construction.completed","meal.completed"]:
-		for definition in service.catalog.definitions_for(trigger):
-			count+=1
-			check(not definition.text.has("diary_main") and not definition.has("secondary_diary"),"No parallel Diary policy")
-			var records: Array=definition.get("effects",[]).filter(func(e):return e.op=="memory.add")
-			if definition.id.begins_with("social.work_") or definition.id.begins_with("social.meal_"):
-				var suffix: String=definition.id.trim_prefix("social.work_").trim_prefix("social.meal_")
-				var expected_counts: Dictionary={"pleasant_encounter":2,"pleasant_company":2,"kind_word":1,"treat":1,"failed_praise":1,"persistent_host":1,"argument":2,"last_piece":2}
-				var groups: Array=definition.get("effect_groups",[])
-				check(records.is_empty() and groups.size()==expected_counts.get(suffix,0),"New WORK/MEAL stories keep exactly their approved private record recipients")
-				for group in groups:
-					check(group.chance==.5 and group.effects[0].op=="memory.add" and group.effects[0].strength==30 and group.effects[0].permanent==false and group.effects[0].has("text"),"New memories use the same personal journal and independent 50-percent packages")
-				continue
-			if definition.id in ["social.awkward_conversation","social.bad_conversation","social.empty_conversation","social.one_sided_interest","social.misunderstood_conversation"]:
-				check(records.is_empty() and definition.effect_groups.size()==2,"New experience uses paired memory/moodlet packets")
-				continue
-			if definition.id=="social.old_grudge":
-				check(not definition.enabled and records.is_empty() and definition.effects[0].op=="memory.reinforce" and definition.effects[0].amount==10,"Retired grudge preserves its archived schema but cannot execute")
-			else:
-				check(records.size()==(2 if definition.id in ["social.warm_sympathy", "social.become_acquaintances", "social.become_friends", "social.friendship_decline", "social.acquaintances_drift_apart", "social.mutual_dislike", "social.find_common_ground", "social.become_enemies", "social.enmity_weakens"] else 1),"One creation per participant")
-				for record in records:
-					var strength_ok: bool
-					if definition.id in ["social.friendship_decline", "social.acquaintances_drift_apart", "social.find_common_ground", "social.enmity_weakens"]:
-						var branches: Array = record.strength.get("if", []) if record.strength is Dictionary else []
-						var role_suffix := "_reconciles" if definition.id in ["social.find_common_ground", "social.enmity_weakens"] else "_hurt"
-						strength_ok = branches.size() == 3 and branches[0] == {"binding": record.owner.role + role_suffix} and branches[1] == rates[definition.id][1] and branches[2] == (25 if definition.id in ["social.friendship_decline", "social.enmity_weakens"] else 15)
-					else:
-						strength_ok = record.strength == rates[definition.id][1]
-					check(record.chance == rates[definition.id][0] and strength_ok and not record.permanent and record.has("text"), "Approved chance, strength and text: " + definition.id)
-	check(count==41,"All forty-one current event contracts use the one personal journal");service.free()
+	var service := preload("res://scripts/game_event_service.gd").new()
+	var count := 0
+	for bucket in service.catalog._by_trigger.values():
+		for definition in bucket:
+			count += 1
+			check(not memory_operation(definition), "Production catalog no longer creates or reinforces diaries")
+	check(count == 49, "All production and archived definitions still load")
+	service.free()
+
+func memory_operation(value: Variant) -> bool:
+	if value is Dictionary:
+		if value.get("op", "") in ["memory.add", "memory.reinforce"]: return true
+		for item in value.values():
+			if memory_operation(item): return true
+	elif value is Array:
+		for item in value:
+			if memory_operation(item): return true
+	return false
 
 func actual_card() -> void:
 	var world=load("res://scenes/main_3d.tscn").instantiate();root.add_child(world);world.game_time.set_process(false);world.game_logger.console_enabled=false

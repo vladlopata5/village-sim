@@ -60,26 +60,6 @@
           },
           "text": "я вкусно поел",
           "chance": 0.5
-        },
-        {
-          "op": "memory.add",
-          "owner": {
-            "role": "actor"
-          },
-          "kind": "well_fed",
-          "topic": "meal",
-          "tags": [
-            "food",
-            "positive"
-          ],
-          "context": {},
-          "text": "Я вкусно {actor.gender:поел|поела}.",
-          "chance": 0.35,
-          "strength": 10,
-          "permanent": false,
-          "provenance": {
-            "kind": "experienced"
-          }
         }
       ]
     }
