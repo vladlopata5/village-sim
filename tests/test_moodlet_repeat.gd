@@ -96,16 +96,12 @@ func duplicate_slots() -> void:
 
 func social_context() -> void:
 	for followup in ["social.success_envy","social.success_admiration"]:
-		var f := fixture(); var definitions: Array = []
-		# Use real full-catalog definitions without changing conditions or probabilities.
-		f.service._load_catalogs()
-		for trigger in ["skill.raised","social.resolved"]:
-			definitions.append_array(f.service.catalog.definitions_for(trigger).filter(func(d): return d.id in ["personal.skill_progress",followup]))
-		load_content(f,{"definitions":definitions})
+		var f := fixture(); f.service._load_catalogs()
 		prime(f); prime(f,f.b,Skill.Type.CONSTRUCTION)
-		check(f.b.moodlets.size() == 1 and f.b.moodlets.get_entry("pride").context.skill == "construction", "Latest actual skill event replaces old pride context")
+		check(f.b.moodlets.get_entry("pride").context.skill == "construction", "A distinct real skill event replaces pride context")
+		var before: Array = f.b.moodlets.find()
 		f.social.rng.rolls = [0,50] if followup == "social.success_envy" else [100,50]
 		f.social.resolve(f.a,f.b,SocialResult.Context.CONVERSATION)
 		var selected: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selected.selected.id == followup and selected.bindings.skill == "construction" and f.a.moodlets.find()[0].type == ("success_envy" if followup == "social.success_envy" else "admiration"), "Unchanged social JSON conditions and consequence use latest pride skill")
+		check(selected.status == "no_match" and f.a.moodlets.size() == 0 and f.b.moodlets.find() == before, "Archived follow-up cannot consume or replace the latest pride")
 		cleanup(f)

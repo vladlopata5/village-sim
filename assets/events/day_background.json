@@ -563,5 +563,248 @@
       "speaker": "actor",
       "text": "{other.With} даже обычная еда кажется вкуснее."
     }
+  },
+  {
+    "id": "social.conversation_pleasant",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.With} приятно проводить время!"
+    }
+  },
+  {
+    "id": "social.conversation_one_sided_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Надо будет чаще общаться {other.with}. У меня уже есть несколько отличных тем!"
+    }
+  },
+  {
+    "id": "social.conversation_awkward_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Разговор {actor.with} — настоящая осада моих ушей!"
+    }
+  },
+  {
+    "id": "social.conversation_one_sided_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Надо будет чаще общаться {actor.with}. У меня уже есть несколько отличных тем!"
+    }
+  },
+  {
+    "id": "social.conversation_empty",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "А ведь сегодня действительно сегодняшний день."
+    }
+  },
+  {
+    "id": "social.conversation_misunderstood_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
+    }
+  },
+  {
+    "id": "social.conversation_awkward_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Разговор {other.with} — настоящая осада моих ушей!"
+    }
+  },
+  {
+    "id": "social.conversation_misunderstood_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
+    }
+  },
+  {
+    "id": "social.conversation_unpleasant",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Кажется, мы не сошлись во мнениях даже о том, согласны ли мы."
+    }
   }
 ]

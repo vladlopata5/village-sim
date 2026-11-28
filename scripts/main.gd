@@ -97,7 +97,6 @@ func _ready() -> void:
 	if is_instance_valid(game_events):
 		add_child(game_events)
 		game_events.setup(player_control, game_time, _event_resident_active)
-		game_events.attach_social(social_events)
 		game_events.attach_operations(social_contacts)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"

@@ -11,7 +11,7 @@ func _run() -> void:
 
 func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
-	check(definitions.size() == 15 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the fifteen-entry background catalog")
+	check(definitions.size() == 24 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the twenty-four-entry background catalog")
 	var definition: Dictionary = definitions[0]
 	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	var archive: Dictionary = legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id == BUSINESS)[0]
@@ -110,18 +110,15 @@ func both_channels() -> void:
 	world.game_events.selector.set_chance("social.resolved", 1.0)
 	world.game_events.selector.rng = CountingRng.new()
 	world.game_events.executor.rng = SequenceRng.new()
-	var definition: Dictionary = world.game_events.catalog.definitions_for("social.resolved").filter(func(d): return d.id == "social.warm_sympathy")[0]
-	check(world.game_events.catalog.load_data({"definitions": [definition]}, world.game_events.facts), "An unchanged generic legacy event can still be selected")
-	var before: int = world.social_feed.messages.size()
 	var old_count: int = world.game_events.completed_events().size()
-	var old_chronicle: int = world.game_events.chronicle.size()
-	world.day_events.rng.seed = gate_seed(false) # Isolate the still-active generic old event.
+	var old_chronicle: int = world.chronicle.size()
+	world.day_events.rng.seed = gate_seed(false)
 	contact(world, SocialResult.Context.WORK, [100, 100])
-	check(world.game_events.completed_events().size() == old_count + 1 and world.game_events.chronicle.size() == old_chronicle + 1 and world.social_feed.messages.size() == before + 1, "Remaining old event keeps its own chat and mandatory chronicle")
+	check(world.game_events.completed_events().size() == old_count and world.chronicle.size() == old_chronicle and not world.social_events.interaction_committed.is_connected(world.game_events._on_social_committed), "Retired generic social events never enter the old channel")
 	world.game_events._load_catalogs()
 	world.game_events.selector.set_chance("social.resolved", 0.0)
 	world.day_events.rng.seed = gate_seed(true)
-	before = world.social_feed.messages.size()
+	var before: int = world.social_feed.messages.size()
 	var world_records: Array = world.game_events.chronicle.entries()
 	var private_records := stores(world)
 	var completed: int = world.game_events.completed_events().size()

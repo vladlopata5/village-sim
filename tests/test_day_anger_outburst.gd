@@ -24,7 +24,7 @@ func anger_definitions() -> Array:
 
 func anger_contract() -> void:
 	var definitions := anger_definitions()
-	check(backgrounds().size() == 15 and definitions.size() == 2, "Two unchanged anger mirrors coexist with thirteen other backgrounds")
+	check(backgrounds().size() == 24 and definitions.size() == 2, "Two unchanged anger mirrors coexist with twenty-two other backgrounds")
 	for index in 2:
 		var definition: Dictionary = definitions[index]
 		var role: String = "actor" if index == 0 else "other"
@@ -35,6 +35,7 @@ func anger_contract() -> void:
 
 func anger_world() -> Node:
 	var world := prepare_main()
+	world._day_background = anger_definitions() # Isolated conditions/action tests; full conversation competition is tested separately.
 	world.game_events.free(); world.game_events = null
 	return world
 

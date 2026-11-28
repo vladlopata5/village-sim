@@ -35,7 +35,7 @@ func clear_company(world: Node) -> void:
 
 func final_contract() -> void:
 	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(backgrounds().size() == 15 and archive.size() == 18 and archive.all(func(d): return not d.enabled), "Fifteen backgrounds and eighteen disabled archived WORK/MEAL definitions")
+	check(backgrounds().size() == 24 and archive.size() == 18 and archive.all(func(d): return not d.enabled), "Twenty-four backgrounds and eighteen disabled archived WORK/MEAL definitions")
 	for index in FINAL_IDS.size():
 		var definition: Dictionary = backgrounds().filter(func(d): return d.id == FINAL_IDS[index])[0]
 		var old: Dictionary = archive.filter(func(d): return d.id == definition.id)[0]
@@ -53,6 +53,7 @@ func full_expected(context: int, rolls: Array, tags_a: Array, tags_b: Array) -> 
 
 func full_catalog_matrix() -> void:
 	var world := final_world()
+	world._day_background = backgrounds().filter(func(d): return not d.id.begins_with("social.conversation_"))
 	var history: Array = world.chronicle.entries()
 	var xp: Array = world.residents.map(func(p): return p._skill_xp.duplicate(true))
 	var messages: Array = []
@@ -127,7 +128,7 @@ func selection_controls() -> void:
 		tagged_contact(world, FINAL_CASES[index][0], FINAL_CASES[index][1], ["EATING"], ["EATING"])
 		check(messages.is_empty() and world.residents.slice(0,2).all(func(p): return p.moodlets.get_entry("pleasant_company").is_empty()), "A refused native50% admission grants no company even for positive reactions")
 	world.day_events.rng.seed = gate_seed(true)
-	contact(world, SocialResult.Context.CONVERSATION, [100,100])
+	contact(world, SocialResult.Context.OTHER, [100,100])
 	check(messages.is_empty() and world.residents.slice(0,2).all(func(p): return p.moodlets.get_entry("pleasant_company").is_empty()), "An admitted positive contact with no matching event grants no moodlet")
 	world.social_events.interaction_committed.disconnect(world._on_day_social_committed)
 	var result := tagged_contact(world, SocialResult.Context.WORK, [100,100], ["WORKING"], ["WORKING"])
@@ -180,10 +181,8 @@ func actual_positive_meal() -> void:
 
 func generic_legacy_remains() -> void:
 	var world := prepare_main()
-	var warm: Dictionary = world.game_events.catalog.definitions_for("social.resolved").filter(func(d): return d.id == "social.warm_sympathy")[0]
-	check(world.game_events.catalog.load_data({"definitions":[warm]},world.game_events.facts), "Unrelated generic warm sympathy remains active")
-	world.game_events.selector.set_chance("social.resolved",1.0); world.game_events.selector.rng = CountingRng.new(); world.game_events.executor.rng = SequenceRng.new()
 	world.day_events.rng.seed = gate_seed(false)
 	contact(world, SocialResult.Context.WORK, [100,100])
-	check(world.game_events.completed_events().values().any(func(e): return e.definition_id == "social.warm_sympathy") and world.residents[0].moodlets.is_active("pleasant_company",world.game_time.total_minutes), "Any remaining generic Engine company comes from a selected generic event, not direct contact or the refused new channel")
+	check(world.game_events.completed_events().is_empty() and world.residents[0].moodlets.get_entry("pleasant_company").is_empty(), "Neither retired generic sympathy nor a refused new event can award company")
+	check(not world.social_events.interaction_committed.is_connected(world.game_events._on_social_committed), "Production old service is not subscribed to social contacts")
 	world.free(); await process_frame

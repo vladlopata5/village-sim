@@ -5,7 +5,7 @@
       "schema_version": 1,
       "id": "social.success_admiration",
       "revision": 3,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -199,7 +199,7 @@
       "schema_version": 1,
       "id": "social.warm_sympathy",
       "revision": 4,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "other",
       "roles": {
@@ -549,7 +549,7 @@
       "schema_version": 1,
       "id": "social.character_contrast",
       "revision": 3,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -720,7 +720,7 @@
       "schema_version": 1,
       "id": "social.awkward_conversation",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "positive",
       "roles": {
@@ -1054,7 +1054,7 @@
       "schema_version": 1,
       "id": "social.bad_conversation",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1280,7 +1280,7 @@
       "schema_version": 1,
       "id": "social.empty_conversation",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1486,7 +1486,7 @@
       "schema_version": 1,
       "id": "social.one_sided_interest",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "positive",
       "roles": {
@@ -1821,7 +1821,7 @@
       "schema_version": 1,
       "id": "social.misunderstood_conversation",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "negative",
       "roles": {

@@ -82,7 +82,7 @@ func event_cycle() -> void:
 	var world=F.create(self);configure_world(world)
 	var service: Node=world.game_events
 	var definitions: Array=[]
-	for trigger in ["skill.raised","social.resolved"]:definitions.append_array(service.catalog.definitions_for(trigger).filter(func(d):return d.id in ["personal.skill_progress","social.success_envy"]))
+	for trigger in ["skill.raised","social.resolved"]:definitions.append_array(service.catalog.definitions_for(trigger).filter(func(d):return d.id in ["personal.skill_progress"]))
 	check(service.catalog.load_data({"definitions":definitions},service.facts),"Existing JSON catalog supplies both stages of lifecycle")
 	service.selector.rng=CountingRng.new();service.executor.rng=SequenceRng.new()
 	var first: RefCounted=world.resident_runtimes[0].data;var other: RefCounted=world.resident_runtimes[1].data
@@ -95,7 +95,7 @@ func event_cycle() -> void:
 	check(other.moodlets.size()==1 and other.moodlets.find()[0].context.skill=="gathering","A distinct ordinary event replaces one pride record with its current context")
 	world.social_events.resolve(first,other,SocialResult.Context.WORK)
 	var count:=func():return service.completed_events().values().filter(func(row):return row.definition_id=="social.success_envy").size()
-	check(count.call()==1 and first.moodlets.size()==1,"Another real JSON event reads active pride and awards envy")
+	check(count.call()==0 and first.moodlets.size()==0,"Social contact cannot award retired envy while active pride remains readable")
 	world.game_time.debug_skip_minutes(119)
 	check(other.moodlets.active(754).size()==1,"Refreshed event moodlet remains active to final preceding minute")
 	# Resident0 callbacks can precede resident1 cleanup; fact filtering must still reject expiry.
@@ -106,7 +106,7 @@ func event_cycle() -> void:
 		world.social_events.resolve(first,other,SocialResult.Context.WORK)
 	first.get_need(0).changed.connect(callback)
 	world.game_time.debug_skip_minutes(1);first.get_need(0).changed.disconnect(callback)
-	check(boundary==[0] and other.moodlets.size()==0 and first.moodlets.size()==0 and count.call()==1,"Exact boundary cannot select stale JSON facts, even before another resident's purge")
+	check(boundary==[0] and other.moodlets.size()==0 and first.moodlets.size()==0 and count.call()==0,"Exact boundary cannot select stale JSON facts, even before another resident's purge")
 	check(world.resident_selection.selected_resident==null,"Automatic purge required no open card")
 	world.free();await process_frame
 func card_lifecycle() -> void:
