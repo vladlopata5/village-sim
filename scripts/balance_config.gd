@@ -143,7 +143,6 @@ const MAX_SKILL_XP := 10000
 const SKILL_RANK_XP := [0, 400, 1000, 1800, 3000]
 # First universal trigger: separate from the existing social chance/RNG.
 const SKILL_RAISED_EVENT_CHANCE := 1.0
-const CONSTRUCTION_COMPLETED_EVENT_CHANCE := 1.0 # Technical test balance.
 const SOCIAL_FOLLOWUP_EVENT_CHANCE := 0.50 # Independent test balance, not legacy reaction chances.
 const OPERATION_SOCIAL_CONTACT_CHANCE := 0.50
 const OPERATION_ORDINARY_EVENT_CHANCE := 0.50

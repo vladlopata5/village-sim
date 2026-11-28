@@ -7,9 +7,8 @@ func run() -> void:
 	print("Construction notifications: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
 
-func notification_world(legacy: bool) -> Node:
+func notification_world(_legacy: bool) -> Node:
 	var world = load("res://scenes/main_3d.tscn").instantiate()
-	world.legacy_events_enabled = legacy
 	root.add_child(world)
 	world.game_time.set_process(false); world.game_time.total_minutes = 420
 	world.game_logger.console_enabled = false; world.social_events.enabled = false
@@ -38,7 +37,7 @@ func disconnect_site(site: RefCounted) -> void:
 		for connection in site.get_signal_connection_list(signal_name): site.disconnect(signal_name, connection.callable)
 
 func fixed_notifications() -> void:
-	for legacy in [false, true]:
+	for legacy in [false]:
 		for ids in [[], ["missing"], ["inactive"], ["a", "b"]]:
 			var world := notification_world(legacy)
 			var site := simple_site(world)
@@ -47,8 +46,6 @@ func fixed_notifications() -> void:
 				check(site.claim_builder_slot(builder_id), "Confirmed claims include both actual and unavailable builders")
 			var messages: int = world.social_feed.messages.size()
 			var before: Array = world.residents.map(func(p): return [p._skill_xp.duplicate(true), p.moodlets.find()])
-			var rng: Array = []
-			if legacy: rng = [world.game_events.selector.rng.state, world.game_events.executor.rng.state, world.game_events.candidate_picker.rng.state]
 			site.construction_completed.emit({"initial_construction":true, "minute":1})
 			check(completion_entries(world).is_empty(), "Synthetic signal without a confirmed first-build receipt cannot announce construction")
 			check(site.add_construction_work(1) and site.complete_construction(1440), "Actual first construction completes")
@@ -59,7 +56,6 @@ func fixed_notifications() -> void:
 			site.construction_completed.emit({"initial_construction":false, "building_name":"spoof", "minute":5})
 			site.construction_changed.emit(); world._on_building_completed({}, weakref(site))
 			check(not site.complete_construction(1441) and completion_entries(world) == rows and site.construction_result() == fact, "Duplicate delivery or ordinary state change cannot alter or repeat the entry")
-			if legacy: check(rng == [world.game_events.selector.rng.state, world.game_events.executor.rng.state, world.game_events.candidate_picker.rng.state] and world.game_events.completed_events().is_empty(), "No old candidate lottery, admission or consequence roll is used")
 			disconnect_site(site); world.free(); await process_frame
 
 func callback_and_lifecycle() -> void:
@@ -115,7 +111,6 @@ func actual_builders() -> void:
 	check(snapshots[0].assigned_builder_ids.size() == 2 and snapshots[0].assigned_builder_ids.has(actors[0].data.id) and snapshots[0].assigned_builder_ids.has(actors[1].data.id), "Both builders survive the unchanged pre-clear snapshot")
 	check(entries.size() == 1 and entries[0].minute == snapshots[0].minute and entries[0].text.contains(site.display_name), "Live staged builders create one objective notification with the actual completion minute")
 	check(world.residents.all(func(p): return p.moodlets.find({"type":"work_satisfaction"}).is_empty()), "No builder receives the retired inert satisfaction moodlet")
-	check(world.game_events.completed_events().values().all(func(e): return e.definition_id != "personal.construction_finished"), "Old construction definition cannot execute in parallel")
 	check(world._activated_buildings.has(site.id) and world.logistics._buildings.has(site.id), "Ordinary building/production activation remains intact")
 	for resource in [R.LOG, R.STONE]: check(site.get_construction_reserved_in(resource) == 0 and world.warehouse_data.resources.get_reserved_out(resource) == 0, "Actual material reservations are released normally")
 	world.free(); await process_frame

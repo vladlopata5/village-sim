@@ -137,7 +137,6 @@ func social_contacts() -> void:
 	disconnect_all(social,["interaction_committed"]);social.free();clock.free()
 func meals() -> void:
 	var world: Node=preload("res://tests/need_test_setup.gd").make_scene(self,420,6)
-	world.game_events.free();world.game_events=null;world.social_events.enabled=false;world.game_logger.console_enabled=false
 	var actor: Node=world.resident_runtimes[0];actor.data.set_traits([]);actor.decision._deciding=true;actor.intents.abort_current(actor.intents.current_intent)
 	var reader:=RefCounted.new();var weak_facts: Array=[];var delivered: Array=[]
 	actor.needs.meal_completed.connect(func(snapshot):snapshot.hunger=99;snapshot.meal_id="edited")

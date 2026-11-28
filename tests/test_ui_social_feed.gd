@@ -10,15 +10,21 @@ func check(ok: bool,message: String) -> void:
 func run() -> void:
 	var world=F.create(self)
 	var received: Array[String]=[]
-	world.game_events.resident_message.connect(func(_id,resident_name,text):received.append("%s: «%s»." % [resident_name,text]))
+	world.day_events.resident_message.connect(func(_id,resident_name,text):received.append("%s: «%s»." % [resident_name,text]))
 	var initial: int=world.social_feed.messages.size()
-	# Isolate ordinary interaction from valid, probabilistic EventEngine stories.
-	world.game_events.selector.set_chance("social.resolved",0.0)
+	# Isolate the domain contact from the existing 50% daytime narrative gate.
+	var probe:=RandomNumberGenerator.new()
+	for seed_value in 1000:
+		probe.seed=seed_value
+		if probe.randf()>=0.5:
+			world.day_events.rng.seed=seed_value
+			break
 	var event=world.social_events.resolve(world.residents[0],world.residents[1],E.Context.CONVERSATION)
-	check(event!=null and world.social_feed.messages.size()==initial,"Ordinary social interaction invents no chat text")
-	# Exercise existing EventEngine and independent shepherd UI routes, not a new story.
-	world.game_events.resident_message.emit(world.residents[0].id,world.residents[0].resident_name,"я вкусно поел")
-	check(world.social_feed.messages.back().text==received.back(),"EventEngine message keeps exact sender and text")
+	check(event!=null and world.social_feed.messages.size()==initial and received.is_empty(),"A refused narrative admission adds no message to the confirmed domain contact")
+	check(world.day_events.rng.state==probe.state,"The actual contact consumes exactly one unsuccessful narrative admission")
+	# Exercise the current daytime channel and independent shepherd UI routes.
+	world.day_events.resident_message.emit(world.residents[0].id,world.residents[0].resident_name,"я вкусно поел")
+	check(world.social_feed.messages.back().text==received.back(),"Daytime message keeps exact sender and text")
 	world.resident_runtimes[0].shepherd.say("Мне некуда привести овцу")
 	check(world.social_feed.messages.back().text=="%s: «Мне некуда привести овцу»." % world.residents[0].resident_name,"Independent diagnostic resident message remains available")
 	var before: Array=received.duplicate()

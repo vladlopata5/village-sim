@@ -1,14 +1,9 @@
 extends "res://tests/test_operation_presence.gd"
 ## Real Main3D movement, slots and intentional conversations, with narrative absent.
 func run() -> void:
-	for mode in ["removed_service","empty_catalog","disabled_service"]:
+	for mode in ["no_legacy_service"]:
 		var world=ready_world();configure(world)
-		if mode=="removed_service":
-			world.game_events.free();world.game_events=null
-			check(not world.social_contacts.ordinary_attempt.is_valid(),"Removing the narrative service detaches only the optional ordinary sink")
-		elif mode=="empty_catalog":
-			check(world.game_events.catalog.load_data({"definitions":[]},world.game_events.facts),"No loaded definitions or narrative content")
-		else:world.game_events.enabled=false
+		check(not world.social_contacts.ordinary_attempt.is_valid(),"Ordinary lottery branch has no receiver")
 		var object=place(world,T.GAZEBO,Vector3(-18,0,20))
 		var a: Node=world.resident_runtimes[1];var b: Node=world.resident_runtimes[2]
 		var contacts: Array=[]
@@ -32,7 +27,6 @@ func run() -> void:
 func conversations_without_service() -> void:
 	for indoors in [true,false]:
 		var world=ready_world();configure(world)
-		world.game_events.free();world.game_events=null
 		var a: Node=world.resident_runtimes[1];var b: Node=world.resident_runtimes[2]
 		var visitor: Node=world.resident_runtimes[3]
 		var contacts: Array=[]

@@ -107,21 +107,15 @@ func callback_snapshot() -> void:
 	check(dynamics._fractions[Need.FATIGUE]==4,"Next minute sees newly committed generic factor")
 	dynamics.free()
 func event_descriptors() -> void:
+	const Effects=preload("res://tests/day_effect_test_setup.gd")
 	var world=preload("res://tests/residents_ui_fixture.gd").create(self)
-	var actor: Node=world.resident_runtimes[0];var service: Node=world.game_events
-	var definition: Dictionary=service.catalog.definitions_for("skill.raised").filter(func(row):return row.id=="personal.skill_progress")[0]
-	definition.id="test.numeric_need"
-	definition.effects=[{"op":"moodlet.add","owner":{"role":"actor"},"definition":"prototype","duration_minutes":120,"modifiers":[{"channel":"need_growth_rate","need":"hunger","multiplier":0.5}]}]
-	check(service.catalog.load_data({"definitions":[definition]},service.facts),"Existing event JSON accepts explicit numerical descriptor without format changes")
-	service.selector.rng=FixedEventRng.new();service.executor.rng=FixedEventRng.new()
-	var skill=preload("res://scripts/skill_type.gd").Type.GATHERING
-	actor.data.add_skill_xp(skill,400)
-	check(service.replay(service.last_occurrence().occurrence_id).status=="completed" and actor.data.moodlets.need_growth_factors(world.game_time.total_minutes)=={Need.HUNGER:0.5},"Actual event commits generic numeric moodlet through existing executor")
-	definition.effects[0].modifiers[0].multiplier=-1
-	check(service.catalog.load_data({"definitions":[definition]},service.facts),"Invalid numeric value reaches store validation")
-	actor.data.add_skill_xp(skill,600)
-	check(service.replay(service.last_occurrence().occurrence_id).status=="prepare_failed" and actor.data.moodlets.size()==1,"Invalid descriptor rejects whole event without partial diary or effect")
+	var actor: Node=world.resident_runtimes[0]
+	var effect:=Effects.mood("prototype");effect.modifiers=[{"channel":"need_growth_rate","need":"hunger","multiplier":0.5}]
+	check(Effects.apply(world,actor.data,[effect]).status=="completed" and actor.data.moodlets.need_growth_factors(world.game_time.total_minutes)=={Need.HUNGER:0.5},"Fixed daytime effect commits numerical descriptor")
+	effect.modifiers[0].multiplier=-1
+	check(Effects.apply(world,actor.data,[effect]).status=="prepare_failed" and actor.data.moodlets.size()==1,"Invalid numerical descriptor rejects complete bundle")
 	world.free();await process_frame
+
 func future_activation() -> void:
 	var clock:=Clock.new();root.add_child(clock);clock.set_process(false);clock.total_minutes=0
 	var person:=Data.new("future","Future",25);var store:=ObservedNumericStore.new(person.id);person.moodlets=store

@@ -111,42 +111,6 @@ static func render_choice(value: Variant, values: Dictionary, rng: RefCounted = 
 		if remainder < 0: return {"ok": true, "text": rendered[index], "errors": []}
 	return {"ok": true, "text": rendered[last], "errors": []}
 
-static func event_values(selection: Dictionary, context: Dictionary, projections: Dictionary = {}) -> Dictionary:
-	if selection.get("status") != "selected": return Facts.unknown("event has not been selected")
-	if not selection.get("roles") is Dictionary or not selection.get("bindings") is Dictionary or not selection.get("selected") is Dictionary: return Facts.unknown("invalid selected event")
-	for value in [selection.roles, selection.bindings, context.get("payload", {})]:
-		if not Facts.plain(value): return Facts.unknown("event text requires bounded JSON data")
-	var values: Dictionary = selection.roles.duplicate(true)
-	for key in selection.bindings:
-		if values.has(key): return Facts.unknown("ambiguous text root: " + key)
-		values[key] = selection.bindings[key]
-	if values.has("payload"): return Facts.unknown("ambiguous text root: payload")
-	values.payload = context.get("payload", {})
-	return _expand(values, projections)
-
-static func bind_values(values: Dictionary, bindings: Dictionary, projections: Dictionary) -> Dictionary:
-	# Per-effect aliases reuse the same expansion/grammar path as event roles.
-	if not Facts.plain(values) or not Facts.plain(bindings) or bindings.size() > 8: return Facts.unknown("invalid text bindings")
-	var expanded := _expand(bindings, projections)
-	if not expanded.known: return expanded
-	var result := values.duplicate(true)
-	for key in expanded.value:
-		if not key.is_valid_identifier() or result.has(key): return Facts.unknown("ambiguous text binding: " + key)
-		result[key] = expanded.value[key]
-	return Facts.known(result)
-
-static func render_event(selection: Dictionary, context: Dictionary, projections: Dictionary = {}, rng: RefCounted = null) -> Dictionary:
-	var expanded := event_values(selection, context, projections)
-	if not expanded.known: return _event_failure(expanded.reason)
-	var templates: Variant = selection.selected.get("text", {})
-	if not templates is Dictionary or not Facts.plain(templates): return _event_failure("text must be a bounded object")
-	var texts: Dictionary = {}
-	for key in templates:
-		var rendered := render_choice(templates[key], expanded.value, rng)
-		if not rendered.ok: return {"ok": false, "texts": {}, "errors": rendered.errors}
-		texts[key] = rendered.text
-	return {"ok": true, "texts": texts, "errors": []}
-
 static func _grammar(values: Dictionary, parts: Dictionary) -> Dictionary:
 	var path: String = parts.path
 	var parent: Variant = values
@@ -179,35 +143,5 @@ static func _read(values: Dictionary, path: String) -> Dictionary:
 	if Facts.value_type(value) not in ["string", "number", "bool"]: return _failure("text value must be a scalar: " + path)
 	return {"ok": true, "text": str(value), "errors": []}
 
-static func _expand(value: Variant, projections: Dictionary) -> Dictionary:
-	if Facts.is_ref(value):
-		var fields: Variant = projections.get(Facts.ref_key(value), {})
-		if not fields is Dictionary or not Facts.plain(fields): return Facts.unknown("entity projection must be a bounded JSON object")
-		var result: Dictionary = value.duplicate(true)
-		for key in fields:
-			if key in ["id", "kind"]: return Facts.unknown("entity projection cannot replace identity")
-			if key == "name_forms" and not Grammar.valid_forms(fields[key], fields.get("name", "")): return Facts.unknown("invalid projected name forms")
-			if key != "name_forms" and Facts.value_type(fields[key]) not in ["string", "number", "bool", "null"]: return Facts.unknown("entity projection requires scalar fields")
-			result[key] = fields[key]
-		return Facts.known(result)
-	if value is Dictionary:
-		var result: Dictionary = {}
-		for key in value:
-			var expanded := _expand(value[key], projections)
-			if not expanded.known: return expanded
-			result[key] = expanded.value
-		return Facts.known(result)
-	if value is Array:
-		var result: Array = []
-		for item in value:
-			var expanded := _expand(item, projections)
-			if not expanded.known: return expanded
-			result.append(expanded.value)
-		return Facts.known(result)
-	return Facts.known(value)
-
 static func _failure(reason: String) -> Dictionary:
 	return {"ok": false, "text": "", "errors": [reason]}
-
-static func _event_failure(reason: String) -> Dictionary:
-	return {"ok": false, "texts": {}, "errors": [reason]}

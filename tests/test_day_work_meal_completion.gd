@@ -27,20 +27,15 @@ func _run() -> void:
 
 func final_world() -> Node:
 	var world := prepare_main()
-	world.game_events.free(); world.game_events = null
 	return world
 
 func clear_company(world: Node) -> void:
 	for person in world.residents: person.moodlets.remove("pleasant_company")
 
 func final_contract() -> void:
-	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(backgrounds().size() == 24 and archive.size() == 18 and archive.all(func(d): return not d.enabled), "Twenty-four backgrounds and eighteen disabled archived WORK/MEAL definitions")
 	for index in FINAL_IDS.size():
 		var definition: Dictionary = backgrounds().filter(func(d): return d.id == FINAL_IDS[index])[0]
-		var old: Dictionary = archive.filter(func(d): return d.id == definition.id)[0]
 		check(preload("res://scripts/day_event_processor.gd").valid_definition(definition) and definition.weight == 1 and definition.chat.speaker == "actor", "Existing schema, unit weights, and the original A speaker")
-		check(definition.chat.text == old.params.chat_text[FINAL_VARIANTS[index]].replace("partner", "other"), "One suitable old wording with ordinary participant bindings")
 		check(definition.conditions.size() == (5 if index == 2 else 3) and definition.effects.size() == (0 if index == 1 else 2), "Only confirmed context/reactions and both EATING tags; exactly the requested effects")
 		for effect in definition.effects:
 			check(effect.op == "moodlet.add" and effect.definition == "pleasant_company" and effect.duration_minutes == 120 and effect.modifiers.size() == 1 and effect.modifiers[0].channel == "mood.offset" and effect.modifiers[0].value == 10 and not effect.has("chance"), "Fixed pleasant_company120 with +10 and no consequence probability")
@@ -138,7 +133,6 @@ func selection_controls() -> void:
 
 func story_and_anger() -> void:
 	var world := start_competition()
-	world.game_events.free(); world.game_events = null
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id, _name, text): messages.append([id, text]))
 	for context in [SocialResult.Context.WORK, SocialResult.Context.MEAL]:
@@ -180,9 +174,7 @@ func actual_positive_meal() -> void:
 	world.free(); await process_frame
 
 func generic_legacy_remains() -> void:
-	var world := prepare_main()
-	world.day_events.rng.seed = gate_seed(false)
+	var world := prepare_main(); world.day_events.rng.seed = gate_seed(false)
 	contact(world, SocialResult.Context.WORK, [100,100])
-	check(world.game_events.completed_events().is_empty() and world.residents[0].moodlets.get_entry("pleasant_company").is_empty(), "Neither retired generic sympathy nor a refused new event can award company")
-	check(not world.social_events.interaction_committed.is_connected(world.game_events._on_social_committed), "Production old service is not subscribed to social contacts")
+	check(world.residents[0].moodlets.get_entry("pleasant_company").is_empty(), "A refused event cannot award a moodlet outside the daytime channel")
 	world.free(); await process_frame

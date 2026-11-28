@@ -13,7 +13,7 @@ func conversation_definitions() -> Array:
 	return backgrounds().filter(func(d): return d.id.begins_with("social.conversation_"))
 func contract() -> void:
 	var definitions := conversation_definitions()
-	check(backgrounds().size() == 24 and definitions.size() == 9, "Nine technical definitions extend the unchanged fifteen backgrounds")
+	check(backgrounds().size() == 25 and definitions.size() == 9, "Nine technical definitions extend the unchanged fifteen backgrounds")
 	for index in 9:
 		var d: Dictionary = definitions[index]
 		check(d.id == CONVERSATION_IDS[index] and d.weight == 1 and d.trigger == "social.resolved" and d.effects.is_empty(), "Only unit weight, confirmed social trigger and mandatory chat")
@@ -23,16 +23,12 @@ func reset_people(world: Node, mood_a: int = 50, mood_b: int = 50) -> void:
 	for person in world.residents.slice(0,2):
 		for type in ["angry","pleasant_company","irritation","awkwardness","pride"]: person.moodlets.remove(type)
 	MoodSetup.set_value(world.residents[0],mood_a); MoodSetup.set_value(world.residents[1],mood_b)
-func old_rng(world: Node) -> Array:
-	return [world.game_events.selector.rng.state,world.game_events.executor.rng.state,world.game_events.candidate_picker.rng.state]
 func reaction_and_gender_matrix() -> void:
 	var world := prepare_main()
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id,name,text): messages.append([id,name,text]))
 	var history: Array = world.chronicle.entries()
 	var xp: Array = world.residents.map(func(p):return p._skill_xp.duplicate(true))
-	var legacy_rng := old_rng(world)
-	check(not world.social_events.interaction_committed.is_connected(world.game_events._on_social_committed), "Production assembly does not subscribe the old service to contacts")
 	for genders in 4:
 		for side in 2:
 			world.residents[side].resident_name = ("Анна" if genders&1 else "Степан") if side == 0 else ("Марина" if genders&2 else "Иван")
@@ -57,8 +53,9 @@ func reaction_and_gender_matrix() -> void:
 			var state: int = world.day_events.rng.state
 			world.social_events.interaction_committed.emit(source)
 			check(messages.size() == before+1 and world.day_events.rng.state == state and states == world.residents.map(func(p):return p.moodlets.find()), "Repeating a confirmed result neither republishes nor rerolls")
-	check(world.game_events.completed_events().is_empty() and old_rng(world) == legacy_rng and world.chronicle.entries() == history and world.residents.map(func(p):return p._skill_xp.duplicate(true)) == xp, "Old social processing, chronicle and XP remain untouched")
+	check(world.chronicle.entries() == history and world.residents.map(func(p):return p._skill_xp.duplicate(true)) == xp, "Chat-only conversations leave history and XP untouched")
 	world.free(); await process_frame
+
 func wrong_context_and_refusal() -> void:
 	var world := prepare_main()
 	world._day_background = conversation_definitions()

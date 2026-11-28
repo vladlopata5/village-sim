@@ -806,5 +806,22 @@
       "speaker": "actor",
       "text": "Кажется, мы не сошлись во мнениях даже о том, согласны ли мы."
     }
+  },
+  {
+    "id": "personal.skill_progress_advanced",
+    "trigger": "skill.raised",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.new_rank",
+        "op": "gte",
+        "value": 2
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Я {speaker.gender:достиг|достигла} нового звания в своём деле!"
+    }
   }
 ]

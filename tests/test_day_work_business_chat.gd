@@ -11,15 +11,9 @@ func _run() -> void:
 
 func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
-	check(definitions.size() == 24 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the twenty-four-entry background catalog")
-	var definition: Dictionary = definitions[0]
-	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
-	var archive: Dictionary = legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id == BUSINESS)[0]
-	check(not archive.enabled, "Old definition remains disabled in the real catalog")
-	check(definition.effects.is_empty() and definition.chat.speaker == "actor", "Only mandatory actor chat; no gameplay consequences")
-	check(definition.chat.text == archive.params.chat_text[0].replace("partner", "other"), "One existing wording, using the new participant binding")
-	check(legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id.begins_with("social.work_") and d.enabled).size() == 0, "All old WORK definitions are disabled")
-	legacy.free()
+	var baseline: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/day_social_baseline.json"))
+	check(definitions.size() == 25 and definitions.slice(0,24) == baseline, "All twenty-four social definitions remain byte-equivalent as parsed data")
+	check(definitions[0].id == BUSINESS and definitions[0].effects.is_empty() and definitions[0].chat.speaker == "actor", "Original business chat remains unique and chat-only")
 
 func gate_seed(allow: bool) -> int:
 	var probe := RandomNumberGenerator.new()
@@ -53,10 +47,8 @@ func main_matrix() -> void:
 	var world := prepare_main()
 	# Isolate this definition's exhaustive matrix; test_day_simple_social covers the full catalog.
 	world._day_background = world._day_background.filter(func(d): return d.id == BUSINESS)
-	var chronicle: RefCounted = world.game_events.chronicle
+	var chronicle: RefCounted = world.chronicle
 	var history: Array = chronicle.entries()
-	world.game_events.free()
-	world.game_events = null
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
 	check(world.social_events.interaction_committed.is_connected(world._on_day_social_committed), "Main3D actually wires the confirmed producer")
@@ -107,38 +99,18 @@ func main_matrix() -> void:
 
 func both_channels() -> void:
 	var world := prepare_main()
-	world.game_events.selector.set_chance("social.resolved", 1.0)
-	world.game_events.selector.rng = CountingRng.new()
-	world.game_events.executor.rng = SequenceRng.new()
-	var old_count: int = world.game_events.completed_events().size()
-	var old_chronicle: int = world.chronicle.size()
-	world.day_events.rng.seed = gate_seed(false)
-	contact(world, SocialResult.Context.WORK, [100, 100])
-	check(world.game_events.completed_events().size() == old_count and world.chronicle.size() == old_chronicle and not world.social_events.interaction_committed.is_connected(world.game_events._on_social_committed), "Retired generic social events never enter the old channel")
-	world.game_events._load_catalogs()
-	world.game_events.selector.set_chance("social.resolved", 0.0)
-	world.day_events.rng.seed = gate_seed(true)
+	check(not world.social_contacts.ordinary_attempt.is_valid(), "Ordinary branch has no retired narrative receiver")
+	var history: Array = world.chronicle.entries(); var before_stores := stores(world)
 	var before: int = world.social_feed.messages.size()
-	var world_records: Array = world.game_events.chronicle.entries()
-	var private_records := stores(world)
-	var completed: int = world.game_events.completed_events().size()
-	var result := contact(world, SocialResult.Context.WORK, [50, 50])
-	check(world.social_feed.messages.size() == before + 1, "New event succeeds even when the old channel's gate fails")
-	check(world.game_events.chronicle.entries() == world_records and stores(world) == private_records and world.game_events.completed_events().size() == completed, "New chat adds no chronicle, diary or moodlet even while old service exists")
-	world.social_events.interaction_committed.emit(result)
-	check(world.social_feed.messages.size() == before + 1, "Both subscribed systems deduplicate a repeated contact")
-	world.game_events.selector.set_chance("social.resolved", 1.0)
 	world.day_events.rng.seed = gate_seed(true)
-	before = world.social_feed.messages.size()
-	contact(world, SocialResult.Context.WORK, [50, 50])
-	check(world.social_feed.messages.size() == before + 1 and world.game_events.chronicle.entries() == world_records, "Even an admitted old channel cannot execute the disabled business-chat definition")
-	world.free()
-	await process_frame
+	var result := contact(world, SocialResult.Context.WORK, [50,50])
+	check(world.social_feed.messages.size() == before+1 and stores(world) == before_stores and world.chronicle.entries() == history, "One new-channel chat without old moodlets or chronicle")
+	world.social_events.interaction_committed.emit(result)
+	check(world.social_feed.messages.size() == before+1, "Repeated receipt cannot republish chat")
+	world.free(); await process_frame
 
 func operation_route() -> void:
 	var world := prepare_main()
-	world.game_events.free()
-	world.game_events = null
 	var venue = preload("res://scripts/building_instance.gd").new(&"business_venue", preload("res://scripts/building_definition.gd").for_type(preload("res://scripts/building_type.gd").Type.GAZEBO), preload("res://scripts/world_3d/world_coordinates.gd").to_sim(Vector3(-18, 0, 20)))
 	world.buildings.append(venue)
 	world._show_building(venue)

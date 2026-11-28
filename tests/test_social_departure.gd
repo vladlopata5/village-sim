@@ -29,7 +29,6 @@ func run() -> void:
 	await reentrant_opinions()
 	await pending_intent()
 	await venue_reservation_callback()
-	await game_event_departure()
 	print("Social departure: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -71,7 +70,6 @@ func reproduce() -> void:
 	control.register_resident(b)
 	check(world.social_world.get_runtime(b.id) == target and not world.social_world.target_option(a.id, b.id).is_empty()
 		and snapshot(world, a, b) == before, "Same identity returns with its existing social data")
-	world.game_events.selector.set_chance("social.resolved", 0) # This fixture checks ordinary contact commits, not optional story bonuses.
 	world.social_events.rng = CallbackRolls.new() # Explicit two negative reactions, independent of balance-specific seed outcomes.
 	var active = world.social_events.resolve(a, b, Social.Context.CONVERSATION)
 	check(active != null and notifications.size() == 2 and a.get_opinion(b.id) == 19 and b.get_opinion(a.id) == 20,
@@ -89,7 +87,7 @@ func reproduce() -> void:
 func snapshot(world: Node, a: RefCounted, b: RefCounted) -> Array:
 	return [a.get_opinion(b.id), b.get_opinion(a.id), world.player_control.social_links.get_link(a, b),
 		a.moodlets.active(world.game_time.total_minutes),
-		b.moodlets.active(world.game_time.total_minutes), world.game_events.completed_events(), world.game_events.last_occurrence()]
+		b.moodlets.active(world.game_time.total_minutes)]
 
 func approach(departing: int) -> void:
 	var world := F.create(self)
@@ -178,7 +176,7 @@ func reentrant_opinions() -> void:
 	check(world.social_events.resolve(a, b, Social.Context.CONVERSATION) == null and observed == [[-1, -1]] and nested == [null, null],
 		"Opinion callback sees both committed directions, and cannot resolve another contact during departure")
 	check(a.get_opinion(b.id) == -1 and b.get_opinion(a.id) == -1 and published.is_empty()
-		and world.game_events.completed_events() == before[5] and world.game_events.last_occurrence() == before[6],
+		,
 		"A committed pair keeps both values but invalidates its pending follow-up")
 	world.free()
 	await process_frame
@@ -213,46 +211,6 @@ func venue_reservation_callback() -> void:
 		"Cancellation during reservation leaves no provisional venue or actions")
 	world.free()
 	await process_frame
-
-func game_event_departure() -> void:
-	for queued in [false, true]:
-		var world := F.create(self)
-		var a: RefCounted = world.residents[0]
-		var b: RefCounted = world.residents[1]
-		var engine: Node = world.game_events
-		var c: RefCounted = world.residents[2]
-		MoodSetup.set_value(a, 20)
-		world.social_events.rng = CallbackRolls.new()
-		engine.selector.rng = CallbackRolls.new()
-		engine.selector.set_chance("social.resolved", 1)
-		engine.selector.set_chance("skill.raised", 1)
-		var effects := CallbackRolls.new()
-		engine.executor.rng = effects
-		var before: Array = []
-		var ids: Array = []
-		var depart := func():
-			world.player_control.unregister_resident(b.id)
-			world.player_control.register_resident(b)
-		if queued:
-			engine.event_completed.connect(func(_row):
-				var result = world.social_events.resolve(a, b, Social.Context.CONVERSATION)
-				ids.append(result.confirmed_context().occurrence_id)
-				check(engine.replay(ids[0]).status == "pending", "Nested contact is queued during a different event")
-				before.append(snapshot(world, a, b))
-				depart.call(), CONNECT_ONE_SHOT)
-			c.add_skill_xp(Skill.Type.GATHERING, 400)
-		else:
-			effects.before_roll = func():
-				ids.append(engine.last_occurrence().occurrence_id)
-				before.append(snapshot(world, a, b))
-				depart.call()
-			world.social_events.resolve(a, b, Social.Context.CONVERSATION)
-		check(ids.size() == 1 and engine.replay(ids[0]).status not in ["completed", "unknown_occurrence", "pending"],
-			"Queued or preparing social event is rejected after departure and immediate return")
-		if not before.is_empty():
-			check(snapshot(world, a, b) == before[0], "Rejected follow-up leaves opinions, memories, moodlets, links and completed events intact")
-		world.free()
-		await process_frame
 
 func clean(actor: Node) -> bool:
 	return actor.social._active == null and actor.social._option.is_empty() and actor.intents.current_intent.reason_id != &"social" and actor.intents.pending_intent.reason_id != &"social"

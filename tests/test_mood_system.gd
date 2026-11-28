@@ -1,4 +1,4 @@
-extends "res://tests/test_event_effects.gd"
+extends "res://tests/simulation_test_base.gd"
 const N = preload("res://scripts/need_type.gd").Type
 const Rules = preload("res://scripts/need_moodlet_rules.gd")
 const Factory = preload("res://scripts/resident_factory.gd")
@@ -155,35 +155,34 @@ func time_controls() -> void:
 	clock.free()
 
 func event_cycle() -> void:
-	var f := fixture(); var contexts: Array = []
-	f.a.need_state_changed.connect(func(context): contexts.append(context))
-	for type in [N.HUNGER,N.FATIGUE,N.SOCIAL]: f.a.get_need(type).value = 91
-	check(f.a.mood == 20 and f.service.chronicle.size() == 0 and f.rng.draws == 0 and f.service.executor.rng.draws == 0 and contexts.size() == 3, "Guaranteed changes have no story record or RNG draw")
-	var definition: Dictionary = f.service.catalog.definitions_for("skill.raised")[0]
-	definition.effects = [{"op":"moodlet.add","owner":{"role":"actor"},"definition":"event_mood","modifiers":[{"channel":"mood.offset","value":3}]}]
-	load_content(f,{"definitions":[definition]})
-	var observations: Array = []
-	f.a.moodlets.modifiers_changed.connect(func(): observations.append([f.a.mood,f.service.chronicle.size(),f.service.completed_events().size()]))
-	check(raise_rank(f).status == "completed" and f.a.mood == 23 and observations == [[23.0,1,1]], "Event offset is visible only with the complete event and chronicle")
-	f.a.moodlets.remove("event_mood"); observations.clear()
-	var social := Social.new(); root.add_child(social); social.clock = f.clock; social.rng = NegativeRng.new(); f.service.attach_social(social)
-	var processor := preload("res://scripts/day_event_processor.gd").new()
-	processor.setup(f.control, f.clock)
-	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
-	var result: RefCounted = social.resolve(f.a,f.b,SocialEvent.Context.MEAL)
-	check(processor.handle(result.confirmed_result(),1.0,[],definitions).status == "completed" and f.a.mood == 20 and f.a.moodlets.is_active("angry",635), "Real need-derived20 admits the new outburst; angry itself stays numerically inert")
-	var size: int = f.service.chronicle.size(); f.a.hunger = 39
-	check(f.a.mood == 30 and f.service.chronicle.size() == size, "Recovery changes mood without generating a story")
-	f.clock.total_minutes += 120
-	result = social.resolve(f.a,f.b,SocialEvent.Context.WORK)
-	check(processor.handle(result.confirmed_result(),1.0,[],definitions).status == "no_match", "Recovered mood blocks the background without a pair cooldown")
-	social.free()
-	for connection in f.a.moodlets.modifiers_changed.get_connections(): f.a.moodlets.modifiers_changed.disconnect(connection.callable)
-	cleanup(f)
+	var clock:=Clock.new();root.add_child(clock);clock.set_process(false);clock.total_minutes=635
+	var registry:=PlayerRegistry.new();var a:=Data.new("mood-a","Анна",25);var b:=Data.new("mood-b","Борис",25)
+	registry.setup([a,b],[])
+	for person in [a,b]:person.moodlets.bind_clock(clock)
+	var contexts: Array=[];a.need_state_changed.connect(func(context):contexts.append(context))
+	for type in [N.HUNGER,N.FATIGUE,N.SOCIAL]:a.get_need(type).value=91
+	check(a.mood==20 and contexts.size()==3,"Need-derived changes have no story or random gate")
+	var processor:=preload("res://scripts/day_event_processor.gd").new();processor.setup(registry,clock)
+	const Result=preload("res://scripts/confirmed_game_result.gd")
+	var definition: Dictionary={"id":"test.offset","trigger":"test.mood","effects":[{"op":"moodlet.add","owner":"actor","definition":"event_mood","duration_minutes":120,"modifiers":[{"channel":"mood.offset","value":3}]}],"chat":{"speaker":"actor","text":"Тестовое настроение."}}
+	var observations: Array=[];a.moodlets.modifiers_changed.connect(func():observations.append(a.mood))
+	var fact:=Result.new(self,"test.mood","1",635,[Result.resident(a,"actor")],{})
+	check(processor.handle(fact,1.0,[],[definition]).status=="completed" and a.mood==23 and observations==[23.0],"Fixed daytime offset is visible only after complete commit")
+	a.moodlets.remove("event_mood")
+	var social:=Social.new();root.add_child(social);social.clock=clock;social.rng=NegativeRng.new()
+	var definitions: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
+	var contact: RefCounted=social.resolve(a,b,SocialEvent.Context.MEAL)
+	check(processor.handle(contact.confirmed_result(),1.0,[],definitions).status=="completed" and a.mood==20 and a.moodlets.is_active("angry",635),"Need-derived20 admits angry; angry remains numerically inert")
+	a.hunger=39;check(a.mood==30,"Need recovery restores derived mood")
+	clock.total_minutes+=120;contact=social.resolve(a,b,SocialEvent.Context.WORK)
+	check(processor.handle(contact.confirmed_result(),1.0,[],definitions).status=="no_match","Recovered mood blocks anger without a cooldown")
+	for signal_value in [a.need_state_changed,a.moodlets.modifiers_changed]:
+		for connection in signal_value.get_connections():signal_value.disconnect(connection.callable)
+	social.free();clock.free()
 
 func actual_ui() -> void:
 	var world = load("res://scenes/main_3d.tscn").instantiate(); root.add_child(world); world.game_time.set_process(false); world.game_logger.console_enabled = false; world.social_events.enabled = false
-	var history_before: int=world.game_events.chronicle.size()
+	var history_before: int=world.chronicle.size()
 	var person: RefCounted = world.residents[0]; person.grammatical_gender = Trait.GrammaticalGender.FEMININE
 	world.resident_selection.select(person); world.game_ui.info_panel.set_expanded(true); world.game_ui.info_panel.select_tab(&"bio")
 	for type in N.values(): person.get_need(type).value = 91
@@ -193,5 +192,5 @@ func actual_ui() -> void:
 	for name in ["Голодная","Измотанная","Одинокая","Скучающая"]: check(card.moodlets_label.text.contains(name), "Real feminine state label: " + name)
 	person.grammatical_gender = Trait.GrammaticalGender.MASCULINE
 	check(card.moodlets_label.text.contains("Голодный") and not card.moodlets_label.text.contains("Голодная"), "Gender switch updates cached display titles")
-	check(world.game_events.chronicle.size() == history_before, "Need states have no UI-created narrative output")
+	check(world.chronicle.size() == history_before, "Need states have no UI-created narrative output")
 	world.free(); await process_frame

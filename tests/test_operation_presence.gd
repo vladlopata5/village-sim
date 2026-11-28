@@ -22,7 +22,6 @@ func configure(world: Node) -> void:
 	world.social_events.rng=ReactionRng.new()
 	world.social_contacts.operation_rng=ZeroRng.new()
 	world.social_contacts.participant_rng=ZeroRng.new()
-	world.game_events.selector.set_chance("social.resolved",0.0)
 
 func scenario(type: int, mode: String) -> void:
 	var world=ready_world();configure(world)
@@ -126,10 +125,8 @@ func removed_object() -> void:
 	var world=ready_world();configure(world)
 	var object=place(world,T.BENCH,Vector3(-18,0,20))
 	var first: Node=world.resident_runtimes[1];var second: Node=world.resident_runtimes[2]
-	world.game_events.enabled=false
 	start_at(first,object.id);transport_walk(first)
 	start_at(second,object.id);transport_walk(second)
-	world.game_events.enabled=true
 	var gate:=RemovingRng.new()
 	gate.callback=func():world.building_uses.unregister(object.id);world.player_control.unregister_building(object.id)
 	world.social_contacts.operation_rng=gate

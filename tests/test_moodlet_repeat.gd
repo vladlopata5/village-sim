@@ -60,48 +60,30 @@ func cache_and_activation() -> void:
 	check(store.next_expiry_minute() == 60 and store.expire(1000) == 1 and store.need_growth_factors(1000).is_empty(), "Replacement of indefinite record and large time jump use existing cleanup")
 
 func ordinary_events() -> void:
-	var f := fixture(); var definition: Dictionary = content(f.service).definitions[0]
-	definition.effects = [{"op":"moodlet.add","owner":{"role":"actor"},"definition":"pride","duration_minutes":120,"modifiers":[{"channel":"need_growth_rate","need":"hunger","multiplier":0.5}]}]
-	load_content(f,{"definitions":[definition]})
-	check(raise_rank(f).status == "completed", "First actual rank event")
-	var first: Dictionary = f.service.last_occurrence(); var first_record: Dictionary = f.a.moodlets.get_entry("pride")
-	f.clock.total_minutes += 10; definition.id = "test.another_source"
-	load_content(f,{"definitions":[definition]})
-	var observed: Array = []
-	var callback := func(id: String):
-		observed.append(id)
-		check(f.a.moodlets.size() == 1 and f.service.completed_events().size() == 2 and f.service.replay(f.service.last_occurrence().occurrence_id).status == "completed", "Refreshed store notice sees atomic diary/store/completion metadata")
-	f.a.moodlets.changed.connect(callback)
-	check(raise_rank(f).status == "completed" and observed == ["pride"], "Different JSON definition refreshes same type with one notification")
-	f.a.moodlets.changed.disconnect(callback)
-	var refreshed: Dictionary = f.a.moodlets.get_entry("pride")
-	check(refreshed.source_occurrence_id != first_record.source_occurrence_id and refreshed.context._event.definition_id == definition.id and refreshed.expires_at_minute == f.clock.total_minutes+120 and f.a.moodlets.need_growth_factors(f.clock.total_minutes)[Need.Type.HUNGER] == 0.5, "New source owns refreshed state; numerical effect does not accumulate")
-	var draws: int = f.service.executor.rng.draws; f.clock.total_minutes += 10
-	f.a.skill_raised.emit(1,Skill.Type.GATHERING,0,1); f.service.executor.execute({},first,f.clock.total_minutes,f.a); f.service.executor.publish(first.occurrence_id)
-	check(f.a.moodlets.get_entry("pride") == refreshed and f.service.executor.rng.draws == draws, "Old event replay after another source refreshes cannot overwrite, reroll or duplicate")
-	f.a.moodlets.expire(refreshed.expires_at_minute); f.a.skill_raised.emit(2,Skill.Type.GATHERING,1,2)
-	check(f.a.moodlets.size() == 0 and f.service.executor.rng.draws == draws, "Replay after expiration cannot resurrect refreshed moodlet")
-	cleanup(f)
+	const Effects=preload("res://tests/day_effect_test_setup.gd")
+	var world:=Setup.make_scene(self);configure_world(world)
+	var person: RefCounted=world.residents[0]
+	var effect:=Effects.mood("pride",{"skill":"gathering"})
+	var first:=Effects.apply(world,person,[effect]);var original: Dictionary=person.moodlets.get_entry("pride")
+	world.game_time.total_minutes+=10;effect.context.skill="construction"
+	check(Effects.apply(world,person,[effect]).status=="completed" and person.moodlets.size()==1,"Distinct fixed result refreshes existing type")
+	var refreshed: Dictionary=person.moodlets.get_entry("pride")
+	check(refreshed.source_occurrence_id!=original.source_occurrence_id and refreshed.context.skill=="construction" and refreshed.expires_at_minute==world.game_time.total_minutes+120,"New source owns refreshed context and deadline")
+	check(Effects.apply(world,person,[effect],first.receipt).status=="duplicate" and person.moodlets.get_entry("pride")==refreshed,"Old receipt cannot overwrite a newer refresh")
+	person.moodlets.expire(refreshed.expires_at_minute)
+	check(Effects.apply(world,person,[effect],first.receipt).status=="duplicate" and person.moodlets.size()==0,"Replay after expiration cannot resurrect state")
+	world.free()
 
 func duplicate_slots() -> void:
-	var f := fixture(); var definition: Dictionary = content(f.service).definitions[0]
-	definition.effects = [{"op":"moodlet.add","owner":{"role":"actor"},"definition":"prototype","duration_minutes":120}]
-	definition.effects.append(definition.effects[0].duplicate(true))
-	load_content(f,{"definitions":[definition]})
-	check(raise_rank(f).status == "prepare_failed" and f.a.moodlets.size() == 0 and f.service.completed_events().is_empty(), "Two selected writes to same resident/type reject atomically without choosing an implicit winner")
-	definition.effects[1].definition = "another"
-	load_content(f,{"definitions":[definition]})
-	check(raise_rank(f).status == "completed" and f.a.moodlets.size() == 2, "Same event can still award independent types")
-	cleanup(f)
+	const Effects=preload("res://tests/day_effect_test_setup.gd")
+	var world:=Setup.make_scene(self);configure_world(world);var person: RefCounted=world.residents[0]
+	check(Effects.apply(world,person,[Effects.mood("prototype"),Effects.mood("prototype")]).status=="prepare_failed" and person.moodlets.size()==0,"Duplicate singleton destinations fail atomically")
+	check(Effects.apply(world,person,[Effects.mood("prototype"),Effects.mood("another")]).status=="completed" and person.moodlets.size()==2,"Independent destinations commit together")
+	world.free()
 
 func social_context() -> void:
-	for followup in ["social.success_envy","social.success_admiration"]:
-		var f := fixture(); f.service._load_catalogs()
-		prime(f); prime(f,f.b,Skill.Type.CONSTRUCTION)
-		check(f.b.moodlets.get_entry("pride").context.skill == "construction", "A distinct real skill event replaces pride context")
-		var before: Array = f.b.moodlets.find()
-		f.social.rng.rolls = [0,50] if followup == "social.success_envy" else [100,50]
-		f.social.resolve(f.a,f.b,SocialResult.Context.CONVERSATION)
-		var selected: Dictionary = f.service.selector.run(f.service.last_occurrence())
-		check(selected.status == "no_match" and f.a.moodlets.size() == 0 and f.b.moodlets.find() == before, "Archived follow-up cannot consume or replace the latest pride")
-		cleanup(f)
+	var f:=fixture();f.b.moodlets.add(state("pride","direct",635))
+	var before: Array=f.b.moodlets.find()
+	f.social.resolve(f.a,f.b,SocialResult.Context.CONVERSATION)
+	check(f.a.moodlets.size()==0 and f.b.moodlets.find()==before,"Base social contact never consumes or replaces pride")
+	cleanup(f)

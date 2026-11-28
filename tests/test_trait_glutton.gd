@@ -20,7 +20,6 @@ func fixture(glutton: bool = true) -> Node:
 	var world: Node = Setup.make_scene(self, 420, 6)
 	world.social_events.enabled = false; world.game_logger.console_enabled = false
 	# Narrative rolls are controlled; the gameplay moodlet is now guaranteed.
-	world.game_events.executor.rng = MealRng.new()
 	var actor: Node = world.resident_runtimes[0]
 	actor.decision._deciding = true
 	actor.intents.abort_current(actor.intents.current_intent)
@@ -141,7 +140,6 @@ func _reentrant_completion() -> void:
 	world.free()
 func _outdoor_meal() -> void:
 	var world: Node = preload("res://tests/residents_ui_fixture.gd").create(self)
-	world.game_events.executor.rng = MealRng.new()
 	var actor: Node = world.resident_runtimes[1]
 	actor.data.set_traits([]); actor.data.add_trait(Trait.GLUTTON)
 	for place in world.buildings: place.resources.try_take(FOOD, place.resources.get_available_amount(FOOD))

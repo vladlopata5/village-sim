@@ -1,4 +1,4 @@
-extends "res://tests/test_event_effects.gd"
+extends "res://tests/simulation_test_base.gd"
 const F = preload("res://tests/residents_ui_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
@@ -12,17 +12,12 @@ class BlockableLocations extends RefCounted:
 	func in_range(tree: RefCounted, point: Vector2) -> bool: return base.in_range(tree,point)
 func anger_world() -> Node:
 	var world=F.create(self)
-	var definition: Dictionary=world.game_events.catalog.definitions_for("skill.raised").filter(func(d):return d.id=="personal.skill_progress")[0]
-	definition.id="test.angry";definition.effects=[{"op":"moodlet.add","owner":{"role":"actor"},"definition":"angry","duration_minutes":120,"modifiers":[]}]
-	check(world.game_events.catalog.load_data({"definitions":[definition]},world.game_events.facts),"Test-only JSON effect uses existing event format; no new story in game catalog")
-	world.game_events.selector.rng=CountingRng.new();world.game_events.executor.rng=SequenceRng.new()
-	for actor in world.resident_runtimes:world.player_control.assign_profession(actor.data.id,P.NONE)
+	for actor in world.resident_runtimes: world.player_control.assign_profession(actor.data.id,P.NONE)
 	return world
+
 func grant(world: Node, actor: Node) -> Dictionary:
-	var rank: int=actor.data.get_skill_rank(Skill.Type.GATHERING)
-	var target: int=preload("res://scripts/balance_config.gd").SKILL_RANK_XP[rank+1]
-	actor.data.add_skill_xp(Skill.Type.GATHERING,target-actor.data.get_skill_xp(Skill.Type.GATHERING))
-	return world.game_events.replay(world.game_events.last_occurrence().occurrence_id)
+	return preload("res://tests/day_effect_test_setup.gd").apply(world,actor.data,[preload("res://tests/day_effect_test_setup.gd").mood()])
+
 func has_vent(actor: Node) -> bool:
 	return actor.decision.collect_actions(false).any(func(row):return row.id=="VENT_ANGER")
 func walk_to_tree(actor: Node) -> void:
@@ -43,21 +38,18 @@ func _run() -> void:
 	await priorities_and_time()
 	print("Anger action: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)
 func event_policy() -> void:
-	var world=anger_world();var actor: Node=world.resident_runtimes[0];var store: RefCounted=actor.data.moodlets
-	check(grant(world,actor).status=="completed" and store.size()==1 and store.get_entry("angry").type=="angry" and store.next_expiry_minute()==540,"Real event creates one120-minute angry singleton")
-	var original: Dictionary=store.get_entry("angry");var occurrence: String=world.game_events.last_occurrence().occurrence_id
-	world.game_time.debug_skip_minutes(10);world.game_events.replay(occurrence)
-	check(store.get_entry("angry")==original,"Replay never refreshes or duplicates same occurrence")
-	check(grant(world,actor).status=="completed" and store.size()==1 and store.get_entry("angry").expires_at_minute==world.game_time.total_minutes+120 and store.get_entry("angry").source_occurrence_id!=original.source_occurrence_id,"Distinct event refreshes one stable ID to now+120")
-	original=store.get_entry("angry");
-	var definition: Dictionary=world.game_events.catalog.definitions_for("skill.raised")[0]
-	definition.effects.append(definition.effects[0].duplicate(true))
-	check(world.game_events.catalog.load_data({"definitions":[definition]},world.game_events.facts),"Duplicate singleton destinations reach normal atomic validation")
-	check(grant(world,actor).status=="prepare_failed" and store.get_entry("angry")==original,"Two singleton writes in one event reject whole bundle without partial diary or refresh")
-	definition.effects.resize(1);definition.effects[0].duration_minutes=-1
-	world.game_events.catalog.load_data({"definitions":[definition]},world.game_events.facts)
-	check(grant(world,actor).status=="prepare_failed" and store.get_entry("angry")==original,"Invalid duration rejects whole bundle through common validation without changing current record")
+	const Effects = preload("res://tests/day_effect_test_setup.gd")
+	var world=anger_world();var actor: Node=world.resident_runtimes[0];var store=actor.data.moodlets
+	var first := grant(world,actor); var original: Dictionary=store.get_entry("angry")
+	world.game_time.debug_skip_minutes(10)
+	check(Effects.apply(world,actor.data,[Effects.mood()],first.receipt).status == "duplicate" and store.get_entry("angry")==original,"Replay cannot refresh singleton")
+	check(grant(world,actor).status=="completed" and store.size()==1 and store.get_entry("angry").expires_at_minute==world.game_time.total_minutes+120,"Distinct fixed event refreshes one angry")
+	original=store.get_entry("angry")
+	check(Effects.apply(world,actor.data,[Effects.mood(),Effects.mood()]).status=="prepare_failed" and store.get_entry("angry")==original,"Duplicate destinations reject atomically")
+	var bad := Effects.mood();bad.duration_minutes=-1
+	check(Effects.apply(world,actor.data,[bad]).status != "completed" and store.get_entry("angry")==original,"Invalid duration cannot partially refresh current state")
 	world.free();await process_frame
+
 func complete_cycle() -> void:
 	var world=anger_world();var actor: Node=world.resident_runtimes[0]
 	check(not has_vent(actor),"No angry means no extra action or tree search")

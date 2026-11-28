@@ -1,7 +1,6 @@
 extends SceneTree
 const TextRenderer = preload("res://scripts/event_text_renderer.gd")
 const Facts = preload("res://scripts/event_facts.gd")
-const Setup = preload("res://tests/event_test_setup.gd")
 var checks := 0
 var failures := 0
 
@@ -27,35 +26,8 @@ func _initialize() -> void:
 	var node := Node.new()
 	check(not TextRenderer.render("{actor.name}", {"actor": node}).ok, "Live Godot objects are not read")
 	node.free()
-	var data := Setup.enabled_data()
-	var labels := {}
-	for id in ["a", "b", "c"]: labels[Facts.ref_key(Setup.person(id))] = {"name": {"a": "Анна", "b": "Борис", "c": "Степан"}[id]}
-	labels[Facts.ref_key({"kind": "building", "id": "kitchen"})] = {"name": "Кухня"}
-	for definition in data.definitions:
-		var facts := Setup.registry()
-		facts.set_value(Setup.person("b"), "equipment.clothing.appearance_rank", 3)
-		var runner := Setup.engine({"catalogs": data.catalogs, "definitions": [definition]}, facts)
-		var context := Setup.context(definition.trigger)
-		var selection: Dictionary = runner.run(context)
-		check(selection.status == "selected", "R2-B1 selects example: " + definition.id)
-		var before := JSON.stringify([selection, context, labels])
-		var rng_state: int = runner.rng.state
-		var rendered := TextRenderer.render_event(selection, context, labels)
-		check(rendered.ok and not rendered.texts.feed.is_empty(), "Selected R2-B1 definition renders: " + definition.id)
-		check(not "{" in rendered.texts.feed, "All valid feed placeholders resolved")
-		check(JSON.stringify([selection, context, labels]) == before and runner.rng.state == rng_state, "Renderer changes neither inputs nor RNG")
-		check(TextRenderer.render_event(selection, context, labels) == rendered, "Rendering can repeat without event application")
-		if definition.id == "social.kitchen_encounter":
-			check(rendered.texts.personal == "Борис работает на кухне, пока Анна ест.", "Diary text follows resolved worker, not initiating actor")
-		# Large diagnostic outputs must not be scanned or rejected as world data.
-		selection.eligible = range(1000)
-		check(TextRenderer.render_event(selection, context, labels).ok, "Only selected text inputs are evaluated, not the whole eligibility list")
-	check(not TextRenderer.render_event({"status": "no_match"}, {}).ok, "No selection means no text event")
-	var invalid_projection := {Facts.ref_key(Setup.person("a")): {"id": "spoofed"}}
-	var sample := {"status": "selected", "roles": {"actor": Setup.person("a")}, "bindings": {}, "selected": {"text": {"feed": "{actor.name}"}}}
-	check(not TextRenderer.render_event(sample, {}, invalid_projection).ok, "Projection cannot replace stable identity")
-	sample.selected.text = {"feed": "{actor.name}", "personal": "Main: {actor.name}", "other_personal": "Other: {payload.name}"}
-	var channels := TextRenderer.render_event(sample, {"payload": {"name": "Борис"}}, labels)
-	check(channels.ok and channels.texts.personal == "Main: Анна" and channels.texts.other_personal == "Other: Борис", "Feed and independent participant text channels are preserved")
+	var projection: Dictionary=preload("res://scripts/resident_data.gd").new("a","Анна",25).event_text_projection()
+	var values_before: String=JSON.stringify(projection)
+	check(TextRenderer.render("{actor.name}",{"actor":projection}).text=="Анна" and JSON.stringify(projection)==values_before,"Current direct resident projection renders without changing caller data")
 	print("Event text renderer: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

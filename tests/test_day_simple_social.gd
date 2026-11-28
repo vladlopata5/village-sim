@@ -12,7 +12,6 @@ func _run() -> void:
 	catalog_contract()
 	await production_matrix()
 	await original_meal_snapshot()
-	legacy_disabled()
 	await real_meal_start()
 	await competition_priority()
 	print("Simple day social: %d checks, %d failures" % [checks, failures])
@@ -23,30 +22,10 @@ func backgrounds() -> Array:
 
 func catalog_contract() -> void:
 	var definitions := backgrounds()
-	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(definitions.size() == 24 and definitions[0].id == BUSINESS, "Twenty-four backgrounds retain the original business definition")
-	for index in SIMPLE_IDS.size():
-		var id: String = SIMPLE_IDS[index]
-		var old: Dictionary = archive.filter(func(d): return d.id == id)[0]
-		var current: Dictionary = definitions.filter(func(d): return d.id == id)[0]
-		check(not old.enabled and current.effects.is_empty() and current.weight == old.weight, "Migrated ID is disabled only in the old channel, with one unchanged weight and no effects")
-		check(current.chat.speaker == old.effects[0].owner.role, "Original speaker A/B is preserved")
-		var partner: String = "actor" if current.chat.speaker == "other" else "other"
-		var expected_text: String = old.params.chat_text[VARIANTS[index]].replace("partner", partner)
-		if id == "social.work_in_the_way": expected_text = "Меня раздражает само присутствие {other.name:gen}. Кажется, знать об этом суждено только мне."
-		check(current.chat.text == expected_text, "Existing wording keeps its perspective; in-the-way is a subjective complaint, without a blocked path")
-		check(preload("res://scripts/day_event_processor.gd").valid_definition(current), "Production definition uses the unchanged processor schema")
-		check(current.conditions.size() == (5 if id.begins_with("social.meal_") else 3), "MEAL adds only the two original EATING checks")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 0, "All WORK definitions are archived")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 0, "All MEAL definitions are archived")
-	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
-	check(legacy.catalog.definition_count == 49, "All archived definitions remain loaded")
-	var active_count := 0
-	for bucket in legacy.catalog._by_trigger.values():
-		for definition in bucket:
-			if definition.enabled: active_count += 1
-	check(active_count == 3, "Exactly 3 old EventEngine definitions remain active")
-	legacy.free()
+	check(definitions.size() == 25 and definitions[0].id == BUSINESS, "Twenty-five backgrounds retain the original social content")
+	var baseline: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/day_social_baseline.json"))
+	check(definitions.slice(0,24) == baseline, "All original speakers, wording, weights, effects and confirmed EATING checks are preserved")
+	for d in definitions: check(preload("res://scripts/day_event_processor.gd").valid_definition(d), "Existing processor validates production data")
 
 func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags_b: Array) -> RefCounted:
 	var a: RefCounted = world.residents[0]
@@ -66,9 +45,8 @@ func expected_background(context: int, rolls: Array, tags_a: Array, tags_b: Arra
 func production_matrix() -> void:
 	var world := prepare_main()
 	world._day_background = backgrounds().filter(func(d): return d.id == BUSINESS or d.id in SIMPLE_IDS) # This matrix covers the original ten chat-only definitions.
-	var history: RefCounted = world.game_events.chronicle
+	var history: RefCounted = world.chronicle
 	var history_before: Array = history.entries()
-	world.game_events.free(); world.game_events = null
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
 	var original_stores := stores(world)
@@ -115,7 +93,6 @@ func production_matrix() -> void:
 
 func original_meal_snapshot() -> void:
 	var world := prepare_main()
-	world.game_events.free(); world.game_events = null
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
 	var edit_snapshot := func(observed):
@@ -140,23 +117,11 @@ func original_meal_snapshot() -> void:
 	check(world.day_events.handle(receipt, 1.0, [], backgrounds()).status == "no_match" and messages.size() == before, "Absent confirmed tags never manufacture a shared meal")
 	world.free(); await process_frame
 
-func legacy_disabled() -> void:
-	for index in SIMPLE_IDS.size():
-		var f := fixture()
-		only(f, SIMPLE_IDS[index])
-		f.social.rng.rolls = SIMPLE_CASES[index][1].duplicate()
-		var context: int = SIMPLE_CASES[index][0]
-		var result: RefCounted = f.social.resolve(f.a, f.b, context, ["EATING"], ["EATING"])
-		check(f.service.replay(result.confirmed_context().occurrence_id).status == "no_match", "Admitted old executor cannot run the disabled production definition")
-		check(f.service.completed_events().is_empty() and f.service.chronicle.size() == 0 and f.a.moodlets.size() + f.b.moodlets.size() == 0, "Disabled old definition leaves no history, personal effects or completed occurrence")
-		cleanup(f)
-
 func real_meal_start() -> void:
 	for rolls in [[50, 100], [50, 50], [50, 0], [0, 100], [0, 50]]:
 		var world := prepare_main()
-		var history: RefCounted = world.game_events.chronicle
+		var history: RefCounted = world.chronicle
 		var history_before: Array = history.entries()
-		world.game_events.free(); world.game_events = null
 		var first: Node = world.resident_runtimes[0]; var second: Node = world.resident_runtimes[1]
 		for actor in [first, second]: actor.data.hunger = 80
 		world.social_events.enabled = false
@@ -183,7 +148,6 @@ func real_meal_start() -> void:
 
 func competition_priority() -> void:
 	var world := start_competition()
-	world.game_events.free(); world.game_events = null
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
 	var before: Dictionary = world.story_director.events_for(world.residents[0])

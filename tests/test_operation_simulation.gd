@@ -14,7 +14,6 @@ var timings: Array[int]=[]
 
 func run() -> void:
 	var world=ready_world()
-	world.game_events.enabled=false;world.social_events.enabled=false
 	if population>world.resident_runtimes.size():
 		var spawner=preload("res://scripts/debug_spawn_service.gd").new();spawner.world=world
 		var extra: Dictionary=spawner.spawn_residents(Vector3(-16,0,24),population-world.resident_runtimes.size(),Profession.NONE)
@@ -36,19 +35,11 @@ func run() -> void:
 			start_at(actor,object.id);transport_walk(actor)
 			check(actor.view.physical_building_id()==object.id,"Each controlled participant occupies a real ordinary visitor place")
 	for index in actors.size():actors[index].data.activity=A.WORKING if index%2==0 else A.RELAXING
-	world.game_events.enabled=true
 	world.social_events.enabled=true;world.social_events.set_seed(simulation_seed+789)
 	world.social_contacts.operation_rng.seed=simulation_seed
 	world.social_contacts.participant_rng.seed=simulation_seed+123
-	world.game_events.selector.rng.seed=simulation_seed+456
-	world.game_events.executor.rng.seed=simulation_seed+654
-	var definitions: Array=[]
-	for trigger in ["social.resolved","skill.raised","construction.completed","meal.completed","building.unlocked"]:definitions.append_array(world.game_events.catalog.definitions_for(trigger))
-	var test_story: Dictionary=preload("res://tests/event_test_setup.gd").definition("test.operation.simulation","operation.started")
-	test_story.text={"chronicle":"{actor.name} начинает {payload.operation.kind}."}
-	test_story.when={"lt":[{"fact":[{"role":"actor"},"need.value","hunger"]},100]}
-	definitions.append(test_story)
-	check(world.game_events.catalog.load_data({"definitions":definitions},world.game_events.facts),"Temporary ordinary story shares the existing catalog and executor")
+	world.day_events.rng.seed=simulation_seed+456
+	check(not world.social_contacts.ordinary_attempt.is_valid(),"Ordinary operation branch has no narrative receiver")
 	world.social_events.interaction_committed.connect(func(event):
 		var context: Dictionary=event.confirmed_context()
 		var pair: Array=[context.actor.id,context.other.id];pair.sort()
@@ -56,9 +47,7 @@ func run() -> void:
 		contact_pairs[key]=contact_pairs.get(key,0)+1
 		day_contacts+=1
 		day_applied+=context.payload.applied_delta_1+context.payload.applied_delta_2)
-	world.game_events.event_completed.connect(func(outcome):
-		if outcome.definition_id=="test.operation.simulation":day_personal+=1
-		else:day_social+=1)
+	world.day_events.resident_message.connect(func(_id,_name,_text):day_social+=1)
 	var owners: Array=[]
 	for actor in actors:owners.append(RefCounted.new())
 	var initial_starts: int=world.social_contacts.operation_statistics.started
@@ -92,11 +81,10 @@ func run() -> void:
 		daily.append({"day":day+1,"operations":operations,"possible_contacts":world.social_contacts.operation_statistics.social_possible-old_possible,"contacts":day_contacts,"personal_stories":day_personal,"social_stories":day_social,"initiated_per_resident":float(day_contacts)/population,"participations_per_resident":2.0*day_contacts/population,"mechanical_applied_sum":day_applied,"net_opinion_change":net,"absolute_opinion_change":absolute,"changed_link_pairs":transitions,"link_levels":levels})
 		world.game_time.total_minutes=day*1440+1380
 	check(world.social_contacts.operation_statistics.started-initial_starts==timings.size(),"Every controlled operation enters exactly once")
-	check(world.game_events.context_builder.full_snapshots<=world.social_contacts.operation_statistics.ordinary_attempts+world.social_contacts.operation_statistics.contacts,"No full snapshots on rejected branch gates")
 	var pair_histogram: Dictionary={}
 	for count in contact_pairs.values():pair_histogram[str(count)]=pair_histogram.get(str(count),0)+1
 	var sorted:=timings.duplicate();sorted.sort()
-	var result: Dictionary={"population":population,"company_size":company_size,"seed":simulation_seed,"days":days,"daily":daily,"statistics":world.social_contacts.operation_statistics.duplicate(),"unique_pairs":contact_pairs.size(),"pair_contacts_histogram":pair_histogram,"full_snapshots":world.game_events.context_builder.full_snapshots,"performance":{"calls":timings.size(),"total_us":timings.reduce(func(a,b):return a+b,0),"p95_us":sorted[int(sorted.size()*.95)],"max_us":sorted.back()},"ledgers":{"service":world.game_events._outcomes.size(),"completed":world.game_events.completed_events().size(),"selector":world.game_events.selector._seen.size(),"executor":world.game_events.executor._outcomes.size(),"chronicle":world.game_events.chronicle.size()}}
+	var result: Dictionary={"population":population,"company_size":company_size,"seed":simulation_seed,"days":days,"daily":daily,"statistics":world.social_contacts.operation_statistics.duplicate(),"unique_pairs":contact_pairs.size(),"pair_contacts_histogram":pair_histogram,"performance":{"calls":timings.size(),"total_us":timings.reduce(func(a,b):return a+b,0),"p95_us":sorted[int(sorted.size()*.95)],"max_us":sorted.back()},"chronicle":world.chronicle.size()}
 	print("OPERATION_SIMULATION ",JSON.stringify(result))
 	world.free();await process_frame
 	print("Operation simulation: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

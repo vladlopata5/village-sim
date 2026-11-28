@@ -87,20 +87,15 @@ func nested_discoveries() -> void:
 		for connection in signal_value.get_connections():signal_value.disconnect(connection.callable)
 	state.resident_active=Callable()
 func meals_without_narration() -> void:
-	for mode in ["removed","disabled","empty","text_failure","bad_rng"]:
-		var world:=fixture();var actor: Node=world.resident_runtimes[0]
-		if mode=="removed":world.game_events.free();world.game_events=null
-		elif mode=="disabled":world.game_events.enabled=false
-		elif mode=="empty":check(world.game_events.catalog.load_data({"definitions":[]},world.game_events.facts),"Empty narrative catalog")
-		elif mode=="bad_rng":world.game_events.executor.rng=InvalidNarrative.new()
-		else:world.game_events.catalog._by_trigger["meal.completed"][0].text.chronicle="{actor.invalid}"
-		var notices: Array=[];actor.data.moodlets.changed.connect(func(id):notices.append(id))
-		begin(world,80);world.game_time.advance(30)
-		var entry: Dictionary=actor.data.moodlets.get_entry("well_fed")
-		check(entry.created_minute==450 and entry.expires_at_minute==570 and not entry.context.has("_event") and notices==["well_fed"],"Actual successful meal guarantees one bonus independent of narration: "+mode)
-		check(actor.data.moodlets.need_growth_factors(450)[0]==0.5,"Failed/absent narration cannot veto hunger modifier: "+mode)
-		actor.needs._finish();check(actor.data.moodlets.get_entry("well_fed")==entry and notices==["well_fed"],"Repeated finish cannot refresh the same completion: "+mode)
-		world.free()
+	var world:=fixture();var actor: Node=world.resident_runtimes[0]
+	var notices: Array=[];actor.data.moodlets.changed.connect(func(id):notices.append(id))
+	begin(world,80);world.game_time.advance(30)
+	var entry: Dictionary=actor.data.moodlets.get_entry("well_fed")
+	check(entry.created_minute==450 and entry.expires_at_minute==570 and not entry.context.has("_event") and notices==["well_fed"],"Actual successful meal guarantees exactly one independent bonus")
+	check(actor.data.moodlets.need_growth_factors(450)[0]==0.5,"Independent well_fed keeps hunger modifier")
+	actor.needs._finish();check(actor.data.moodlets.get_entry("well_fed")==entry and notices==["well_fed"],"Repeated completion cannot refresh the bonus")
+	world.free()
+
 func meal_departures() -> void:
 	for mode in ["before","prepare","after"]:
 		var world:=fixture();var actor: Node=world.resident_runtimes[0];var old: RefCounted=actor.data

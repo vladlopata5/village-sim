@@ -40,8 +40,7 @@ func actual_competition() -> void:
 	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
 	var original: Dictionary = world.story_director.active_stories()[0]
 	check(original.state.rank_rival_a == 1 and original.state.rank_rival_b == 1, "Actual residents can have different XP inside the shared initial rank")
-	var old_events: int = world.game_events.completed_events().size()
-	var history: int = world.game_events.chronicle.size()
+	var history: int = world.chronicle.size()
 	var receipts: Array = []
 	var observe_rank := func(transition, skill, previous, current):
 		if skill != Skills.COOKING: return
@@ -56,15 +55,14 @@ func actual_competition() -> void:
 	check(b.add_skill_xp(Skills.COOKING, 1), "A real XP award crosses the professional rank threshold")
 	check(messages.size() == 1 and messages[0][0] == b.id and messages[0][2].contains("мастерстве"), "The confirmed skill.raised fact creates guaranteed boasting from the resident who improved")
 	check(world.day_events.rng.state == expected_rng.state, "The 100-percent rank gate and one choice consume no extra or duplicate draws")
-	check(world.game_events.completed_events().size() == old_events + 1 and world.game_events.chronicle.size() == history + 1, "Old skill narration still completes independently")
 	var pride: Dictionary = b.moodlets.get_entry("pride")
 	check(pride.modifiers.is_empty() and pride.expires_at_minute == world.game_time.total_minutes + 120 and pride.context.skill == "cooking" and pride.context.new_rank == 2, "New guaranteed pride preserves the existing numerical effect and context required by old stories")
 	check(b.get_skill_xp(Skills.COOKING) == 1000 and b.get_skill_rank(Skills.COOKING) == 2 and world.story_director.active_stories().size() == 1, "The day bonus does not recalculate XP or immediately close the story")
+	check(world.chronicle.size() == history,"Professional boasting no longer runs a second legacy event or writes chronicle")
 	var prepared: Dictionary = world.story_event_catalog.prepare(receipts[0], world.story_director, world.player_control)
 	check(world.day_events.handle(receipts[0], 1.0, prepared.definitions, [], prepared.guard).status == "duplicate" and messages.size() == 1, "A repeated original rank receipt cannot refresh pride or repeat the chat")
 	a.add_skill_xp(Skills.LOGISTICS, 400)
 	check(messages.size() == 1, "A real auxiliary rank increase never triggers the competition bonus")
-	world.game_events.enabled = false # Isolate the new social effects after proving legacy compatibility.
 	var cases: Array = [[0, 0], [100, 100], [0, 100], [100, 0], [50, 50]]
 	for reverse in [false, true]:
 		var actor: RefCounted = b if reverse else a
@@ -90,7 +88,6 @@ func actual_competition() -> void:
 
 func departure_and_replacement() -> void:
 	var world := start_competition()
-	world.game_events.enabled = false
 	var original: RefCounted = world.residents[0]
 	var messages: Array = []
 	world.day_events.resident_message.connect(func(_id, _name, text): messages.append(text))

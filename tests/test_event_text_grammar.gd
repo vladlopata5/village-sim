@@ -1,21 +1,12 @@
-extends "res://tests/test_event_effects.gd"
+extends "res://tests/simulation_test_base.gd"
 const TextRenderer = preload("res://scripts/event_text_renderer.gd")
 const Grammar = preload("res://scripts/event_russian_grammar.gd")
 const Trait = preload("res://scripts/trait_type.gd")
 const Generator = preload("res://scripts/resident_generator.gd")
-const Catalog = preload("res://scripts/event_catalog.gd")
-const EventSetup = preload("res://tests/event_test_setup.gd")
 
 func _run() -> void:
-	name_cases()
-	grammar_tokens()
-	variant_choices()
-	catalog_errors()
-	live_choices()
-	atomic_text_errors()
-	seeded_choices()
-	print("Event grammar: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	name_cases(); grammar_tokens(); variant_choices()
+	print("Text grammar: %d checks, %d failures" % [checks,failures]); quit(int(failures != 0))
 
 func name_cases() -> void:
 	var samples := [
@@ -100,66 +91,3 @@ func variant_choices() -> void:
 		counts[int(TextRenderer.render_choice([{"text": "A", "weight": 1}, {"text": "B", "weight": 3}], {}, stable).text == "B")] += 1
 	check(counts[0] > 2300 and counts[0] < 2700, "Fixed-seed weighted sampling near1:3")
 	print("Text weight1:3 sample: ", counts)
-
-func catalog_errors() -> void:
-	for bad in ["{unknown.name}","{actor.name:wrong}","{actor.gender:a|b|c}","{actor.name",["ok","{actor.name:bad}"],[{"text":"A","weight":0}]]:
-		for channel in ["chronicle","chat"]:
-			var definition:=EventSetup.definition()
-			if channel=="chronicle":definition.text.chronicle=bad
-			else:definition.effects=[{"op":"chat.say","owner":{"role":"actor"},"chance":0,"text":bad}]
-			var catalog:=Catalog.new()
-			check(not catalog.load_data({"definitions":[definition]},EventSetup.registry()),"All wording is validated, including unchosen alternatives")
-
-
-func live_content(f: Dictionary) -> Dictionary:
-	var data:=content(f.service);var definition: Dictionary=data.definitions[0]
-	data.catalogs={"partner":{"kind":"resident","id":"b"}};definition.bind=[{"as":"other","type":"resident_ref","value":{"catalog":"partner"}}]
-	definition.effects=[{"op":"moodlet.add","owner":{"role":"actor"},"definition":"pride","duration_minutes":120}, {"op":"chat.say","owner":{"role":"actor"},"chance":.5,"text":["Я {actor.gender:рад|рада}!","Привет, {other.name}!"]}, {"op":"chat.say","owner":{"binding":"other"},"text":["Я {other.gender:согласился|согласилась}.","Радость {other.name:gen}."]}]
-	definition.text.chronicle=["{actor.name} {actor.gender:поговорил|поговорила} {other.with}.","{actor.name} думает {other.about}."]
-	f.a.grammatical_gender=Trait.GrammaticalGender.FEMININE
-	return data
-
-func live_choices() -> void:
-	for chat_draw in [.1,.9]:
-		for history_draw in [.1,.9]:
-			var f:=fixture();load_content(f,live_content(f));f.service.executor.rng.values=[0,0,0,chat_draw,.9,history_draw]
-			var messages: Array=[];f.service.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
-			check(raise_rank(f).status=="completed","Real transaction renders independently chosen channels")
-			check(f.service.chronicle.entries()[0].text==("Анна поговорила с Борисом." if history_draw<.5 else "Анна думает о Борисе."),"Chronicle uses actual gender and cases")
-			check(messages==[["a","Анна","Я рада!" if chat_draw<.5 else "Привет, Борис!"],["b","Борис","Радость Бориса."]],"Independent chat choices and actual authors")
-			var token: String=f.service.last_occurrence().occurrence_id;var draws: int=f.service.executor.rng.draws
-			f.a.skill_raised.emit(1,Skill.Type.GATHERING,0,1);f.service.executor.publish(token)
-			check(f.service.executor.rng.draws==draws and f.a.moodlets.size()==1 and messages.size()==2,"Duplicate does not rerender or refresh")
-			check(raise_rank(f).status=="completed" and f.service.chronicle.size()==2,"Independent occurrence may choose a new formulation")
-			cleanup(f)
-	var failed:=fixture();load_content(failed,live_content(failed));failed.service.executor.rng.values=[0,.9,0,.1,.9]
-	check(raise_rank(failed).status=="completed" and failed.service.executor.rng.draws==5,"Unselected chat consumes no wording draw");cleanup(failed)
-	var expression:=fixture();var data:=live_content(expression);data.definitions[0].effects=[{"op":"chat.say","owner":{"role":"actor"},"text":{"ctx":"payload.skill_name"}}];load_content(expression,data)
-	var expression_messages: Array=[];expression.service.resident_message.connect(func(_id,_name,text):expression_messages.append(text))
-	check(raise_rank(expression).status=="completed" and expression_messages==["Собирательство"],"Expression-valued text remains supported");cleanup(expression)
-
-func atomic_text_errors() -> void:
-	for scenario in ["history","other","chat","rng","stale_recipient"]:
-		var f:=fixture();var data:=live_content(f);var definition: Dictionary=data.definitions[0]
-		if scenario=="history":definition.text.chronicle=["OK",{"text":"{payload.missing}","weight":0}]
-		if scenario=="other":definition.effects[2].text=["OK","{other.missing}"]
-		if scenario=="chat":definition.effects[1].text=["OK","{payload.missing}"]
-		load_content(f,data);f.service.executor.rng.values=[0,0,0,0,NAN] if scenario=="rng" else [0,0,0,0,0,0]
-		if scenario=="stale_recipient":f.service.executor.rng.on_draw=func(draw):
-			if draw==5:f.control.unregister_resident("b")
-		var notices: Array=[];f.a.moodlets.changed.connect(func(_id):notices.append("moodlet"));f.service.resident_message.connect(func(_id,_name,_text):notices.append("chat"))
-		check(raise_rank(f).status!="completed" and f.a.moodlets.size()==0 and notices.is_empty() and f.service.chronicle.size()==0,"No partial writes on invalid/stale text: "+scenario)
-		var draws: int=f.service.executor.rng.draws;f.a.skill_raised.emit(1,Skill.Type.GATHERING,0,1)
-		check(f.service.executor.rng.draws==draws,"Failure cannot reroll text");cleanup(f)
-
-func seeded_choices() -> void:
-	var traces: Array = []
-	for repeat in 2:
-		var f := fixture(); load_content(f, live_content(f))
-		var rng := RandomNumberGenerator.new(); rng.seed = 9122; f.service.executor.rng = rng
-		var messages: Array = []
-		f.service.resident_message.connect(func(_id, _name, text): messages.append(text))
-		for index in 4: raise_rank(f)
-		traces.append([f.service.chronicle.entries().map(func(entry): return entry.text), messages.duplicate(), rng.state])
-		cleanup(f)
-	check(traces[0] == traces[1], "Fixed seed reproduces texts, independent effects and final RNG state")

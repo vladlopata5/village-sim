@@ -7,8 +7,6 @@ func _run() -> void:
 
 func actual_night_and_day() -> void:
 	var world := prepare_main()
-	world.game_events.free()
-	world.game_events = null
 	world.residents[0].add_trait(Traits.Type.GLUTTON)
 	world.residents[1].add_trait(Traits.Type.SOCIABLE)
 	var event: Dictionary = {"id": "test.pair_chat", "trigger": "social.resolved", "weight": 1,

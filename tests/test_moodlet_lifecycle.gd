@@ -79,36 +79,21 @@ func runtime_order_and_time() -> void:
 	clock.debug_skip_minutes(1);check(store.size()==0,"Zero-duration record added after a tick is purged by next local tick")
 	world.free();await process_frame
 func event_cycle() -> void:
+	const Effects=preload("res://tests/day_effect_test_setup.gd")
 	var world=F.create(self);configure_world(world)
-	var service: Node=world.game_events
-	var definitions: Array=[]
-	for trigger in ["skill.raised","social.resolved"]:definitions.append_array(service.catalog.definitions_for(trigger).filter(func(d):return d.id in ["personal.skill_progress"]))
-	check(service.catalog.load_data({"definitions":definitions},service.facts),"Existing JSON catalog supplies both stages of lifecycle")
-	service.selector.rng=CountingRng.new();service.executor.rng=SequenceRng.new()
-	var first: RefCounted=world.resident_runtimes[0].data;var other: RefCounted=world.resident_runtimes[1].data
-	other.add_skill_xp(Skill.Type.GATHERING,400)
-	var original: Dictionary=other.moodlets.find()[0];var occurrence: String=service.last_occurrence().occurrence_id
-	check(original.type=="pride" and other.moodlets.next_expiry_minute()==755,"Real skill event commits moodlet and its deadline atomically")
-	var before: int=other.moodlets.size();service.replay(occurrence)
-	check(other.moodlets.size()==before,"Replaying the same occurrence never duplicates or refreshes moodlet")
-	other.add_skill_xp(Skill.Type.GATHERING,600)
-	check(other.moodlets.size()==1 and other.moodlets.find()[0].context.skill=="gathering","A distinct ordinary event replaces one pride record with its current context")
-	world.social_events.resolve(first,other,SocialResult.Context.WORK)
-	var count:=func():return service.completed_events().values().filter(func(row):return row.definition_id=="social.success_envy").size()
-	check(count.call()==0 and first.moodlets.size()==0,"Social contact cannot award retired envy while active pride remains readable")
+	var other: RefCounted=world.resident_runtimes[1].data
+	var effect:=Effects.mood("pride",{"skill":"gathering"})
+	var first:=Effects.apply(world,other,[effect]);var original: Dictionary=other.moodlets.get_entry("pride")
+	check(first.status=="completed" and original.expires_at_minute==755,"Fixed effect and deadline commit atomically")
+	check(Effects.apply(world,other,[effect],first.receipt).status=="duplicate" and other.moodlets.size()==1,"Receipt replay does not refresh")
+	effect.context.skill="construction"
+	check(Effects.apply(world,other,[effect]).status=="completed" and other.moodlets.size()==1 and other.moodlets.get_entry("pride").context.skill=="construction","Distinct effect replaces singleton context")
 	world.game_time.debug_skip_minutes(119)
-	check(other.moodlets.active(754).size()==1,"Refreshed event moodlet remains active to final preceding minute")
-	# Resident0 callbacks can precede resident1 cleanup; fact filtering must still reject expiry.
-	first.hunger=10;world.resident_runtimes[0].need_dynamics._fractions[0]=56
-	var boundary: Array=[]
-	var callback:=func():
-		boundary.append(PairFacts.snapshot(first,other,world.game_time.total_minutes).read({"kind":"resident","id":other.id},"moodlets.active").value.size())
-		world.social_events.resolve(first,other,SocialResult.Context.WORK)
-	first.get_need(0).changed.connect(callback)
-	world.game_time.debug_skip_minutes(1);first.get_need(0).changed.disconnect(callback)
-	check(boundary==[0] and other.moodlets.size()==0 and first.moodlets.size()==0 and count.call()==0,"Exact boundary cannot select stale JSON facts, even before another resident's purge")
-	check(world.resident_selection.selected_resident==null,"Automatic purge required no open card")
+	check(other.moodlets.active(754).size()==1,"State remains through final preceding minute")
+	world.game_time.debug_skip_minutes(1)
+	check(other.moodlets.size()==0 and world.resident_selection.selected_resident==null,"Deadline purges without an open card")
 	world.free();await process_frame
+
 func card_lifecycle() -> void:
 	var world=F.create(self);var first: RefCounted=world.resident_runtimes[0].data;var second: RefCounted=world.resident_runtimes[1].data
 	var panel: Node=world.game_ui.info_panel;var card: Node=world.resident_card_view();var now: int=world.game_time.total_minutes

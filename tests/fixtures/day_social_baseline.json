@@ -1,0 +1,810 @@
+[
+  {
+    "id": "social.work_business_chat",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Мы {other.with} обсудили обычные хлопоты. Ничего удивительного не обнаружилось."
+    }
+  },
+  {
+    "id": "social.work_useful_hint",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "{actor.name:nom} {actor.gender:подсказал|подсказала} простую вещь. А я ведь {speaker.gender:ломал|ломала} над ней голову!"
+    }
+  },
+  {
+    "id": "social.work_extra_questions",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "{actor.name:nom} проявляет любопытство. По-моему, любопытства в мире и так достаточно."
+    }
+  },
+  {
+    "id": "social.meal_funny_story",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Для {actor.name:gen} обычная история, а я едва от смеха удерживаюсь."
+    }
+  },
+  {
+    "id": "social.meal_quiet_lunch",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Сегодня у нас {other.with} главным собеседником было молчание."
+    }
+  },
+  {
+    "id": "social.work_ill_timed_joke",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Кажется, у нас {other.with} совершенно разное чувство юмора."
+    }
+  },
+  {
+    "id": "social.work_in_the_way",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Меня раздражает само присутствие {other.name:gen}. Кажется, знать об этом суждено только мне."
+    }
+  },
+  {
+    "id": "social.meal_awkward_question",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Вопросы {actor.name:gen} лучше подавать после еды."
+    }
+  },
+  {
+    "id": "social.meal_failed_joke",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.name:nom} уверяет, что это шутка. Веселья я не разделяю."
+    }
+  },
+  {
+    "id": "social.meal_bad_manners",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.name:nom} спокойно ест. А где же уважение к столовым приличиям?"
+    }
+  },
+  {
+    "id": "social.anger_outburst_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "role": "actor",
+        "field": "mood",
+        "op": "lte",
+        "value": 20
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "angry",
+        "duration_minutes": 120,
+        "modifiers": []
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Меня сейчас всё раздражает!"
+    }
+  },
+  {
+    "id": "social.anger_outburst_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "role": "other",
+        "field": "mood",
+        "op": "lte",
+        "value": 20
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "angry",
+        "duration_minutes": 120,
+        "modifiers": []
+      }
+    ],
+    "chat": {
+      "speaker": "other",
+      "text": "Меня сейчас всё раздражает!"
+    }
+  },
+  {
+    "id": "social.work_pleasant_encounter",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "other",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "actor",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Хорошо встретиться {other.with} среди всей этой суеты. День сразу приятнее!"
+    }
+  },
+  {
+    "id": "social.work_kind_word",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Для {other.name:gen} обычная любезность, а для меня — маленький праздник."
+    }
+  },
+  {
+    "id": "social.meal_pleasant_company",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "other",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "actor",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.With} даже обычная еда кажется вкуснее."
+    }
+  },
+  {
+    "id": "social.conversation_pleasant",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.With} приятно проводить время!"
+    }
+  },
+  {
+    "id": "social.conversation_one_sided_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Надо будет чаще общаться {other.with}. У меня уже есть несколько отличных тем!"
+    }
+  },
+  {
+    "id": "social.conversation_awkward_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Разговор {actor.with} — настоящая осада моих ушей!"
+    }
+  },
+  {
+    "id": "social.conversation_one_sided_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Надо будет чаще общаться {actor.with}. У меня уже есть несколько отличных тем!"
+    }
+  },
+  {
+    "id": "social.conversation_empty",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "А ведь сегодня действительно сегодняшний день."
+    }
+  },
+  {
+    "id": "social.conversation_misunderstood_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "other",
+      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
+    }
+  },
+  {
+    "id": "social.conversation_awkward_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Разговор {other.with} — настоящая осада моих ушей!"
+    }
+  },
+  {
+    "id": "social.conversation_misunderstood_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
+    }
+  },
+  {
+    "id": "social.conversation_unpleasant",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "CONVERSATION"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Кажется, мы не сошлись во мнениях даже о том, согласны ли мы."
+    }
+  }
+]

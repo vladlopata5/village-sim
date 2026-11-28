@@ -5,7 +5,6 @@ const PlayerRegistry = preload("res://scripts/player_control.gd")
 const Social = preload("res://scripts/social_event_service.gd")
 const Event = preload("res://scripts/social_event.gd")
 const Trait = preload("res://scripts/trait_type.gd")
-const Facts = preload("res://scripts/resident_event_facts.gd")
 const Mood = preload("res://tests/mood_test_setup.gd")
 
 class Rolls extends RefCounted:
@@ -107,17 +106,10 @@ func lifecycle_and_facts() -> void:
 	var b := Data.new("b", "B", 25)
 	control.setup([a, b], [])
 	var links := control.social_links
-	var a_ref := {"kind": "resident", "id": "a"}
-	var b_ref := {"kind": "resident", "id": "b"}
-	var defaults = Facts.snapshot(a, b, 0, links)
-	check(defaults.read(a_ref, "link.level", b_ref).value == 0 and defaults.read(b_ref, "link.normal_transition_ready", a_ref).value, "Default pair facts available without creating state")
+	check(links.get_level(a,b)==0 and links.normal_transition_ready(a,b,0),"Default pair data available without old fact projections")
 	check(links.commit_transition(links.prepare_transition(a, b, 1, 0), 0), "Live registry connects pair")
 	a.set_opinion("b", 22)
 	b.set_opinion("a", 11)
-	var frozen = Facts.snapshot(a, b, 10079, links)
-	var ready = Facts.snapshot(a, b, 10080, links)
-	check(frozen.read(a_ref, "link.level", b_ref).value == 1 and not frozen.read(a_ref, "link.normal_transition_ready", b_ref).value, "Pair snapshot contains level and lock")
-	check(ready.read(b_ref, "link.normal_transition_ready", a_ref).value and ready.read(b_ref, "link.counts").value.positive_1 == 1, "Reverse pair readiness and nested count")
 	var pending := links.prepare_transition(a, b, 2, 10080)
 	control.unregister_resident("b")
 	control.register_resident(b)
@@ -129,7 +121,6 @@ func lifecycle_and_facts() -> void:
 	var service := Social.new()
 	check(service.resolve(a, b, Event.Context.WORK) == null and a.get_opinion("b") == 0, "Late interaction with replaced object cannot write opinion on its successor")
 	service.free()
-	check(frozen.read(a_ref, "link.level", b_ref).value == 1, "Previous snapshot is detached")
 	check(links.commit_transition(links.prepare_transition(a, replacement, -1, 10081), 10081), "New identity can form its own link")
 	a.set_opinion("b", -17)
 	control.unregister_resident("b")

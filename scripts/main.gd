@@ -44,8 +44,6 @@ var _day_skill_sources: Dictionary = {} # Live weak identities, not a result his
 var chronicle = preload("res://scripts/settlement_chronicle.gd").new()
 const BuildingNoticeText = preload("res://scripts/event_text_renderer.gd")
 var _building_notifications: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/building_notifications.json"))
-var legacy_events_enabled := true # Assembly option; the old narrative channel is optional.
-var game_events: Node
 var social_feed: PanelContainer
 const PlayerControl = preload("res://scripts/player_control.gd")
 var player_control = PlayerControl.new()
@@ -63,7 +61,6 @@ var decision_dispatcher: Node
 
 var world_locations: RefCounted
 func _ready() -> void:
-	if legacy_events_enabled: game_events = preload("res://scripts/game_event_service.gd").new(chronicle)
 	building_unlocks.resident_active=_event_resident_active
 	placement.unlocks=building_unlocks
 	game_logger.setup(game_time)
@@ -94,14 +91,9 @@ func _ready() -> void:
 	social_events.setup(social_world, game_time, buildings, _event_resident_active)
 	add_child(social_contacts)
 	social_contacts.setup(player_control,game_time,_event_resident_active,social_events)
-	if is_instance_valid(game_events):
-		add_child(game_events)
-		game_events.setup(player_control, game_time, _event_resident_active)
-		game_events.attach_operations(social_contacts)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
-	if is_instance_valid(game_events): game_events.resident_message.connect(social_feed.add_resident_message)
 	building_unlocks.discovered.connect(_on_building_discovered)
 	_setup_day_events()
 	_build_hud()
@@ -224,7 +216,7 @@ func _on_day_skill_raised(_transition: int, _skill: int, _previous: int, _new: i
 	var fact: RefCounted = person.skill_result()
 	if fact == null or not fact.belongs_to(person): return
 	var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	day_events.handle(fact, 1.0, stories.definitions, [], stories.guard)
+	day_events.handle(fact, Balance.SKILL_RAISED_EVENT_CHANCE, stories.definitions, _day_background, stories.guard)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card
@@ -391,7 +383,6 @@ func _configure_logistics() -> void:
 
 func _on_resident_unregistered(resident_id: String) -> void:
 	social_events.cancel_resident(resident_id)
-	if is_instance_valid(game_events): game_events.cancel_social_contacts(resident_id)
 	social_world.cancel_contacts(resident_id)
 	if is_instance_valid(decision_dispatcher): decision_dispatcher.cancel(resident_id)
 	logistics.unregister_resident(resident_id)
@@ -512,7 +503,6 @@ func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRun
 func _bind_resident_control(runtime: ResidentRuntime) -> void:
 	runtime.needs.resident_active=_event_resident_active
 	runtime.operation_start_provider=social_contacts.submit_operation
-	if is_instance_valid(game_events): game_events.observe_meals(runtime.needs, runtime.data)
 	runtime.schedule.housing_control = player_control
 	runtime.shepherd.setup(runtime,self)
 	runtime.farmer.setup(runtime,self)
