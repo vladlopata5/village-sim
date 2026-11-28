@@ -11,14 +11,14 @@ func _run() -> void:
 
 func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
-	check(definitions.size() == 12 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the twelve-entry background catalog")
+	check(definitions.size() == 15 and definitions.filter(func(d): return d.id == BUSINESS).size() == 1, "Business chat remains unique in the fifteen-entry background catalog")
 	var definition: Dictionary = definitions[0]
 	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	var archive: Dictionary = legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id == BUSINESS)[0]
 	check(not archive.enabled, "Old definition remains disabled in the real catalog")
 	check(definition.effects.is_empty() and definition.chat.speaker == "actor", "Only mandatory actor chat; no gameplay consequences")
 	check(definition.chat.text == archive.params.chat_text[0].replace("partner", "other"), "One existing wording, using the new participant binding")
-	check(legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id.begins_with("social.work_") and d.enabled).size() == 4, "Four other WORK definitions stay active")
+	check(legacy.catalog.definitions_for("social.resolved").filter(func(d): return d.id.begins_with("social.work_") and d.enabled).size() == 0, "All old WORK definitions are disabled")
 	legacy.free()
 
 func gate_seed(allow: bool) -> int:
@@ -110,11 +110,12 @@ func both_channels() -> void:
 	world.game_events.selector.set_chance("social.resolved", 1.0)
 	world.game_events.selector.rng = CountingRng.new()
 	world.game_events.executor.rng = SequenceRng.new()
-	var definition: Dictionary = world.game_events.catalog.definitions_for("social.resolved").filter(func(d): return d.id == "social.work_pleasant_encounter")[0]
-	check(world.game_events.catalog.load_data({"definitions": [definition]}, world.game_events.facts), "An unchanged legacy event can still be selected")
+	var definition: Dictionary = world.game_events.catalog.definitions_for("social.resolved").filter(func(d): return d.id == "social.warm_sympathy")[0]
+	check(world.game_events.catalog.load_data({"definitions": [definition]}, world.game_events.facts), "An unchanged generic legacy event can still be selected")
 	var before: int = world.social_feed.messages.size()
 	var old_count: int = world.game_events.completed_events().size()
 	var old_chronicle: int = world.game_events.chronicle.size()
+	world.day_events.rng.seed = gate_seed(false) # Isolate the still-active generic old event.
 	contact(world, SocialResult.Context.WORK, [100, 100])
 	check(world.game_events.completed_events().size() == old_count + 1 and world.game_events.chronicle.size() == old_chronicle + 1 and world.social_feed.messages.size() == before + 1, "Remaining old event keeps its own chat and mandatory chronicle")
 	world.game_events._load_catalogs()

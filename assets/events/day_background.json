@@ -390,5 +390,178 @@
       "speaker": "other",
       "text": "Меня сейчас всё раздражает!"
     }
+  },
+  {
+    "id": "social.work_pleasant_encounter",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "other",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "actor",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "Хорошо встретиться {other.with} среди всей этой суеты. День сразу приятнее!"
+    }
+  },
+  {
+    "id": "social.work_kind_word",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "chat": {
+      "speaker": "actor",
+      "text": "Для {other.name:gen} обычная любезность, а для меня — маленький праздник."
+    }
+  },
+  {
+    "id": "social.meal_pleasant_company",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "MEAL"
+      },
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.tags_1",
+        "op": "has",
+        "value": "EATING"
+      },
+      {
+        "field": "context.tags_2",
+        "op": "has",
+        "value": "EATING"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "other",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "pleasant_company",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "target": "actor",
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Приятная компания"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "chat": {
+      "speaker": "actor",
+      "text": "{other.With} даже обычная еда кажется вкуснее."
+    }
   }
 ]

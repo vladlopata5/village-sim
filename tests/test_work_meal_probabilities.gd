@@ -1,24 +1,24 @@
-extends "res://tests/test_work_meal_events.gd"
+extends "res://tests/test_day_work_meal_completion.gd"
 
 func _run() -> void:
-	for context_index in 2:
-		for combination in legacy_combinations(context_index):
-			var f:=story(context_index,combination)
-			var definition:=definition_for(f,story_id(context_index,combination))
-			var random:=RandomNumberGenerator.new();random.seed=73921+100*context_index+combination
-			f.service.executor.rng=random
-			var counts: Array=[0,0,0,0]
-			for iteration in 10000:
-				var chosen: Dictionary=f.service.executor._choose(definition)
-				var mask := 0
-				for side in 2:
-					var owner: String="actor" if side==0 else "other"
-					var moodlet: bool=chosen.items.any(func(item):return item.description.op=="moodlet.add" and item.description.owner.role==owner)
-					if moodlet:mask|=1<<side
-				counts[mask]+=1
-			var expected: Array=[.25,.25,.25,.25] if combination in [0,8] else [1.0,0,0,0]
-			for mask in 4:check(absf(counts[mask]/10000.0-expected[mask])<.02,"Observed 50-percent marginals and independent joint outcomes match the definition")
-			print("WORK_MEAL_PROBABILITY ",JSON.stringify({"id":definition.id,"sample":10000,"moodlet_outcomes":counts,"expected":expected}))
-			cleanup(f)
-	print("WORK/MEAL probabilities: %d checks, %d failures"%[checks,failures])
-	quit(int(failures!=0))
+	var world := final_world()
+	var messages: Array = []
+	world.day_events.resident_message.connect(func(id, _name, _text): messages.append(id))
+	for index in 3:
+		var admitted := 0
+		for seed_value in 200:
+			clear_company(world)
+			var probe := RandomNumberGenerator.new(); probe.seed = seed_value
+			var allowed: bool = probe.randf() < 0.5
+			if allowed: probe.randf()
+			world.day_events.rng.seed = seed_value
+			var before: int = messages.size()
+			tagged_contact(world, FINAL_CASES[index][0], FINAL_CASES[index][1], ["EATING"], ["EATING"])
+			check(messages.size() == before + int(allowed) and world.day_events.rng.state == probe.state, "Exactly one50% admission and one weighted selection; no consequence rolls")
+			for person in world.residents.slice(0,2): check(not person.moodlets.get_entry("pleasant_company").is_empty() == (allowed and index != 1), "Paired company is deterministic after selection and absent otherwise")
+			admitted += int(allowed)
+		check(absf(float(admitted) / 200 - 0.5) < 0.1, "Fixed-seed admission agrees with the shared fifty-percent gate")
+		print("WORK_MEAL_NATIVE_GATE ", FINAL_IDS[index], " admitted=", admitted, "/200; selected effects guaranteed")
+	world.free(); await process_frame
+	print("WORK/MEAL admission: %d checks, %d failures" % [checks, failures])
+	quit(int(failures != 0))

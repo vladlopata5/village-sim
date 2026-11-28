@@ -9,10 +9,6 @@ const SPEAKERS := ["actor","actor","other","other","actor","other","actor","acto
 const Goods = preload("res://scripts/resource_type.gd").Type
 const Professions = preload("res://scripts/resident_profession.gd").Type
 
-func legacy_combinations(_context_index: int) -> Array:
-	# All ten simple chat-only definitions now belong to DayEventProcessor.
-	return [0, 1, 2, 8] # Only the four memory-bearing combinations remain in each old context.
-
 func story_id(context_index: int, combination: int) -> String:
 	return PREFIXES[context_index]+SUFFIXES[context_index][combination]
 
@@ -29,137 +25,25 @@ func fire_story(f: Dictionary, context_index: int, tags_a: Array=["EATING","VISI
 	check(result!=null,"Active real pair publishes one confirmed social fact")
 	return f.service.replay(result.confirmed_context().occurrence_id) if result!=null else {"status":"invalid_fixture"}
 
-func owners_for(combination: int) -> Array:
-	return ["actor","other"] if combination in [0,8] else []
-
 func _run() -> void:
-	catalog_and_scope()
-	outcomes_and_replay()
-	atomic_records()
-	competition_with_existing()
-	await live_work()
-	await live_meal()
-	print("WORK/MEAL events: %d checks, %d failures"%[checks,failures])
-	quit(int(failures!=0))
-
-func catalog_and_scope() -> void:
-	var service:=Service.new(preload("res://scripts/settlement_chronicle.gd").new())
-	var definitions: Array=service.catalog.definitions_for("social.resolved")
-	check(definitions.filter(func(d):return d.id.begins_with(PREFIXES[0]) or d.id.begins_with(PREFIXES[1])).size()==18,"Exactly nine definitions per context are loaded by the production service")
-	check(service.selector._chances["social.resolved"]==.5,"The production gate remains 50 percent")
-	service.free()
-	var new_definitions: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
+	var raw: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
+	check(raw.size() == 18 and raw.all(func(d): return not d.enabled), "All eighteen WORK/MEAL definitions remain in archive and cannot execute")
 	for context_index in 2:
-		for combination in legacy_combinations(context_index):
-			var matrix_fixture:=fixture()
-			matrix_fixture.social.rng.rolls=REACTIONS[combination].duplicate()
-			check(matrix_fixture.service.catalog.load_data({"definitions":new_definitions},matrix_fixture.service.facts),"The entire new catalog validates together")
-			check(fire_story(matrix_fixture,context_index).definition_id==story_id(context_index,combination),"Each ordered reaction pair matches its unique WORK or MEAL story")
-			check(matrix_fixture.service.selector.run(matrix_fixture.service.last_occurrence()).eligible==[story_id(context_index,combination)],"No two new stories overlap on one context/reaction combination")
-			cleanup(matrix_fixture)
-	for context_index in 2:
-		for combination in legacy_combinations(context_index):
-			var f:=story(context_index,combination)
-			var definition:=definition_for(f,story_id(context_index,combination))
-			check(definition.weight==1 and not definition.has("cooldown") and not definition.has("limits"),"One ordinary ticket; no new cooldown or frequency limits")
-			check(definition.params.chat_text.size()==5 and definition.text.chronicle.size()==5,"Five chat and five chronicle variants")
-			check(definition.effects.size()==1 and definition.effects[0].op=="chat.say" and definition.effects[0].owner.role==SPEAKERS[combination] and definition.effects[0].chance==1,"One resident's first-person message, with the incident's actual perspective")
-			check(definition.params.get("memory_text",[]).size()==0,"Memory-only text parameters have been removed")
-			cleanup(f)
-			for other_context in SocialResult.Context.values():
-				if other_context==(SocialResult.Context.WORK if context_index==0 else SocialResult.Context.MEAL):continue
-				f=story(context_index,combination)
-				var result: RefCounted=f.social.resolve(f.a,f.b,other_context,["EATING"],["EATING"])
-				check(f.service.replay(result.confirmed_context().occurrence_id).status=="no_match" and f.service.chronicle.size()==0,"Context mismatch has no event, chat or chronicle")
-				cleanup(f)
-			f=story(context_index,combination)
-			f.social.rng.rolls=REACTIONS[(combination+1)%9].duplicate()
-			check(fire_story(f,context_index).status=="no_match","Another ordered reaction combination cannot select this story")
-			cleanup(f)
-	# Neither an eating worker nor a non-eating visitor is sufficient by itself.
-	for side in 2:
-		for combination in legacy_combinations(1):
-			var f:=story(1,combination)
-			var a: Array=["EATING","VISITOR"] if side==1 else ["WORKING","WORKER"]
-			var b: Array=["EATING","VISITOR"] if side==0 else ["TALKING","VISITOR"]
-			check(fire_story(f,1,a,b).status=="no_match" and f.service.chronicle.size()==0,"New MEAL stories require both original EATING tags, not just presence in the building")
-			cleanup(f)
-	# WORK explicitly permits worker + visitor, rather than assuming colleagues.
-	for combination in legacy_combinations(0):
-		var f:=story(0,combination)
-		check(fire_story(f,0,["WORKING","WORKER"],["EATING","VISITOR"]).status=="completed","A working actor can meet a non-colleague visitor")
-		cleanup(f)
-
-func outcomes_and_replay() -> void:
-	for context_index in 2:
-		for combination in legacy_combinations(context_index):
-			var owners := owners_for(combination)
-			for mask in (1 << owners.size()):
+		for combination in 9:
+			for eating in [false, true]:
 				var f := story(context_index, combination)
-				var rolls: Array = [0.0]
-				for index in owners.size(): rolls.append(.499999 if mask & (1 << index) else .5)
-				f.service.executor.rng.values = rolls
 				var messages: Array = []
 				f.service.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
-				var result := fire_story(f, context_index)
-				check(result.status == "completed" and f.service.chronicle.size() == 1 and messages.size() == 1, "Every outcome keeps mandatory chat and chronicle")
-				var speaker: RefCounted = f.a if SPEAKERS[combination] == "actor" else f.b
-				check(messages[0][0] == speaker.id and messages[0][1] == speaker.resident_name, "Original chat author is retained")
-				for side in 2:
-					var person: RefCounted = f.a if side == 0 else f.b
-					var target: RefCounted = f.b if side == 0 else f.a
-					var present: bool = combination in [0, 8] and bool(mask & (1 << side))
-					check(person.moodlets.size() == int(present), "Independent 50-percent moodlets are retained without memories")
-					if present:
-						var entry: Dictionary = person.moodlets.find()[0]
-						check(entry.type == ("pleasant_company" if combination == 0 else "irritation") and entry.target.id == target.id and entry.expires_at_minute == 755 and entry.modifiers == [{"channel":"mood.offset", "value":10.0 if combination == 0 else -10.0}], "Original moodlet owner, target, duration and value remain exact")
-					var reaction: int = REACTIONS[combination][side]
-					check(person.get_opinion(target.id) == (-1 if reaction == 0 else 1 if reaction == 100 else 0), "Only the ordinary directed social reaction changes opinion")
-				var before: Array = [f.a.moodlets.find(), f.b.moodlets.find(), f.service.chronicle.entries()]
+				var tags: Array = ["EATING", "VISITOR"] if eating else ["WORKING"]
+				var result := fire_story(f, context_index, tags, tags)
+				check(result.status == "no_match" and f.service.completed_events().is_empty() and messages.is_empty() and f.service.chronicle.size() == 0, "Even matching production reactions and confirmed tags cannot execute an archived story")
+				check(f.a.moodlets.size() + f.b.moodlets.size() == 0 and f.a.get_opinion(f.b.id) == (-1 if REACTIONS[combination][0] == 0 else 1 if REACTIONS[combination][0] == 100 else 0), "Only ordinary directed reactions remain, without archived moodlets or bonuses")
 				var draws: int = f.service.executor.rng.draws
-				f.clock.total_minutes += 10; f.service.replay(f.service.last_occurrence().occurrence_id)
-				check(f.service.executor.rng.draws == draws and messages.size() == 1 and before == [f.a.moodlets.find(), f.b.moodlets.find(), f.service.chronicle.entries()], "Replay does not repeat any remaining consequence")
+				f.service.replay(f.service.last_occurrence().occurrence_id)
+				check(f.service.executor.rng.draws == draws and messages.is_empty(), "Duplicate receipt cannot revive an archived definition")
 				cleanup(f)
-
-func atomic_records() -> void:
-	for context_index in 2:
-		for combination in [0,8]:
-			for late in [false,true]:
-				var failed_fixture:=story(context_index,combination)
-				var refusing:=RejectingStore.new("b");refusing.reject_after=1 if late else 0;failed_fixture.b.moodlets=refusing
-				var notices: Array=[];var messages: Array=[]
-				for store in [failed_fixture.a.moodlets,failed_fixture.b.moodlets]:store.changed.connect(func(id):notices.append(id))
-				failed_fixture.service.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
-				check(fire_story(failed_fixture,context_index).status=="prepare_failed" and notices.is_empty() and messages.is_empty() and failed_fixture.service.chronicle.size()==0,"Early/late store refusal prevents chat, world history and every private effect")
-				check(failed_fixture.a.moodlets.size()+failed_fixture.b.moodlets.size()==0,"A failed paired moodlet never leaves an orphan memory on either side")
-				cleanup(failed_fixture)
-			var f:=story(context_index,combination)
-			var observations: Array=[]
-			f.a.moodlets.changed.connect(func(_id):
-				observations.append([f.a.moodlets.size(),f.b.moodlets.size(),f.service.chronicle.size(),f.service.completed_events().size()]))
-			check(fire_story(f,context_index).status=="completed" and observations==[[1,1,1,1]],"Callbacks observe the entire transaction, including both sides")
-			var first_minute: int=f.clock.total_minutes
-			f.clock.total_minutes+=1
-			f.service.executor.rng=SequenceRng.new()
-			check(fire_story(f,context_index).status=="completed" and f.service.chronicle.size()==2 and f.a.moodlets.size()==1 and f.a.moodlets.find()[0].expires_at_minute==first_minute+121,"Distinct new fact has no cooldown and refreshes the existing singleton")
-			cleanup(f)
-
-func competition_with_existing() -> void:
-	for context_index in 2:
-		var f:=fixture()
-		f.social.rng.rolls=[100,100]
-		f.rng.value=0
-		var result:=fire_story(f,context_index,["EATING","VISITOR"],["EATING","VISITOR"])
-		var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
-		var expected: Array=["social.warm_sympathy",story_id(context_index,0)]
-		expected.sort()
-		check(selection.eligible==expected,"The new weight-one story competes with the unchanged old weight-one sympathy")
-		check(result.definition_id==expected[0] and f.service.completed_events().size()==1,"Low weighted draw chooses the first stable ticket, not a second followup")
-		cleanup(f)
-		f=fixture();f.social.rng.rolls=[100,100];f.rng.value=1.0
-		result=fire_story(f,context_index)
-		check(result.definition_id==expected[-1] and f.service.completed_events().size()==1,"High weighted draw chooses the other equal-weight ticket once")
-		cleanup(f)
+	print("Archived WORK/MEAL: %d checks, %d failures" % [checks, failures])
+	quit(int(failures != 0))
 
 func live_scene() -> Node:
 	var scene=load("res://scenes/main_3d.tscn").instantiate()
@@ -185,53 +69,3 @@ func arrive(actor: Node) -> void:
 	for step in range(12000):
 		if not actor.view.movement.is_moving() or actor.view._waiting:break
 		actor.view._physics_process(.05)
-
-func live_social_count(scene: Node) -> int:
-	return scene.game_events.completed_events().values().filter(func(event):return event.definition_id.begins_with("social.")).size()
-
-func enable_live(scene: Node, id: String) -> void:
-	var definition: Dictionary=scene.game_events.catalog.definitions_for("social.resolved").filter(func(d):return d.id==id)[0]
-	check(scene.game_events.catalog.load_data({"definitions":[definition]},scene.game_events.facts),"Real scene uses the production JSON definition")
-	scene.game_events.selector.set_chance("social.resolved",1)
-	scene.game_events.selector.rng=CountingRng.new();scene.game_events.executor.rng=SequenceRng.new()
-	scene.social_contacts.operation_rng=CountingRng.new();scene.social_contacts.participant_rng=CountingRng.new()
-	scene.social_events.enabled=true;scene.social_events.rng=SocialRng.new();scene.social_events.rng.rolls=[100,100]
-
-func live_work() -> void:
-	var scene:=live_scene()
-	var worker: Node=scene.resident_runtimes[0];var visitor: Node=scene.resident_runtimes[1]
-	visitor.data.hunger=80
-	check(visitor.needs.try_eat(8000),"Visitor starts a real reserved meal")
-	arrive(visitor)
-	check(visitor.data.activity==Activity.Type.EATING,"Visitor eats at a separate allowed dining place")
-	scene.kitchen_data.resources.add(Goods.MUSHROOM,1)
-	check(scene.kitchen_data.consumable_receivers[&"fuel"].reserve_in(Goods.LOG,1) and scene.kitchen_data.consumable_receivers[&"fuel"].add_reserved(Goods.LOG,1),"Real fuel receiver supplies the normal recipe")
-	check(scene.player_control.assign_workplace(worker.data.id,scene.kitchen_data.id,Professions.COOK),"Native assignment makes one cook, not a fictional WORKING state")
-	enable_live(scene,story_id(0,0))
-	check(worker.recipe_work.request_work(),"Normal recipe controller accepts and reserves a real batch")
-	arrive(worker)
-	check(worker.recipe_work.phase==worker.recipe_work.Phase.WORKING and live_social_count(scene)==0,"Cook starts normally; a diner at another building is not a WORK partner")
-	check(visitor.needs.meal_location_id()==&"meal_dining" and worker.recipe_work.batch.progress==0,"Food source does not create fictional shared social presence")
-
-	scene.game_time.debug_skip_minutes(30)
-	check(scene.kitchen_data.resources.get_amount(Goods.FRIED_MUSHROOM)==2 and worker.data.get_skill_xp(Skill.Type.COOKING)==4 and worker.data.get_skill_xp(Skill.Type.CRAFTING)==0,"Ordinary 30-minute production and existing XP complete unchanged")
-	scene.free();await process_frame
-
-func live_meal() -> void:
-	var scene:=live_scene()
-	var first: Node=scene.resident_runtimes[0];var second: Node=scene.resident_runtimes[1]
-	for actor in [first,second]:actor.data.hunger=80
-	check(first.needs.try_eat(8000),"First diner reserves a normal meal")
-	arrive(first)
-	enable_live(scene,story_id(1,0))
-	var chronicle_before: int=scene.game_events.chronicle.size()
-	var messages_before: int=scene.social_feed.messages.size()
-	check(second.needs.try_eat(8000),"Second diner reserves a separate actual meal")
-	arrive(second)
-	check(first.data.activity==Activity.Type.EATING and second.data.activity==Activity.Type.EATING and live_social_count(scene)==1,"The actual eating hook selects one new MEAL story for two real diners")
-	check(scene.kitchen_data.resources.get_amount(Goods.FOOD)==2 and first.needs._minutes_left==30 and second.needs._minutes_left==30,"Only two real meal purchases; event does not transfer food or shorten eating")
-	check(scene.game_events.chronicle.size()==chronicle_before+1 and scene.social_feed.messages.size()==messages_before+1,"The live scene displays one chronicle and one resident message")
-	# Real runtime already connects need recovery before meal completion.
-	scene.game_time.debug_skip_minutes(30)
-	check(first.data.hunger==20 and second.data.hunger==20 and scene.kitchen_data.resources.get_amount(Goods.FOOD)==2,"Both ordinary meals finish without narrative resource changes")
-	scene.free();await process_frame

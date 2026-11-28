@@ -2,8 +2,6 @@ extends "res://tests/test_work_meal_events.gd"
 
 func _run() -> void:
 	all_gender_forms()
-	live_text_choices()
-	invalid_text_rejects_everything()
 	grammar_witnesses()
 	corrected_sentence_cases()
 	print("WORK/MEAL texts: %d checks, %d failures"%[checks,failures])
@@ -35,49 +33,6 @@ func all_gender_forms() -> void:
 					check(rendered.ok and not rendered.text.is_empty() and not "{" in rendered.text and not " с со " in rendered.text,"Each variant renders with every participant gender and actual local perspective")
 					if genders==1:print("WORK_MEAL_EXAMPLE ",JSON.stringify({"id":definition.id,"channel":channel[0],"text":rendered.text}))
 	check(total==180,"Exactly the original 90 chat and 90 chronicle variants remain")
-
-func live_text_choices() -> void:
-	for context_index in 2:
-		for combination in legacy_combinations(context_index):
-			var chats: Array=[];var chronicles: Array=[]
-			for variant in 5:
-				var f:=story(context_index,combination)
-				var owners:=owners_for(combination)
-				var rolls: Array=[0.0]
-				for owner in owners:rolls.append(0.0)
-				rolls.append((variant+.1)/5.0)
-
-				rolls.append(((variant+4)%5+.1)/5.0)
-				f.service.executor.rng.values=rolls
-				var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
-				check(fire_story(f,context_index).status=="completed","Every variant commits through the real executor")
-				var definition:=definition_for(f,story_id(context_index,combination))
-				var speaker: RefCounted=f.a if SPEAKERS[combination]=="actor" else f.b
-				var partner: RefCounted=f.b if speaker==f.a else f.a
-				check(messages==[Renderer.render(definition.params.chat_text[variant],{"speaker":speaker.event_text_projection(),"partner":partner.event_text_projection()}).text],"Chat uses its independent selected variant and actual speaker")
-				var history: String=f.service.chronicle.entries()[0].text
-				check(history==Renderer.render(definition.text.chronicle[(variant+4)%5],{"actor":f.a.event_text_projection(),"other":f.b.event_text_projection()}).text,"Chronicle selects independently from chat")
-				chats.append(messages[0]);chronicles.append(history)
-
-				check(f.service.executor.rng.draws==rolls.size(),"Variant selection consumes exactly the existing consequence/text draws")
-				cleanup(f)
-			check(distinct(chats)==5 and distinct(chronicles)==5,"All five real variants appear in every applicable channel")
-
-func distinct(values: Array) -> int:
-	var unique := {}
-	for value in values:unique[value]=true
-	return unique.size()
-
-func invalid_text_rejects_everything() -> void:
-	var f:=story(0,0)
-	var definition:=definition_for(f,story_id(0,0))
-	definition.params.chat_text[4]="{partner.name:unknown_case}"
-	check(not f.service.catalog.load_data({"definitions":[definition]},f.service.facts),"Even an unselected invalid alternative is rejected by catalog validation")
-	# Bypass loading only to test the executor's independent preparation boundary.
-	f.service.catalog._by_trigger["social.resolved"]=[definition]
-	var messages: Array=[];f.service.resident_message.connect(func(_id,_name,text):messages.append(text))
-	check(fire_story(f,0).status!="completed" and messages.is_empty() and f.service.chronicle.size()==0 and f.a.moodlets.size()+f.b.moodlets.size()==0,"Invalid unused wording cannot partially apply an event")
-	cleanup(f)
 
 func corrected_sentence_cases() -> void:
 	# These expected cases and agreement forms are written independently of the

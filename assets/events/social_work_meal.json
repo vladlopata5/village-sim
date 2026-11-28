@@ -5,7 +5,7 @@
       "schema_version": 1,
       "id": "social.work_pleasant_encounter",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -158,7 +158,7 @@
       "schema_version": 1,
       "id": "social.work_kind_word",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -249,7 +249,7 @@
       "schema_version": 1,
       "id": "social.work_failed_praise",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -795,7 +795,7 @@
       "schema_version": 1,
       "id": "social.work_argument",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -948,7 +948,7 @@
       "schema_version": 1,
       "id": "social.meal_pleasant_company",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1133,7 +1133,7 @@
       "schema_version": 1,
       "id": "social.meal_treat",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1256,7 +1256,7 @@
       "schema_version": 1,
       "id": "social.meal_persistent_host",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {
@@ -1994,7 +1994,7 @@
       "schema_version": 1,
       "id": "social.meal_last_piece",
       "revision": 1,
-      "enabled": true,
+      "enabled": false,
       "trigger": "social.resolved",
       "main_role": "actor",
       "roles": {

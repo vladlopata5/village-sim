@@ -24,7 +24,7 @@ func backgrounds() -> Array:
 func catalog_contract() -> void:
 	var definitions := backgrounds()
 	var archive: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/social_work_meal.json")).definitions
-	check(definitions.size() == 12 and definitions[0].id == BUSINESS, "Twelve backgrounds retain the original business definition")
+	check(definitions.size() == 15 and definitions[0].id == BUSINESS, "Fifteen backgrounds retain the original business definition")
 	for index in SIMPLE_IDS.size():
 		var id: String = SIMPLE_IDS[index]
 		var old: Dictionary = archive.filter(func(d): return d.id == id)[0]
@@ -37,15 +37,15 @@ func catalog_contract() -> void:
 		check(current.chat.text == expected_text, "Existing wording keeps its perspective; in-the-way is a subjective complaint, without a blocked path")
 		check(preload("res://scripts/day_event_processor.gd").valid_definition(current), "Production definition uses the unchanged processor schema")
 		check(current.conditions.size() == (5 if id.begins_with("social.meal_") else 3), "MEAL adds only the two original EATING checks")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 4, "Four remaining WORK definitions are unchanged and enabled")
-	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 4, "Four remaining MEAL definitions are unchanged and enabled")
+	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.work_")).size() == 0, "All WORK definitions are archived")
+	check(archive.filter(func(d): return d.enabled and d.id.begins_with("social.meal_")).size() == 0, "All MEAL definitions are archived")
 	var legacy := Service.new(preload("res://scripts/settlement_chronicle.gd").new())
 	check(legacy.catalog.definition_count == 49, "All archived definitions remain loaded")
 	var active_count := 0
 	for bucket in legacy.catalog._by_trigger.values():
 		for definition in bucket:
 			if definition.enabled: active_count += 1
-	check(active_count == 20, "Exactly 20 old EventEngine definitions remain active")
+	check(active_count == 12, "Exactly 12 old EventEngine definitions remain active")
 	legacy.free()
 
 func tagged_contact(world: Node, context: int, rolls: Array, tags_a: Array, tags_b: Array) -> RefCounted:
@@ -65,6 +65,7 @@ func expected_background(context: int, rolls: Array, tags_a: Array, tags_b: Arra
 
 func production_matrix() -> void:
 	var world := prepare_main()
+	world._day_background = backgrounds().filter(func(d): return d.id == BUSINESS or d.id in SIMPLE_IDS) # This matrix covers the original ten chat-only definitions.
 	var history: RefCounted = world.game_events.chronicle
 	var history_before: Array = history.entries()
 	world.game_events.free(); world.game_events = null

@@ -26,8 +26,8 @@ func inventory() -> void:
 				disabled.append(definition.id)
 				if definition.id in DISABLED_TRANSITIONS:check(has_link_effect(definition),"Archived level transition remains explicit")
 	disabled.sort()
-	var expected: Array=DISABLED_TRANSITIONS+["personal.construction_finished","building.open.farm","building.open.sawmill","building.open.pottery_workshop","building.open.stonemason_workshop","building.open.windmill","building.open.shepherd_hut","building.open.weaver_workshop","building.open.tailor_workshop","social.rough_conversation","social.old_grudge","social.work_business_chat","social.work_useful_hint","social.work_extra_questions","social.work_ill_timed_joke","social.work_in_the_way","social.meal_funny_story","social.meal_quiet_lunch","social.meal_awkward_question","social.meal_failed_joke","social.meal_bad_manners"];expected.sort()
-	check(disabled==expected and active==20 and f.service.catalog.definition_count==49,"All twenty-nine archived definitions remain disabled; twenty remain active")
+	var expected: Array=DISABLED_TRANSITIONS+["social.work_pleasant_encounter","social.work_kind_word","social.work_failed_praise","social.work_argument","social.meal_pleasant_company","social.meal_treat","social.meal_persistent_host","social.meal_last_piece","personal.construction_finished","building.open.farm","building.open.sawmill","building.open.pottery_workshop","building.open.stonemason_workshop","building.open.windmill","building.open.shepherd_hut","building.open.weaver_workshop","building.open.tailor_workshop","social.rough_conversation","social.old_grudge","social.work_business_chat","social.work_useful_hint","social.work_extra_questions","social.work_ill_timed_joke","social.work_in_the_way","social.meal_funny_story","social.meal_quiet_lunch","social.meal_awkward_question","social.meal_failed_joke","social.meal_bad_manners"];expected.sort()
+	check(disabled==expected and active==12 and f.service.catalog.definition_count==49,"All thirty-seven archived definitions remain disabled; twelve remain active")
 	cleanup(f)
 
 func seed_link(f: Dictionary, level: int) -> void:

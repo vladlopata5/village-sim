@@ -24,7 +24,7 @@ func anger_definitions() -> Array:
 
 func anger_contract() -> void:
 	var definitions := anger_definitions()
-	check(backgrounds().size() == 12 and definitions.size() == 2, "Two mirrors extend the existing ten backgrounds")
+	check(backgrounds().size() == 15 and definitions.size() == 2, "Two unchanged anger mirrors coexist with thirteen other backgrounds")
 	for index in 2:
 		var definition: Dictionary = definitions[index]
 		var role: String = "actor" if index == 0 else "other"

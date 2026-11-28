@@ -37,11 +37,11 @@ func conditions_and_competition() -> void:
 				var result:=fire(f,context);var selection: Dictionary=f.service.selector.run(f.service.last_occurrence())
 				var expected: Array=[]
 				if context!=SocialResult.Context.WORK:expected.append(ID)
-				else:expected.append("social.work_argument")
 				expected.sort()
 				check(selection.eligible==expected,"Exact full-catalog competition excludes the retired quarrel and preserves WORK rules")
 				check(context!=SocialResult.Context.WORK or ID not in selection.eligible,"The original bad conversation remains unavailable in WORK")
-				check(result.definition_id==expected[mini(int(roll*expected.size()),expected.size()-1)] and f.service.completed_events().size()==1,"One equal-weight selection, never two events for one fact")
+				if expected.is_empty(): check(result.status=="no_match" and f.service.completed_events().is_empty(),"Archived WORK argument cannot provide a remaining old negative-negative ticket")
+				else: check(result.definition_id==ID and f.service.completed_events().size()==1,"The unchanged bad conversation remains the only old negative-negative ticket here")
 				cleanup(f)
 
 func outcomes() -> void:
