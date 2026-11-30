@@ -65,6 +65,7 @@ func run() -> void:
 	probabilities()
 	discussion_chain()
 	cancellation()
+	eviction_during_reply_delivery()
 	await frame_delivery()
 	benchmark(30)
 	benchmark(100)
@@ -210,6 +211,23 @@ func cancellation() -> void:
 		check(not f.chat._pending_replies.has(pending), "Cancel immediately when pending parent/respondent unavailable: " + reason)
 		check(f.chat._last_publication == 0.0, "Cancellation cannot affect chat activity")
 		f.feed.free()
+
+func eviction_during_reply_delivery() -> void:
+	var f := fixture(10)
+	var oldest: Label = f.feed.add_message("Oldest parent")
+	f.feed.add_message("First filler")
+	f.feed.add_message("Second filler")
+	var newest: Label = f.feed.add_message("Newest parent")
+	var older_discussion: Dictionary = {"count": 1, "root_id": oldest.get_instance_id(), "topic": "Old"}
+	var newer_discussion: Dictionary = {"count": 5, "root_id": newest.get_instance_id(), "topic": "New"}
+	f.chat._pending_replies.append(handle(f.feed, oldest).merged({"due": 12.0, "author": {},
+		"kind": "mayor", "responder": Result.resident(f.people[0], "actor"), "discussion": older_discussion}))
+	f.chat._pending_replies.append(handle(f.feed, newest).merged({"due": 4.0, "author": {},
+		"kind": "mayor", "responder": Result.resident(f.people[1], "actor"), "discussion": newer_discussion}))
+	f.chat.advance(4.0)
+	check(f.feed.messages.back().text.begins_with("Ответ") and not f.feed.has_message(oldest), "Publishing a due reply evicts the oldest parent")
+	check(f.chat._pending_replies.is_empty() and older_discussion.count == 0, "Evicted parent's already visited pending reply and reservation are cleared in the same frame")
+	f.feed.free()
 
 func frame_delivery() -> void:
 	var f := fixture(20)

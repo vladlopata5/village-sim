@@ -223,6 +223,12 @@ func _deliver(text: String, context: Dictionary, discussion: Dictionary = {}, re
 		_last_publication=_elapsed
 		_schedule_thought()
 		_pending_reactions=_pending_reactions.filter(_message_alive)
+		# Publishing may evict a parent whose reply was already visited this frame.
+		for index in range(_pending_replies.size() - 1, -1, -1):
+			var pending: Dictionary = _pending_replies[index]
+			if not _message_alive(pending):
+				pending.discussion.count -= 1
+				_pending_replies.remove_at(index)
 		if is_instance_valid(feed) and delivered is Label and is_instance_valid(delivered) and feed.has_message(delivered):
 			var handle := {"feed": weakref(feed), "message": weakref(delivered)}
 			if not plan.is_empty():
