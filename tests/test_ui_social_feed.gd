@@ -31,7 +31,7 @@ func run() -> void:
 	var before: Array=received.duplicate()
 	world.social_feed._show_latest()
 	check(received==before,"Rendering cannot generate additional social messages")
-	check(world.social_feed._column.get_child(0).text==world.social_feed.messages.back().text,"Latest actual message remains at top")
+	check(world.social_feed._column.get_child(0).get_child(0).text==world.social_feed.messages.back().text,"Latest actual message remains at top")
 	var game_minute: int=world.game_time.total_minutes
 	paused=true
 	await create_timer(12.15,true).timeout

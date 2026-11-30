@@ -78,6 +78,9 @@ var _elapsed := 0.0 # Monotonic, unpaused real seconds; never game minutes.
 var _last_publication := -INF
 var _next_thought := -1.0
 var _publishing := 0
+var _pending_reactions: Array=[] # Only already-published UI handles/counts/deadlines.
+var _updating_reactions := false
+const Choice = preload("res://scripts/weighted_choice.gd")
 const REACTIONS := {"POSITIVE":"+","NEUTRAL":"0","NEGATIVE":"−"}
 var _feed: WeakRef
 
@@ -122,13 +125,19 @@ func _sync_clock() -> void:
 func _on_frame() -> void:
 	_sync_clock()
 	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
-	if tree!=null and not tree.paused: _try_thought()
+	if tree!=null:
+		_update_reactions(tree.paused)
+		if not tree.paused: _try_thought()
 
 # Deterministic real-time entry point for focused tests, with no SceneTree clock.
 func advance(real_seconds: float, paused: bool = false) -> void:
 	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
-	if paused or (tree!=null and tree.paused) or not is_finite(real_seconds) or real_seconds<=0.0: return
+	if paused or (tree!=null and tree.paused):
+		_update_reactions(true) # Expired messages are pruned even while delays are frozen.
+		return
+	if not is_finite(real_seconds) or real_seconds<=0.0: return
 	_elapsed+=real_seconds
+	_update_reactions(false)
 	_try_thought()
 
 func _schedule_thought() -> void:
@@ -155,7 +164,8 @@ func _try_thought() -> void:
 		_schedule_thought()
 		return
 	var text: String="Повседневная мысль; %s; настроение %d; деятельность %s." % [person.resident_name,mood,Activity.Type.keys()[person.activity]]
-	if not _deliver(text): _schedule_thought() # No per-frame retries if UI is absent.
+	var context: Dictionary={"source":"thought","participants":[Result.resident(person,"actor")],"context":{"mood":mood}}
+	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
 
 func _background(context: Dictionary) -> bool:
 	return context.get("source")=="background" and context.get("definition_id") not in SYSTEM_EVENTS
@@ -183,20 +193,27 @@ func publish(context: Dictionary,receipt: Result = null) -> bool:
 	_sync_clock()
 	# Dropped receipts stay consumed. Story/system/player sources bypass this gate.
 	if _background(context) and (_publishing>0 or _elapsed-_last_publication<maxf(0.0,background_interval_seconds)): return false
-	return _deliver(format_context(context))
+	return _deliver(format_context(context),context)
 
-func _deliver(text: String) -> bool:
+func _deliver(text: String, context: Dictionary = {}) -> bool:
 	if text.is_empty(): return false
 	var feed: Object = _feed.get_ref() if _feed != null else null
 	if not is_instance_valid(feed) or not feed.has_method("add_message"): return false
 	if feed is Node and (feed.is_queued_for_deletion() or not feed.is_inside_tree() or not feed.is_node_ready()): return false
 	_publishing+=1
+	var plan: Dictionary={}
+	var created_at:=_elapsed
+	if feed.has_method("set_reactions") and feed.has_method("has_message"):
+		plan=_reaction_plan(context) # Snapshot population/context before UI callbacks.
 	var delivered: Variant = feed.call("add_message", text)
 	_publishing-=1
 	var successful: bool = delivered if delivered is bool else true
 	if successful:
 		_last_publication=_elapsed
 		_schedule_thought()
+		_pending_reactions=_pending_reactions.filter(_reaction_alive)
+		if not plan.is_empty() and delivered is Label and feed.has_message(delivered):
+			_pending_reactions.append({"feed":weakref(feed),"message":weakref(delivered),"counts":plan.counts,"due":created_at+plan.delay})
 	return successful
 
 func format_context(context: Dictionary) -> String:
@@ -244,3 +261,66 @@ func _format_result(packet: Dictionary) -> String:
 func _building_name(category: Variant) -> String:
 	if not Data.integer(category) or int(category) not in BuildingType.Type.values(): return ""
 	return BuildingDefinition.for_type(int(category)).display_name
+
+func _reaction_kind(context: Dictionary) -> String:
+	if context.get("result_type")=="building.placed": return "mayor"
+	if context.get("source")=="thought": return "thought"
+	if context.get("source")=="story": return "story"
+	return "background" if _background(context) else "system"
+
+func _reaction_emotion(context: Dictionary) -> String:
+	if _reaction_kind(context)=="mayor": return "mayor"
+	if context.get("result_type") in ["building.unlocked","skill.raised"]: return "positive"
+	if context.get("result_type")=="shepherd.status": return "negative"
+	var details: Dictionary=context.get("context",{})
+	if context.get("source")=="thought":
+		if details.get("mood",50.0)<Balance.CHAT_REACTION_MOOD_LOW: return "negative"
+		if details.get("mood",50.0)>=Balance.CHAT_REACTION_MOOD_HIGH: return "positive"
+	if details.get("reaction_1")=="POSITIVE" and details.get("reaction_2")=="POSITIVE": return "positive"
+	if details.get("reaction_1")=="NEGATIVE" and details.get("reaction_2")=="NEGATIVE": return "negative"
+	return "neutral"
+
+func _reaction_plan(context: Dictionary) -> Dictionary:
+	var registry: RefCounted=_registry.get_ref() if _registry!=null else null
+	if registry==null: return {}
+	var kind:=_reaction_kind(context)
+	var actor: Dictionary={}
+	if kind!="mayor":
+		for participant in context.get("participants",[]):
+			if participant.get("role")=="actor": actor=participant;break
+	var population:=0
+	var awake:=0
+	for person in registry.get_residents():
+		if not registry.is_resident_active(person): continue
+		population+=1
+		if person.activity==Activity.Type.SLEEPING: continue
+		if actor.get("id")==String(person.id) and actor.get("instance")==person.get_instance_id(): continue
+		awake+=1
+	var limits: Array=Balance.CHAT_REACTION_PERCENT_RANGES[kind]
+	# Draw from the population range first, then cap by eligible awake residents.
+	var amount:=mini(awake,rng.randi_range(floori(population*float(limits[0])/100.0),floori(population*float(limits[1])/100.0)))
+	if amount<=0: return {} # No delay or pending entry for zero reactions.
+	var weights: Array=Balance.CHAT_REACTION_WEIGHTS[_reaction_emotion(context)]
+	var options: Array=[]
+	for index in weights.size(): options.append({"id":index,"option_weight":weights[index]})
+	var counts: Array=[0,0,0,0,0,0]
+	for index in amount: counts[Choice.pick(options,rng).id]+=1
+	return {"counts":counts,"delay":rng.randf_range(Balance.CHAT_REACTION_DELAY_MIN_SECONDS,Balance.CHAT_REACTION_DELAY_MAX_SECONDS)}
+
+func _reaction_alive(pending: Dictionary) -> bool:
+	var feed: Object=pending.feed.get_ref()
+	var message: Object=pending.message.get_ref()
+	return is_instance_valid(feed) and is_instance_valid(message) and feed.has_message(message)
+
+func _update_reactions(paused: bool) -> void:
+	if _updating_reactions: return
+	_updating_reactions=true
+	var waiting: Array=_pending_reactions
+	_pending_reactions=[]
+	for pending in waiting:
+		if not _reaction_alive(pending): continue
+		if not paused and _elapsed>=pending.due:
+			# Remove before UI callbacks; reactions do not count as a message publication.
+			pending.feed.get_ref().set_reactions(pending.message.get_ref(),pending.counts.duplicate())
+		else: _pending_reactions.append(pending)
+	_updating_reactions=false

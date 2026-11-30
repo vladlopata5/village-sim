@@ -208,6 +208,18 @@ const SOCIAL_EVENT_POSITIVE_DELTA = 1
 const CHAT_BACKGROUND_INTERVAL_SECONDS := 3.0
 const CHAT_THOUGHT_MIN_SECONDS := 15.0
 const CHAT_THOUGHT_MAX_SECONDS := 30.0
+const CHAT_REACTION_SYMBOLS := ["👍","❤️","😂","😒","😢","💩"]
+const CHAT_REACTION_PERCENT_RANGES := {
+	"thought":[0,10],"background":[0,10],"story":[0,50],"mayor":[10,70],"system":[0,30]
+}
+const CHAT_REACTION_WEIGHTS := {
+	"positive":[40,40,15,2,0,3],"neutral":[30,10,30,15,0,15],
+	"negative":[10,5,15,30,30,10],"mayor":[50,20,10,10,0,10]
+}
+const CHAT_REACTION_DELAY_MIN_SECONDS := 2.0
+const CHAT_REACTION_DELAY_MAX_SECONDS := 8.0
+const CHAT_REACTION_MOOD_LOW := 25.0
+const CHAT_REACTION_MOOD_HIGH := 75.0
 const SOCIAL_FEED_MAX_MESSAGES = 4
 const SOCIAL_FEED_LIFETIME_SECONDS = 12.0
 

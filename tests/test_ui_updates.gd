@@ -147,14 +147,14 @@ func run() -> void:
 	var feed=world.social_feed
 	for index in range(10): feed.add_message("Сообщение %d" % index)
 	await settle()
-	check(feed.messages.size()==4 and feed._column.get_child(0).text=="Сообщение 9" and feed.messages[0].text=="Сообщение 6","Newest-first display preserves oldest-first eviction and limit")
-	check(feed._column.get_child(0).get_meta("expiry_timer").get_ref() is Timer and feed._column.get_child(0).get_meta("expiry_timer").get_ref().wait_time==12.0,"Existing 12-second real Timer, no second game clock")
+	check(feed.messages.size()==4 and feed._column.get_child(0).get_child(0).text=="Сообщение 9" and feed.messages[0].text=="Сообщение 6","Newest-first display preserves oldest-first eviction and limit")
+	check(feed._column.get_child(0).get_child(0).get_meta("expiry_timer").get_ref() is Timer and feed._column.get_child(0).get_child(0).get_meta("expiry_timer").get_ref().wait_time==12.0,"Existing 12-second real Timer, no second game clock")
 	check(not ui.pointer_blocked(feed.get_global_rect().get_center()),"Passive feed never blocks world pointer")
-	var timer: Timer=feed._column.get_child(0).get_meta("expiry_timer").get_ref()
+	var timer: Timer=feed._column.get_child(0).get_child(0).get_meta("expiry_timer").get_ref()
 	# Accelerate only this test timer after asserting the production lifetime.
 	timer.start(0.05)
 	await create_timer(0.08,true).timeout
-	check(feed.messages.size()==3 and feed._column.get_child(0).text=="Сообщение 8","Real timeout removes its original message")
+	check(feed.messages.size()==3 and feed._column.get_child(0).get_child(0).text=="Сообщение 8","Real timeout removes its original message")
 	world.free()
 	print("E5 UI updates: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
