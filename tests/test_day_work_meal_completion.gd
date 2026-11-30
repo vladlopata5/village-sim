@@ -35,7 +35,7 @@ func clear_company(world: Node) -> void:
 func final_contract() -> void:
 	for index in FINAL_IDS.size():
 		var definition: Dictionary = backgrounds().filter(func(d): return d.id == FINAL_IDS[index])[0]
-		check(preload("res://scripts/day_event_processor.gd").valid_definition(definition) and definition.weight == 1 and definition.chat.speaker == "actor", "Existing schema, unit weights, and the original A speaker")
+		check(preload("res://scripts/day_event_processor.gd").valid_definition(definition) and definition.weight == 1 and not definition.has("chat"), "Existing conditions, unit weights, and no message content")
 		check(definition.conditions.size() == (5 if index == 2 else 3) and definition.effects.size() == (0 if index == 1 else 2), "Only confirmed context/reactions and both EATING tags; exactly the requested effects")
 		for effect in definition.effects:
 			check(effect.op == "moodlet.add" and effect.definition == "pleasant_company" and effect.duration_minutes == 120 and effect.modifiers.size() == 1 and effect.modifiers[0].channel == "mood.offset" and effect.modifiers[0].value == 10 and not effect.has("chance"), "Fixed pleasant_company120 with +10 and no consequence probability")
@@ -52,7 +52,7 @@ func full_catalog_matrix() -> void:
 	var history: Array = world.chronicle.entries()
 	var xp: Array = world.residents.map(func(p): return p._skill_xp.duplicate(true))
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	for genders in 4:
 		for side in 2:
 			world.residents[side].resident_name = ("Анна" if genders & 1 else "Степан") if side == 0 else ("Марина" if genders & 2 else "Иван")
@@ -72,9 +72,7 @@ func full_catalog_matrix() -> void:
 					check(messages.size() == before + int(not expected.is_empty()) and world.day_events.rng.state == control.state, "Full catalog uses exact ordered reactions, original tags, one admission and at most one weighted choice")
 					if not expected.is_empty():
 						var definition: Dictionary = backgrounds().filter(func(d): return d.id == expected)[0]
-						var speaker: RefCounted = world.residents[0] if definition.chat.speaker == "actor" else world.residents[1]
-						var values: Dictionary = {"actor":world.residents[0].event_text_projection(), "other":world.residents[1].event_text_projection(), "speaker":speaker.event_text_projection()}
-						check(messages.back() == [speaker.id, speaker.resident_name, Renderer.render(definition.chat.text, values).text] and not "{" in messages.back()[2], "Real renderer and the original speaker work in all four gender combinations")
+						check(messages.back()[3].definition_id == definition.id and messages.back()[3].participants.map(func(p):return p.name)==world.residents.slice(0,2).map(func(p):return p.resident_name) and not "{" in messages.back()[2], "Technical context preserves both participants in all four gender combinations")
 					var paired: bool = expected in [FINAL_IDS[0], FINAL_IDS[2]]
 					for side in 2:
 						var person: RefCounted = world.residents[side]
@@ -93,19 +91,14 @@ func full_catalog_matrix() -> void:
 
 func atomic_company() -> void:
 	for index in [0, 2]:
-		for mode in ["early", "late", "depart", "text"]:
+		for mode in ["early", "late", "depart"]:
 			var world := final_world()
-			if mode == "text":
-				world._day_background = backgrounds().duplicate(true)
-				for definition in world._day_background:
-					if definition.id == FINAL_IDS[index]: definition.chat.text = "{actor.missing}"
-			else:
-				var refusing := CompanyStore.new(world.residents[1].id)
-				refusing.reject_after = 1 if mode == "late" else 100 if mode == "depart" else 0
-				if mode == "depart": refusing.callback = func(): world.player_control.unregister_resident(world.residents[0].id, false)
-				world.residents[1].moodlets = refusing; refusing.bind_clock(world.game_time)
+			var refusing := CompanyStore.new(world.residents[1].id)
+			refusing.reject_after = 1 if mode == "late" else 100 if mode == "depart" else 0
+			if mode == "depart": refusing.callback = func(): world.player_control.unregister_resident(world.residents[0].id, false)
+			world.residents[1].moodlets = refusing; refusing.bind_clock(world.game_time)
 			var messages: Array = []; var notices: Array = []
-			world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+			world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 			for person in world.residents.slice(0,2): person.moodlets.changed.connect(func(_id): notices.append("moodlet"))
 			world.day_events.rng.seed = gate_seed(true)
 			var result := tagged_contact(world, FINAL_CASES[index][0], FINAL_CASES[index][1], ["EATING"], ["EATING"])
@@ -117,7 +110,7 @@ func atomic_company() -> void:
 func selection_controls() -> void:
 	var world := final_world()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(_id, _name, text): messages.append(text))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://scripts/chat_controller.gd").new().format_context(context)))
 	for index in 3:
 		clear_company(world); world.day_events.rng.seed = gate_seed(false)
 		tagged_contact(world, FINAL_CASES[index][0], FINAL_CASES[index][1], ["EATING"], ["EATING"])
@@ -127,14 +120,14 @@ func selection_controls() -> void:
 	check(messages.is_empty() and world.residents.slice(0,2).all(func(p): return p.moodlets.get_entry("pleasant_company").is_empty()), "An admitted positive contact with no matching event grants no moodlet")
 	world.social_events.interaction_committed.disconnect(world._on_day_social_committed)
 	var result := tagged_contact(world, SocialResult.Context.WORK, [100,100], ["WORKING"], ["WORKING"])
-	var chat_only: Dictionary = {"id":"test.chat_only_story", "trigger":"social.resolved", "weight":1, "conditions":[], "effects":[], "chat":{"speaker":"actor", "text":"Рад нашей встрече."}}
+	var chat_only: Dictionary = {"id":"test.chat_only_story", "trigger":"social.resolved", "weight":1, "conditions":[], "effects":[]}
 	check(world.day_events.handle(result.confirmed_result(),1.0,[chat_only],backgrounds()).source == "story" and messages.size() == 1 and world.residents.slice(0,2).all(func(p): return p.moodlets.get_entry("pleasant_company").is_empty()), "A different selected story does not inherit background moodlets from positive reactions")
 	world.free(); await process_frame
 
 func story_and_anger() -> void:
 	var world := start_competition()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, _name, text): messages.append([id, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	for context in [SocialResult.Context.WORK, SocialResult.Context.MEAL]:
 		clear_company(world); world.day_events.rng.seed = gate_seed(true)
 		var before: int = messages.size()
@@ -161,12 +154,13 @@ func actual_positive_meal() -> void:
 	world.social_contacts.operation_rng = CountingRng.new(); world.social_contacts.participant_rng = CountingRng.new()
 	world.day_events.rng.seed = gate_seed(true)
 	var messages: Array = []; var facts: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	world.social_events.interaction_committed.connect(func(result): facts.append(result.confirmed_result()))
 	var history: Array = world.chronicle.entries()
 	check(second.needs.try_eat(8000), "Second resident independently obtains food"); arrive(second)
 	check(facts.size() == 1 and first.data.activity == Activity.Type.EATING and second.data.activity == Activity.Type.EATING, "Real operation-start pipeline confirms exactly one contact between actual diners")
 	check(messages.size() == 1 and messages[0][0] == second.data.id and [first.data, second.data].all(func(p): return p.moodlets.is_active("pleasant_company",world.game_time.total_minutes)), "Real MEAL selects the new A-chat and guarantees both company moodlets")
+	check(messages[0][3].context == facts[0].snapshot().context and messages[0][3].source == "background","Real eating operation context and confirmed participant tags reach chat unchanged")
 	check("EATING" in facts[0].snapshot().context.tags_1 and "EATING" in facts[0].snapshot().context.tags_2 and world.chronicle.entries() == history, "Both original EATING tags are retained and no narrative chronicle is added")
 	check(world.kitchen_data.resources.get_amount(Goods.FOOD) == 2 and first.needs._minutes_left == 30 and second.needs._minutes_left == 30, "No food transfer, extra serving or duration change")
 	world.game_time.debug_skip_minutes(30)

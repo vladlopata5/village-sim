@@ -38,6 +38,7 @@ var social_contacts = preload("res://scripts/social_contact_controller.gd").new(
 var social_events = preload("res://scripts/social_event_service.gd").new()
 var story_event_catalog = preload("res://scripts/story_event_catalog.gd").new()
 var story_director = preload("res://scripts/night_story_director.gd").new()
+var chat_controller = preload("res://scripts/chat_controller.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
 var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
@@ -176,7 +177,8 @@ func _on_story_phase_changed(phase: String) -> void:
 
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)
-	day_events.resident_message.connect(social_feed.add_resident_message)
+	chat_controller.setup(social_feed)
+	day_events.event_committed.connect(chat_controller.publish)
 	var parser := JSON.new()
 	if parser.parse(FileAccess.get_file_as_string("res://assets/events/day_background.json")) != OK or not parser.data is Array:
 		push_error("Invalid daytime background definitions")
@@ -192,7 +194,7 @@ func _on_day_social_committed(result: RefCounted) -> void:
 	var fact: RefCounted = result.confirmed_result()
 	if fact != null:
 		var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, stories.definitions, _day_background, stories.guard)
+		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, stories.definitions, _day_background, stories.guard, stories.story)
 
 func _sync_day_skill_sources() -> void:
 	for id in _day_skill_sources.keys():
@@ -216,7 +218,7 @@ func _on_day_skill_raised(_transition: int, _skill: int, _previous: int, _new: i
 	var fact: RefCounted = person.skill_result()
 	if fact == null or not fact.belongs_to(person): return
 	var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	day_events.handle(fact, Balance.SKILL_RAISED_EVENT_CHANCE, stories.definitions, _day_background, stories.guard)
+	day_events.handle(fact, Balance.SKILL_RAISED_EVENT_CHANCE, stories.definitions, _day_background, stories.guard, stories.story)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card

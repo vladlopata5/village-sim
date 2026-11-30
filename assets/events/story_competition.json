@@ -60,11 +60,7 @@
         "owner": "other",
         "target": "actor"
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Мы {other.with} опять выясняли, кто лучше знает своё дело. Кажется, дело осталось при своём мнении."
-    }
+    ]
   },
   {
     "id": "competition.techniques",
@@ -127,11 +123,7 @@
         "owner": "other",
         "target": "actor"
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Мы {other.with} обменялись приёмами. Конкуренция конкуренцией, а полезную мысль скрывать жалко."
-    }
+    ]
   },
   {
     "id": "competition.awkward_actor",
@@ -174,11 +166,7 @@
         "owner": "actor",
         "target": "other"
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Сравнили успехи {other.with}. Почему-то радости от этого не прибавилось."
-    }
+    ]
   },
   {
     "id": "competition.awkward_other",
@@ -221,11 +209,7 @@
         "owner": "other",
         "target": "actor"
       }
-    ],
-    "chat": {
-      "speaker": "other",
-      "text": "Сравнили успехи {actor.with}. Почему-то радости от этого не прибавилось."
-    }
+    ]
   },
   {
     "id": "competition.silent_rivalry",
@@ -247,11 +231,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Мы {other.with} помолчали. Каждый, кажется, мысленно подсчитывал свои успехи."
-    }
+    "effects": []
   },
   {
     "id": "competition.boasting",
@@ -275,10 +255,6 @@
         "owner": "actor",
         "context_from_result": true
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Я {actor.gender:вырос|выросла} в мастерстве. Кто-то сегодня будет догонять!"
-    }
+    ]
   }
 ]

@@ -164,7 +164,7 @@ func event_cycle() -> void:
 	check(a.mood==20 and contexts.size()==3,"Need-derived changes have no story or random gate")
 	var processor:=preload("res://scripts/day_event_processor.gd").new();processor.setup(registry,clock)
 	const Result=preload("res://scripts/confirmed_game_result.gd")
-	var definition: Dictionary={"id":"test.offset","trigger":"test.mood","effects":[{"op":"moodlet.add","owner":"actor","definition":"event_mood","duration_minutes":120,"modifiers":[{"channel":"mood.offset","value":3}]}],"chat":{"speaker":"actor","text":"Тестовое настроение."}}
+	var definition: Dictionary={"id":"test.offset","trigger":"test.mood","effects":[{"op":"moodlet.add","owner":"actor","definition":"event_mood","duration_minutes":120,"modifiers":[{"channel":"mood.offset","value":3}]}]}
 	var observations: Array=[];a.moodlets.modifiers_changed.connect(func():observations.append(a.mood))
 	var fact:=Result.new(self,"test.mood","1",635,[Result.resident(a,"actor")],{})
 	check(processor.handle(fact,1.0,[],[definition]).status=="completed" and a.mood==23 and observations==[23.0],"Fixed daytime offset is visible only after complete commit")

@@ -98,7 +98,7 @@ func social_matrix() -> void:
 					var asymmetric: bool = expected.begins_with("competition.awkward_")
 					var negative: RefCounted = actor if first == "NEGATIVE" else other
 					var sender: RefCounted = negative if asymmetric else actor
-					check(f.messages.size() == 1 and f.messages[0][0] == sender.id and not "{" in f.messages[0][2], "One guaranteed first-person chat has the correct speaker and rendered names")
+					check(f.messages.size() == 1 and f.messages[0][3].participants.any(func(p):return p.id==sender.id) and not "{" in f.messages[0][2], "One committed context retains the confirmed story participants")
 					for person in [actor, other]:
 						var effects_expected: bool = expected != "competition.silent_rivalry" and (not asymmetric or person == negative)
 						var target: RefCounted = other if person == actor else actor

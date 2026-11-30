@@ -48,7 +48,7 @@ func no_legacy_main() -> void:
 	world.game_ui.open_window(&"chronicle"); await process_frame
 	check(window.visible and world.game_ui.try_escape() and not window.visible, "Window switching and Esc keep working without the service")
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	world.day_events.rng.seed = gate_seed(true)
 	var result := contact(world, SocialResult.Context.WORK, [50, 50])
 	check(result.confirmed_result() != null and messages.size() == 1 and messages.back()[0] == world.residents[0].id, "Confirmed contact still reaches the production business-chat background")

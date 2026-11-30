@@ -10,7 +10,7 @@ func check(ok: bool,message: String) -> void:
 func run() -> void:
 	var world=F.create(self)
 	var received: Array[String]=[]
-	world.day_events.resident_message.connect(func(_id,resident_name,text):received.append("%s: «%s»." % [resident_name,text]))
+	world.day_events.event_committed.connect(func(context,_receipt):received.append(preload("res://scripts/chat_controller.gd").new().format_context(context)))
 	var initial: int=world.social_feed.messages.size()
 	# Isolate the domain contact from the existing 50% daytime narrative gate.
 	var probe:=RandomNumberGenerator.new()
@@ -23,7 +23,7 @@ func run() -> void:
 	check(event!=null and world.social_feed.messages.size()==initial and received.is_empty(),"A refused narrative admission adds no message to the confirmed domain contact")
 	check(world.day_events.rng.state==probe.state,"The actual contact consumes exactly one unsuccessful narrative admission")
 	# Exercise the current daytime channel and independent shepherd UI routes.
-	world.day_events.resident_message.emit(world.residents[0].id,world.residents[0].resident_name,"я вкусно поел")
+	preload("res://tests/day_effect_test_setup.gd").emit_notice(world)
 	check(world.social_feed.messages.back().text==received.back(),"Daytime message keeps exact sender and text")
 	world.resident_runtimes[0].shepherd.say("Мне некуда привести овцу")
 	check(world.social_feed.messages.back().text=="%s: «Мне некуда привести овцу»." % world.residents[0].resident_name,"Independent diagnostic resident message remains available")

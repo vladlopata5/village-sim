@@ -29,7 +29,7 @@ func configure(definitions: Array) -> bool:
 	return true
 
 func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictionary:
-	var empty: Dictionary = {"definitions": [], "guard": Callable()}
+	var empty: Dictionary = {"definitions": [], "guard": Callable(), "story": {}}
 	if fact == null or director == null or registry == null: return empty
 	var actor := fact.active_resident("actor", registry)
 	if actor == null: return empty
@@ -43,7 +43,7 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 		if entry.is_empty() or entry.event.trigger != kind: continue
 		if _cast_matches(entry, fact, registry, offer): definitions.append(entry.event.duplicate(true))
 	if definitions.is_empty(): return empty
-	return {"definitions": definitions, "guard": _still_allowed.bind(fact, director, registry, offer, _revision)}
+	return {"definitions": definitions, "guard": _still_allowed.bind(fact, director, registry, offer, _revision), "story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id}}
 
 func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, revision: int) -> bool:
 	if revision != _revision or not _current_story(fact, director, registry, offer): return false

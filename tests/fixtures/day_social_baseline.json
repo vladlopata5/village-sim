@@ -20,11 +20,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Мы {other.with} обсудили обычные хлопоты. Ничего удивительного не обнаружилось."
-    }
+    "effects": []
   },
   {
     "id": "social.work_useful_hint",
@@ -47,11 +43,7 @@
         "value": "POSITIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "{actor.name:nom} {actor.gender:подсказал|подсказала} простую вещь. А я ведь {speaker.gender:ломал|ломала} над ней голову!"
-    }
+    "effects": []
   },
   {
     "id": "social.work_extra_questions",
@@ -74,11 +66,7 @@
         "value": "NEGATIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "{actor.name:nom} проявляет любопытство. По-моему, любопытства в мире и так достаточно."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_funny_story",
@@ -111,11 +99,7 @@
         "value": "EATING"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "Для {actor.name:gen} обычная история, а я едва от смеха удерживаюсь."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_quiet_lunch",
@@ -148,11 +132,7 @@
         "value": "EATING"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Сегодня у нас {other.with} главным собеседником было молчание."
-    }
+    "effects": []
   },
   {
     "id": "social.work_ill_timed_joke",
@@ -175,11 +155,7 @@
         "value": "POSITIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Кажется, у нас {other.with} совершенно разное чувство юмора."
-    }
+    "effects": []
   },
   {
     "id": "social.work_in_the_way",
@@ -202,11 +178,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Меня раздражает само присутствие {other.name:gen}. Кажется, знать об этом суждено только мне."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_awkward_question",
@@ -239,11 +211,7 @@
         "value": "EATING"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "Вопросы {actor.name:gen} лучше подавать после еды."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_failed_joke",
@@ -276,11 +244,7 @@
         "value": "EATING"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "{other.name:nom} уверяет, что это шутка. Веселья я не разделяю."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_bad_manners",
@@ -313,11 +277,7 @@
         "value": "EATING"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "{other.name:nom} спокойно ест. А где же уважение к столовым приличиям?"
-    }
+    "effects": []
   },
   {
     "id": "social.anger_outburst_actor",
@@ -349,11 +309,7 @@
         "duration_minutes": 120,
         "modifiers": []
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Меня сейчас всё раздражает!"
-    }
+    ]
   },
   {
     "id": "social.anger_outburst_other",
@@ -385,11 +341,7 @@
         "duration_minutes": 120,
         "modifiers": []
       }
-    ],
-    "chat": {
-      "speaker": "other",
-      "text": "Меня сейчас всё раздражает!"
-    }
+    ]
   },
   {
     "id": "social.work_pleasant_encounter",
@@ -453,11 +405,7 @@
           }
         ]
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "Хорошо встретиться {other.with} среди всей этой суеты. День сразу приятнее!"
-    }
+    ]
   },
   {
     "id": "social.work_kind_word",
@@ -480,11 +428,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Для {other.name:gen} обычная любезность, а для меня — маленький праздник."
-    }
+    "effects": []
   },
   {
     "id": "social.meal_pleasant_company",
@@ -558,11 +502,7 @@
           }
         ]
       }
-    ],
-    "chat": {
-      "speaker": "actor",
-      "text": "{other.With} даже обычная еда кажется вкуснее."
-    }
+    ]
   },
   {
     "id": "social.conversation_pleasant",
@@ -585,11 +525,7 @@
         "value": "POSITIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "{other.With} приятно проводить время!"
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_one_sided_actor",
@@ -612,11 +548,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Надо будет чаще общаться {other.with}. У меня уже есть несколько отличных тем!"
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_awkward_other",
@@ -639,11 +571,7 @@
         "value": "NEGATIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "Разговор {actor.with} — настоящая осада моих ушей!"
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_one_sided_other",
@@ -666,11 +594,7 @@
         "value": "POSITIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "Надо будет чаще общаться {actor.with}. У меня уже есть несколько отличных тем!"
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_empty",
@@ -693,11 +617,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "А ведь сегодня действительно сегодняшний день."
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_misunderstood_other",
@@ -720,11 +640,7 @@
         "value": "NEGATIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "other",
-      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_awkward_actor",
@@ -747,11 +663,7 @@
         "value": "POSITIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Разговор {other.with} — настоящая осада моих ушей!"
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_misunderstood_actor",
@@ -774,11 +686,7 @@
         "value": "NEUTRAL"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Я всё прекрасно {speaker.gender:понял|поняла}. Особенно то, что мне якобы ничего такого не сказали."
-    }
+    "effects": []
   },
   {
     "id": "social.conversation_unpleasant",
@@ -801,10 +709,6 @@
         "value": "NEGATIVE"
       }
     ],
-    "effects": [],
-    "chat": {
-      "speaker": "actor",
-      "text": "Кажется, мы не сошлись во мнениях даже о том, согласны ли мы."
-    }
+    "effects": []
   }
 ]

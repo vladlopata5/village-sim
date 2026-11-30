@@ -28,20 +28,20 @@ func fixture() -> Dictionary:
 	f.b.grammatical_gender=preload("res://scripts/trait_type.gd").GrammaticalGender.FEMININE
 	for person in [f.a,f.b]:f.registry.register_resident(person);person.bind_result_clock(f.clock);person.moodlets.bind_clock(f.clock)
 	f.processor.setup(f.registry,f.clock);f.processor.rng.seed=42
-	f.processor.resident_message.connect(func(id,name,text):f.messages.append([id,name,text]))
+	f.processor.event_committed.connect(func(context,_receipt):f.messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	return f
 func cleanup(f: Dictionary) -> void:
 	for person in [f.a,f.b]:
 		for store in [person.moodlets]:
 			for connection in store.changed.get_connections():store.changed.disconnect(connection.callable)
 		for connection in person.skill_raised.get_connections():person.skill_raised.disconnect(connection.callable)
-	for connection in f.processor.resident_message.get_connections():f.processor.resident_message.disconnect(connection.callable)
+	for connection in f.processor.event_committed.get_connections():f.processor.event_committed.disconnect(connection.callable)
 	f.clock.free()
 func fact(f: Dictionary,context: Dictionary={"hunger":20}) -> RefCounted:
 	sequence+=1
 	return Result.new(f.a,"meal.completed","existing:%d"%sequence,f.clock.total_minutes,[Result.resident(f.a,"actor"),Result.resident(f.b,"other")],context)
 func definition(id: String="background",weight: float=1.0) -> Dictionary:
-	return {"id":id,"trigger":"meal.completed","weight":weight,"conditions":[],"effects":[],"chat":{"speaker":"actor","text":"{actor.gender:Я поговорил|Я поговорила} {other.with}."}}
+	return {"id":id,"trigger":"meal.completed","weight":weight,"conditions":[],"effects":[]}
 func mood(owner_role: String="actor",type: String="sample") -> Dictionary:
 	return {"op":"moodlet.add","owner":owner_role,"definition":type,"duration_minutes":120,"modifiers":[{"channel":"mood.offset","value":10}],"context":{"display_name":"Тест"}}
 
@@ -94,10 +94,10 @@ func mandatory_effects() -> void:
 		check(f.b.moodlets.size()==1 and f.a.mood==60,"First notice already sees all silent writes")
 		order.append("moodlet"))
 	f.b.moodlets.changed.connect(func(_id):order.append("second"))
-	f.processor.resident_message.connect(func(_id,_name,_text):order.append("chat"))
+	f.processor.event_committed.connect(func(_context,_receipt):order.append("chat"))
 	var result: Dictionary=f.processor.handle(fact(f),1.0,[],[event])
 	check(result.status=="completed" and f.a.moodlets.size()==1 and f.b.moodlets.size()==1,"Every selected effect is guaranteed without separate rolls")
-	check(order==["moodlet","second","chat"] and f.messages==[["a","Иван","Я поговорил с Анной."]],"One mandatory resident chat after all committed notifications")
+	check(order==["moodlet","second","chat"] and f.messages.size()==1 and f.messages[0][3].participants[0].id=="a" and f.messages[0][3].participants[1].id=="b","One committed context follows all store notifications")
 	check(f.a.moodlets.get_entry("sample").expires_at_minute==720 and f.b.moodlets.get_entry("second").expires_at_minute==720,"Existing store deadlines and Russian renderer are reused")
 	cleanup(f)
 	f=fixture();event=definition();event.effects=[mood()]
@@ -105,7 +105,7 @@ func mandatory_effects() -> void:
 	check(f.processor.handle(fact(f),1.0,[],[event]).status=="completed" and f.messages.size()==1,"Post-commit departure cannot erase the already committed mandatory message")
 	cleanup(f)
 func failures_are_atomic() -> void:
-	for mode in ["invalid_second","late_refusal","duplicate_destination","stale_owner","clock","condition","bad_chat","no_chat","chance","nested_chance","unsupported"]:
+	for mode in ["invalid_second","late_refusal","duplicate_destination","stale_owner","clock","condition","chance","nested_chance","unsupported"]:
 		var f:=fixture();var event:=definition();event.effects=[mood(),mood("other","second")]
 		if mode=="invalid_second":event.effects[1].modifiers=[{"channel":"need_growth_rate","need":"missing","multiplier":0.5}]
 		if mode in ["late_refusal","stale_owner","clock","condition"]:
@@ -116,8 +116,6 @@ func failures_are_atomic() -> void:
 				event.conditions=[{"role":"actor","field":"need.hunger","op":"lte","value":20}];f.a.hunger=10
 				f.b.moodlets.callback=func():f.a.hunger=80
 		if mode=="duplicate_destination":event.effects=[mood(),mood()]
-		if mode=="bad_chat":event.chat.text="{actor.invalid}"
-		if mode=="no_chat":event.erase("chat")
 		if mode=="chance":event.effects[1]["chance"]=1.0
 		if mode=="nested_chance":event.effects[1].context["chance"]=0.5
 		if mode=="unsupported":event.effects[1]={"op":"opinion.add","owner":"actor","amount":10}
@@ -143,7 +141,7 @@ func once_and_recursion() -> void:
 	check(other.handle(input,1.0,[],[definition()]).status=="duplicate" and other.handle(nested[0],1.0,[],[definition()]).status=="duplicate","Shared receipt channel rejects duplicates and suppressed cascades across instances")
 	cleanup(f)
 func real_result_without_engine() -> void:
-	var f:=fixture();var outputs: Array=[];var event:=definition();event.trigger="skill.raised";event.chat.text="Я замечаю прогресс."
+	var f:=fixture();var outputs: Array=[];var event:=definition();event.trigger="skill.raised"
 	f.a.skill_raised.connect(func(_id,_skill,_old,_new):outputs.append(f.processor.handle(f.a.skill_result(),1.0,[],[event])))
 	f.a.add_skill_xp(Skill.LOGISTICS,400)
 	check(outputs.size()==1 and outputs[0].status=="completed" and f.messages.size()==1 and f.a.get_skill_xp(Skill.LOGISTICS)==400,"Actual domain rank result works without any GameEventService or catalog")
@@ -158,6 +156,7 @@ func weighted_statistics() -> void:
 	print("DAY_WEIGHTS ",JSON.stringify(counts));cleanup(f)
 func actual_chat() -> void:
 	var f:=fixture();var feed=preload("res://scripts/social_feed.gd").new();root.add_child(feed)
-	f.processor.resident_message.connect(feed.add_resident_message)
-	check(f.processor.handle(fact(f),1.0,[],[definition()]).status=="completed" and feed.messages.size()==1 and feed.messages[0].text=="Иван: «Я поговорил с Анной.»." ,"Mandatory output reaches the existing resident chat without Main3D")
+	var chat=preload("res://scripts/chat_controller.gd").new();chat.setup(feed)
+	f.processor.event_committed.connect(chat.publish)
+	check(f.processor.handle(fact(f),1.0,[],[definition()]).status=="completed" and feed.messages.size()==1 and feed.messages[0].text=="Реплика для чата; background; Иван, Анна; День 1 · Весна 10:00.","Committed context reaches the existing feed through the passive chat controller")
 	feed.free();cleanup(f);await process_frame

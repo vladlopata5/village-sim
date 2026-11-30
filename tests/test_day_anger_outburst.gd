@@ -30,8 +30,7 @@ func anger_contract() -> void:
 		var role: String = "actor" if index == 0 else "other"
 		check(AngerProcessor.valid_definition(definition) and definition.weight == 1 and definition.trigger == "social.resolved", "Unchanged schema, trigger and unit weights")
 		check(definition.conditions == JSON.parse_string(JSON.stringify([{"field":"context.reaction_1","op":"eq","value":"NEGATIVE"},{"field":"context.reaction_2","op":"eq","value":"NEGATIVE"},{"role":role,"field":"mood","op":"lte","value":20}])), "Only ordered negative reactions and the recipient's real mood are checked")
-		check(definition.effects == JSON.parse_string(JSON.stringify([{"op":"moodlet.add","owner":role,"definition":"angry","duration_minutes":120,"modifiers":[]}] )) and definition.chat.speaker == role, "One mandatory inert angry120 and one mandatory recipient chat, no extra effects")
-		check(definition.chat.text == "Меня сейчас всё раздражает!", "Subjective first-person line makes no claim about unperformed actions")
+		check(definition.effects == JSON.parse_string(JSON.stringify([{"op":"moodlet.add","owner":role,"definition":"angry","duration_minutes":120,"modifiers":[]}] )) and not definition.has("chat"), "Only the unchanged mandatory angry120 remains in the definition")
 
 func anger_world() -> Node:
 	var world := prepare_main()
@@ -48,7 +47,7 @@ func set_pair(world: Node, mood_a: int, mood_b: int) -> void:
 func anger_matrix() -> void:
 	var world := anger_world()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var xp: Array = world.residents.map(func(p): return p._skill_xp.duplicate(true))
 	var level: int = world.player_control.social_links.get_level(world.residents[0], world.residents[1])
 	for context in SocialResult.Context.values():
@@ -63,7 +62,7 @@ func anger_matrix() -> void:
 					check(anger_count(world) == int(eligible), "All reaction pairs, mood boundaries and existing contexts select at most one eligible recipient: " + str([context, mood_a, mood_b, rolls]))
 					if eligible:
 						var speaker: RefCounted = world.residents[0] if world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes) else world.residents[1]
-						check(speaker.mood <= 20 and messages.size() == before + 1 and messages.back() == [speaker.id, speaker.resident_name, "Меня сейчас всё раздражает!"], "The low-mood recipient always receives the moodlet and speaks exactly once")
+						check(speaker.mood <= 20 and messages.size() == before + 1 and messages.back()[3].definition_id == "social.anger_outburst_"+("actor" if speaker==world.residents[0] else "other"), "The low-mood recipient receives angry and one context identifies its event orientation")
 						check(speaker.moodlets.get_entry("angry").expires_at_minute == world.game_time.total_minutes + 120 and speaker.moodlets.get_entry("angry").modifiers.is_empty(), "Duration and numerical effects are unchanged")
 					var opinions: Dictionary = result.confirmed_result().snapshot().context
 					check(world.residents[0].get_opinion(world.residents[1].id) == opinions.opinion_after_1 and world.residents[1].get_opinion(world.residents[0].id) == opinions.opinion_after_2, "No opinion change beyond the mechanically committed reactions")
@@ -78,7 +77,7 @@ func anger_matrix() -> void:
 func selection_and_refresh() -> void:
 	var world := anger_world()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, _name, _text): messages.append(id))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(context.definition_id))
 	var counts := [0, 0]
 	var admitted := 0
 	for seed_value in 600:
@@ -92,7 +91,7 @@ func selection_and_refresh() -> void:
 		check(anger_count(world) == int(allowed) and messages.size() == before + int(allowed) and world.day_events.rng.state == control.state, "Exactly one native50% admission and one ordinary weighted draw, without a separate recipient draw")
 		if allowed:
 			admitted += 1; counts[selected] += 1
-			check(messages.back() == world.residents[selected].id and world.residents[selected].moodlets.is_active("angry", world.game_time.total_minutes), "Two unit-weight definitions split the existing selection into equal halves")
+			check(messages.back() == "social.anger_outburst_"+("actor" if selected==0 else "other") and world.residents[selected].moodlets.is_active("angry", world.game_time.total_minutes), "Two unit-weight definitions split the existing selection into equal halves")
 	check(absf(float(admitted) / 600 - 0.5) < 0.08 and absf(float(counts[0]) / admitted - 0.5) < 0.08, "Fixed-seed distribution matches the stated gate and symmetric recipient weights")
 	print("Outburst seeds=600 admitted=", admitted, " actor/other=", counts)
 	set_pair(world, 20, 50); world.day_events.rng.seed = gate_seed(true)
@@ -112,18 +111,14 @@ func selection_and_refresh() -> void:
 	world.free(); await process_frame
 
 func mandatory_and_atomic() -> void:
-	for mode in ["store", "text", "depart"]:
+	for mode in ["store", "depart"]:
 		var world := anger_world()
-		if mode != "text":
-			world.residents[0].moodlets = RefuseAngry.new(world.residents[0].id)
-			world.residents[0].moodlets.bind_clock(world.game_time)
-			if mode == "depart": world.residents[0].moodlets.before_anger = func(): world.player_control.unregister_resident(world.residents[1].id, false)
-		else:
-			world._day_background = anger_definitions().duplicate(true)
-			world._day_background[0].chat.text = "{actor.missing}"
+		world.residents[0].moodlets = RefuseAngry.new(world.residents[0].id)
+		world.residents[0].moodlets.bind_clock(world.game_time)
+		if mode == "depart": world.residents[0].moodlets.before_anger = func(): world.player_control.unregister_resident(world.residents[1].id, false)
 		set_pair(world, 20, 50)
 		var messages: Array = []
-		world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+		world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 		world.day_events.rng.seed = gate_seed(true)
 		contact(world, SocialResult.Context.WORK, [0, 0])
 		check(anger_count(world) == 0 and messages.is_empty(), "Failure leaves neither angry nor chat: " + mode)
@@ -135,7 +130,7 @@ func story_precedence() -> void:
 	var before: Array = history.entries()
 	set_pair(world, 20, 20)
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	resolve_pair(world, world.residents[0], world.residents[1], [0, 0])
 	check(messages.size() == 1 and anger_count(world) == 0 and world.residents[0].moodlets.is_active("irritation", world.game_time.total_minutes), "Competition barbs wins over both eligible anger backgrounds with one mandatory chat")
 	check(history.entries() == before, "New story/background path does not write to the settlement chronicle")

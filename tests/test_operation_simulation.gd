@@ -47,7 +47,7 @@ func run() -> void:
 		contact_pairs[key]=contact_pairs.get(key,0)+1
 		day_contacts+=1
 		day_applied+=context.payload.applied_delta_1+context.payload.applied_delta_2)
-	world.day_events.resident_message.connect(func(_id,_name,_text):day_social+=1)
+	world.day_events.event_committed.connect(func(_context,_receipt):day_social+=1)
 	var owners: Array=[]
 	for actor in actors:owners.append(RefCounted.new())
 	var initial_starts: int=world.social_contacts.operation_statistics.started

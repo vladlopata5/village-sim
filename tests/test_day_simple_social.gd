@@ -48,7 +48,7 @@ func production_matrix() -> void:
 	var history: RefCounted = world.chronicle
 	var history_before: Array = history.entries()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var original_stores := stores(world)
 	var definitions := backgrounds()
 	for gender_pair in 4:
@@ -69,9 +69,7 @@ func production_matrix() -> void:
 					check(messages.size() == before + int(not expected.is_empty()), "Exact context, ordered reactions and both original meal tags determine eligibility")
 					if not expected.is_empty():
 						var definition: Dictionary = definitions.filter(func(d): return d.id == expected)[0]
-						var speaker: RefCounted = world.residents[0] if definition.chat.speaker == "actor" else world.residents[1]
-						var values: Dictionary = {"actor": world.residents[0].event_text_projection(), "other": world.residents[1].event_text_projection(), "speaker": speaker.event_text_projection()}
-						check(messages.back() == [speaker.id, speaker.resident_name, Renderer.render(definition.chat.text, values).text] and not "{" in messages.back()[2], "Correct author and real renderer work in all four gender combinations")
+						check(messages.back()[3].definition_id == definition.id and messages.back()[3].participants.map(func(p):return p.name)==world.residents.slice(0,2).map(func(p):return p.resident_name) and not "{" in messages.back()[2], "Confirmed participant names and event identity survive all four gender combinations")
 					var snapshot: Dictionary = result.confirmed_result().snapshot().context
 					check(world.residents[0].get_opinion(world.residents[1].id) == snapshot.opinion_after_1 and world.residents[1].get_opinion(world.residents[0].id) == snapshot.opinion_after_2, "Narration adds no directed opinion beyond the confirmed contact")
 					var rng_state: int = world.day_events.rng.state
@@ -94,7 +92,7 @@ func production_matrix() -> void:
 func original_meal_snapshot() -> void:
 	var world := prepare_main()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var edit_snapshot := func(observed):
 		var legacy_copy: Dictionary = observed.confirmed_context(); legacy_copy.payload.tags_1.clear(); legacy_copy.payload.tags_2.clear()
 		for person in world.residents: person.activity = Activity.Type.IDLE
@@ -133,7 +131,7 @@ func real_meal_start() -> void:
 		world.social_contacts.operation_rng = CountingRng.new(); world.social_contacts.participant_rng = CountingRng.new()
 		world.day_events.rng.seed = gate_seed(true)
 		var received: Array = []; var facts: Array = []
-		world.day_events.resident_message.connect(func(id, name, text): received.append([id, name, text]))
+		world.day_events.event_committed.connect(func(context,_receipt):received.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 		world.social_events.interaction_committed.connect(func(result): facts.append(result.confirmed_result()))
 		check(second.needs.try_eat(8000), "Second resident independently buys a real meal")
 		arrive(second)
@@ -141,30 +139,28 @@ func real_meal_start() -> void:
 		if facts.is_empty(): world.free(); continue
 		var snapshot: Dictionary = facts[0].snapshot()
 		check("EATING" in snapshot.context.tags_1 and "EATING" in snapshot.context.tags_2, "Canonical receipt retains both real operation tags")
-		var speaker: RefCounted = first.data if rolls in [[50, 100], [50, 0]] else second.data
-		check(received.size() == 1 and received[0][0] == speaker.id and history.entries() == history_before, "Production MEAL chat uses the original B/A author without an old engine or additional chronicle")
+		check(received.size() == 1 and received[0][3].participants[0].id == second.data.id and history.entries() == history_before, "Production MEAL context identifies the actual initiator without additional chronicle")
 		check(world.kitchen_data.resources.get_amount(Goods.FOOD) == 2 and first.needs._minutes_left == 30 and second.needs._minutes_left == 30, "Narrative does not transfer food or change the ordinary meal duration")
 		world.free(); await process_frame
 
 func competition_priority() -> void:
 	var world := start_competition()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var before: Dictionary = world.story_director.events_for(world.residents[0])
 	world.day_events.rng.seed = gate_seed(true)
 	tagged_contact(world, SocialResult.Context.MEAL, [50, 50], ["EATING"], ["EATING"])
 	var silent: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json")).filter(func(d): return d.id == "competition.silent_rivalry")[0]
-	var values: Dictionary = {"actor": world.residents[0].event_text_projection(), "other": world.residents[1].event_text_projection()}
-	check(messages.size() == 1 and messages[0][2] == Renderer.render(silent.chat.text, values).text, "Competition wins over the matching migrated quiet-lunch background with exactly one chat")
+	check(messages.size() == 1 and messages[0][3].definition_id == silent.id, "Competition wins over the matching migrated quiet-lunch background with exactly one chat")
 	var awkward: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json")).filter(func(d): return d.id == "competition.awkward_actor")[0]
 	for context in [SocialResult.Context.WORK, SocialResult.Context.MEAL]:
 		world.day_events.rng.seed = gate_seed(true)
 		var previous_count: int = messages.size()
 		tagged_contact(world, context, [0, 100], ["EATING"], ["EATING"])
-		check(messages.size() == previous_count + 1 and messages.back()[2] == Renderer.render(awkward.chat.text, values).text, "Competition keeps priority over both new joke backgrounds without a second message")
+		check(messages.size() == previous_count + 1 and messages.back()[3].definition_id == awkward.id, "Competition keeps priority over both new joke backgrounds without a second message")
 	world.day_events.rng.seed = gate_seed(true)
 	tagged_contact(world, SocialResult.Context.WORK, [50, 100], ["WORKING"], ["VISITOR"])
-	check(messages.size() == 4 and messages.back()[0] == world.residents[1].id, "When competition has no matching reaction pattern the useful-hint background is available")
+	check(messages.size() == 4 and messages.back()[3].definition_id == "social.work_useful_hint", "When competition has no matching reaction pattern the useful-hint background is available")
 	world.day_events.rng.seed = gate_seed(true)
 	tagged_contact(world, SocialResult.Context.WORK, [0, 50], ["WORKING"], ["VISITOR"])
 	check(messages.size() == 5 and messages.back()[0] == world.residents[0].id, "The new in-the-way background is available when the story has no matching event")

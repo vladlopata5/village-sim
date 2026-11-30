@@ -13,7 +13,7 @@ func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	var baseline: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/day_social_baseline.json"))
 	check(definitions.size() == 25 and definitions.slice(0,24) == baseline, "All twenty-four social definitions remain byte-equivalent as parsed data")
-	check(definitions[0].id == BUSINESS and definitions[0].effects.is_empty() and definitions[0].chat.speaker == "actor", "Original business chat remains unique and chat-only")
+	check(definitions[0].id == BUSINESS and definitions[0].effects.is_empty() and not definitions[0].has("chat"), "Business event remains unique and has no gameplay effects or message content")
 
 func gate_seed(allow: bool) -> int:
 	var probe := RandomNumberGenerator.new()
@@ -50,7 +50,7 @@ func main_matrix() -> void:
 	var chronicle: RefCounted = world.chronicle
 	var history: Array = chronicle.entries()
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	check(world.social_events.interaction_committed.is_connected(world._on_day_social_committed), "Main3D actually wires the confirmed producer")
 	var before_stores := stores(world)
 	for context in SocialResult.Context.values():
@@ -70,8 +70,8 @@ func main_matrix() -> void:
 			world.social_events.interaction_committed.emit(result)
 			check(messages.size() == before + int(eligible) and world.day_events.rng.state == state, "Repeated notification never rerolls or republishes")
 	check(stores(world) == before_stores, "Matrix leaves moodlets, personal memory and XP unchanged")
-	check(messages.size() == 1 and messages[0][0] == world.residents[0].id and messages[0][1] == world.residents[0].resident_name, "Mandatory chat comes from participant A")
-	check(not "{" in messages[0][2] and world.social_feed.messages.back().text.contains(messages[0][2]), "Rendered first-person wording is actually displayed")
+	check(messages.size() == 1 and messages[0][0] == world.residents[0].id and messages[0][1] == world.residents[0].resident_name, "Context identifies the original actor A")
+	check(not "{" in messages[0][2] and world.social_feed.messages.back().text.contains(messages[0][2]), "Technical context is actually displayed through ChatController")
 	# One native admission roll, then exactly one weighted choice only on success.
 	for allowed in [false, true]:
 		world.day_events.rng.seed = gate_seed(allowed)

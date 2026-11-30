@@ -37,7 +37,7 @@ func actual_competition() -> void:
 	var a: RefCounted = world.residents[0]
 	var b: RefCounted = world.residents[1]
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(id, name, text): messages.append([id, name, text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var original: Dictionary = world.story_director.active_stories()[0]
 	check(original.state.rank_rival_a == 1 and original.state.rank_rival_b == 1, "Actual residents can have different XP inside the shared initial rank")
 	var history: int = world.chronicle.size()
@@ -53,7 +53,8 @@ func actual_competition() -> void:
 	expected_rng.randf()
 	world.day_events.rng.seed = 42
 	check(b.add_skill_xp(Skills.COOKING, 1), "A real XP award crosses the professional rank threshold")
-	check(messages.size() == 1 and messages[0][0] == b.id and messages[0][2].contains("мастерстве"), "The confirmed skill.raised fact creates guaranteed boasting from the resident who improved")
+	check(messages.size() == 1 and messages[0][0] == b.id and messages[0][2].contains("Хвастовство"), "The confirmed skill.raised fact creates guaranteed boasting from the resident who improved")
+	check(messages[0][3].story == {"definition_id":"competition","instance_id":original.instance_id} and messages[0][3].source == "story" and messages[0][3].result_type == "skill.raised" and messages[0][3].context.new_rank == 2,"Real Main3D passes the active story identity and confirmed skill details to chat")
 	check(world.day_events.rng.state == expected_rng.state, "The 100-percent rank gate and one choice consume no extra or duplicate draws")
 	var pride: Dictionary = b.moodlets.get_entry("pride")
 	check(pride.modifiers.is_empty() and pride.expires_at_minute == world.game_time.total_minutes + 120 and pride.context.skill == "cooking" and pride.context.new_rank == 2, "New guaranteed pride preserves the existing numerical effect and context required by old stories")
@@ -81,7 +82,8 @@ func actual_competition() -> void:
 	check(world.story_director.active_stories().is_empty(), "The professional rank change ends the story at the next real night")
 	before = messages.size()
 	resolve_pair(world, a, b, [50, 50])
-	check(messages.size() == before + 1 and messages.back()[2].begins_with("Мы "), "After the story ends, the unchanged work business background is available again")
+	check(messages.back()[3].story.is_empty() and messages.back()[3].source == "background","Finished stories do not leak their identity into later backgrounds")
+	check(messages.size() == before + 1 and messages.back()[3].definition_id == "social.work_business_chat", "After the story ends, the unchanged work business background is available again")
 	b.skill_raised.disconnect(observe_rank)
 	world.free()
 	await process_frame
@@ -90,7 +92,7 @@ func departure_and_replacement() -> void:
 	var world := start_competition()
 	var original: RefCounted = world.residents[0]
 	var messages: Array = []
-	world.day_events.resident_message.connect(func(_id, _name, text): messages.append(text))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://scripts/chat_controller.gd").new().format_context(context)))
 	world.player_control.unregister_resident(original.id, false)
 	check(original.get_signal_connection_list("skill_raised").all(func(row): return row.callable.get_object() != world), "Departure disconnects the weak source registration immediately")
 	var replacement := Data.new(original.id, "Иван", 25)

@@ -13,7 +13,7 @@ func all_skills() -> void:
 		var world:=prepare_main();var person: RefCounted=world.residents[0]
 		person.grammatical_gender=gender
 		var messages: Array=[];var receipts: Array=[]
-		world.day_events.resident_message.connect(func(id,name,text):messages.append([id,name,text]))
+		world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 		var record := func(_id,_skill,_previous,_new):receipts.append(person.skill_result())
 		person.skill_raised.connect(record)
 		var history: Array=world.chronicle.entries()
@@ -27,7 +27,7 @@ func all_skills() -> void:
 				check(person.add_skill_xp(skill,amount),"Actual XP crosses each rank")
 				check(messages.size()==before+int(rank>=2) and world.day_events.rng.state==expected.state,"Rank1 has no background; rank2+ uses one100% gate and one selection")
 				if rank>=2:
-					check(messages.back()==[person.id,person.resident_name,"Я достиг нового звания в своём деле!" if gender==Traits.GrammaticalGender.MASCULINE else "Я достигла нового звания в своём деле!"],"Mandatory first-person chat uses actual advancing resident and gender")
+					check(messages.back()[3].definition_id=="personal.skill_progress_advanced" and messages.back()[3].context.new_rank==rank and messages.back()[3].participants[0].name==person.resident_name,"Skill context identifies the advancing resident and confirmed rank")
 				var fact: RefCounted=receipts.back();var state: int=world.day_events.rng.state
 				check(world.day_events.handle(fact,1.0,[],world._day_background).status=="duplicate" and world.day_events.rng.state==state,"Canonical result cannot run twice")
 				check(person.get_skill_xp(skill)==Thresholds[rank] and person.get_skill_rank(skill)==rank,"Narration adds neither XP nor changes rank")
@@ -37,7 +37,7 @@ func all_skills() -> void:
 
 func lifecycle_and_nested() -> void:
 	var world:=prepare_main();var messages: Array=[]
-	world.day_events.resident_message.connect(func(id,_name,text):messages.append([id,text]))
+	world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	var person:=Data.new("extra","Анна",25);world.player_control.register_resident(person)
 	check(person.add_skill_xp(Skill.Type.GATHERING,1000) and messages.size()==1 and messages[0][0]==person.id,"New residents use the existing rank subscription")
 	world.player_control.unregister_resident(person.id)

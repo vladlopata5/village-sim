@@ -29,7 +29,7 @@ func fixture() -> Dictionary:
 		person.moodlets.bind_clock(f.clock)
 
 	f.processor.setup(f.registry, f.clock)
-	f.processor.resident_message.connect(func(id, name, text): f.messages.append([id, name, text]))
+	f.processor.event_committed.connect(func(context,_receipt):f.messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 	f["background"] = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	return f
 
@@ -41,7 +41,7 @@ func story_definition(id: String = "pair", events: Array = ["test.story"]) -> Di
 func story_event(id: String = "test.story") -> Dictionary:
 	return {"id": id, "trigger": "social.resolved", "weight": 1,
 		"conditions": [{"field": "context.interaction", "op": "eq", "value": "WORK"}, {"field": "context.reaction_1", "op": "eq", "value": "NEUTRAL"}, {"field": "context.reaction_2", "op": "eq", "value": "NEUTRAL"}],
-		"effects": [], "chat": {"speaker": "actor", "text": "Тест истории: {other.with}."}, "story_roles": {"actor": "lead", "other": "partner"}}
+		"effects": [],  "story_roles": {"actor": "lead", "other": "partner"}}
 
 func launch(f: Dictionary, definitions: Array, count: int = 1) -> void:
 	f.clock.total_minutes = 1380
@@ -67,7 +67,7 @@ func social_fact(f: Dictionary, actor: RefCounted = null, other: RefCounted = nu
 
 func handle_link(f: Dictionary, input: RefCounted, chance: float = 1.0) -> Dictionary:
 	var prepared: Dictionary = f.catalog.prepare(input, f.director, f.registry)
-	return f.processor.handle(input, chance, prepared.definitions, f.background, prepared.guard)
+	return f.processor.handle(input, chance, prepared.definitions, f.background, prepared.guard, prepared.story)
 
 func run() -> void:
 	priority_and_fallback()
@@ -205,7 +205,7 @@ func index_validation() -> void:
 	var input := social_fact(f)
 	var prepared: Dictionary = f.catalog.prepare(input, f.director, f.registry)
 	f.catalog.configure([story_event()])
-	check(f.processor.handle(input, 1.0, prepared.definitions, f.background, prepared.guard).status == "prepare_failed" and f.messages.is_empty(), "Catalog replacement invalidates a pending packet without a retry")
+	check(f.processor.handle(input, 1.0, prepared.definitions, f.background, prepared.guard, prepared.story).status == "prepare_failed" and f.messages.is_empty(), "Catalog replacement invalidates a pending packet without a retry")
 	var target := Node.new()
 	var invalid_guard := Callable(target, "is_inside_tree")
 	target.free()
