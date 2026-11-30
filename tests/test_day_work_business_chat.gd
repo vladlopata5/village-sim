@@ -24,6 +24,7 @@ func gate_seed(allow: bool) -> int:
 	return 0
 
 func contact(world: Node, context: int, reactions: Array) -> RefCounted:
+	world.chat_controller.advance(3.0) # Scripted independent contacts are spaced in real chat time.
 	var a: RefCounted = world.residents[0]
 	var b: RefCounted = world.residents[1]
 	world.social_events.rng.rolls = reactions.duplicate()
@@ -35,6 +36,8 @@ func prepare_main() -> Node:
 	var world := live_scene()
 	world.social_events.enabled = true
 	world.social_events.rng = SocialRng.new()
+	world.chat_controller.setup(world.social_feed) # Deterministic manual chat clock.
+	world.chat_controller.advance(3.0)
 	return world
 
 func stores(world: Node) -> Array:
@@ -136,6 +139,7 @@ func operation_route() -> void:
 	world.social_events.rng.cursor = 0
 	world.social_events.rng.neutral_participants = [b.data, a.data]
 	var before: int = world.social_feed.messages.size()
+	world.chat_controller.advance(3.0) # Earlier genuine LEISURE starts may have published a background.
 	var contacts_before: int = world.social_contacts.operation_statistics.contacts
 	var owner := RefCounted.new()
 	b.begin_operation(owner, "RECIPE")

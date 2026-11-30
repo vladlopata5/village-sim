@@ -8,6 +8,7 @@ static func create(tree: SceneTree, authored_map: bool = false) -> Node:
 	if not authored_map:
 		world.farm_fields.set_terrain(world.test_river_cells(),world.farm_fields.Terrain.GRASS)
 	world.game_time.set_process(false)
+	world.chat_controller.setup(world.social_feed) # Explicit chat advances only.
 	world.game_time.total_minutes=420
 	world.game_logger.console_enabled=false
 	world.social_events.enabled=false

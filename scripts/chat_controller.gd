@@ -1,5 +1,5 @@
 extends RefCounted
-## Sole gameplay message formatter/publisher. Passive, immediate; no gameplay or queues.
+## Sole gameplay message formatter/publisher. Chat-only clock/RNG; no gameplay or queues.
 const Result = preload("res://scripts/confirmed_game_result.gd")
 # Reuse canonical receipts, with no retained event IDs or context history.
 static var _consumer := RefCounted.new()
@@ -63,11 +63,102 @@ const EVENT_NAMES := {
 	"competition.silent_rivalry":"Молчаливое соперничество",
 	"competition.boasting":"Хвастовство"
 }
+const Balance = preload("res://scripts/balance_config.gd")
+const Activity = preload("res://scripts/resident_activity.gd")
+const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
+var background_interval_seconds: float = Balance.CHAT_BACKGROUND_INTERVAL_SECONDS
+var thought_min_seconds: float = Balance.CHAT_THOUGHT_MIN_SECONDS
+var thought_max_seconds: float = Balance.CHAT_THOUGHT_MAX_SECONDS
+var rng := RandomNumberGenerator.new()
+var _registry: WeakRef
+var _tree: WeakRef
+var _frame_callback: Callable
+var _last_tick_usec := 0
+var _elapsed := 0.0 # Monotonic, unpaused real seconds; never game minutes.
+var _last_publication := -INF
+var _next_thought := -1.0
+var _publishing := 0
 const REACTIONS := {"POSITIVE":"+","NEUTRAL":"0","NEGATIVE":"−"}
 var _feed: WeakRef
 
-func setup(feed: Object) -> void:
+func _init() -> void:
+	rng.randomize() # Private stream; no global or simulation RNG draws.
+
+func setup(feed: Object, registry: RefCounted = null, tree: SceneTree = null) -> void:
+	_disconnect_clock()
 	_feed = weakref(feed) if is_instance_valid(feed) else null
+	_registry = weakref(registry) if registry!=null else null
+	_tree = weakref(tree) if tree!=null else null
+	_last_tick_usec = Time.get_ticks_usec()
+	if tree!=null:
+		# A static weak callback cannot retain this RefCounted after the world is freed.
+		_frame_callback=Callable(get_script(),"_dispatch_frame").bind(weakref(self))
+		tree.process_frame.connect(_frame_callback)
+	if _next_thought<0.0: _schedule_thought()
+
+static func _dispatch_frame(receiver: WeakRef) -> void:
+	var controller: RefCounted=receiver.get_ref()
+	if controller!=null: controller._on_frame()
+
+func _notification(what: int) -> void:
+	if what!=NOTIFICATION_PREDELETE: return
+	# Inline cleanup: do not resurrect a zero-reference receiver through a method call.
+	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
+	if tree!=null and _frame_callback.is_valid() and tree.process_frame.is_connected(_frame_callback):
+		tree.process_frame.disconnect(_frame_callback)
+
+func _disconnect_clock() -> void:
+	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
+	if tree!=null and _frame_callback.is_valid() and tree.process_frame.is_connected(_frame_callback):
+		tree.process_frame.disconnect(_frame_callback)
+
+func _sync_clock() -> void:
+	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
+	if tree==null: return
+	var now:=Time.get_ticks_usec()
+	if not tree.paused: _elapsed+=maxf(0.0,float(now-_last_tick_usec)/1000000.0)
+	_last_tick_usec=now # Refresh even on pause, so paused time never catches up.
+
+func _on_frame() -> void:
+	_sync_clock()
+	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
+	if tree!=null and not tree.paused: _try_thought()
+
+# Deterministic real-time entry point for focused tests, with no SceneTree clock.
+func advance(real_seconds: float, paused: bool = false) -> void:
+	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
+	if paused or (tree!=null and tree.paused) or not is_finite(real_seconds) or real_seconds<=0.0: return
+	_elapsed+=real_seconds
+	_try_thought()
+
+func _schedule_thought() -> void:
+	var minimum:=maxf(0.001,thought_min_seconds)
+	_next_thought=_elapsed+rng.randf_range(minimum,maxf(minimum,thought_max_seconds))
+
+func _try_thought() -> void:
+	if _next_thought<0.0: _schedule_thought()
+	if _elapsed<_next_thought or _publishing>0: return
+	_next_thought=INF # Reserve the attempt before any publication callback.
+	var registry: RefCounted = _registry.get_ref() if _registry!=null else null
+	var candidates: Array=[]
+	if registry!=null:
+		for person in registry.get_residents():
+			if registry.is_resident_active(person): candidates.append(person)
+	if candidates.is_empty():
+		_schedule_thought()
+		return
+	var person: RefCounted=candidates[rng.randi_range(0,candidates.size()-1)]
+	var mood: int=roundi(person.mood)
+	# A lazy mood refresh can notify gameplay subscribers before formatting completes.
+	if _next_thought!=INF: return # Another successful message already reset silence.
+	if not registry.is_resident_active(person):
+		_schedule_thought()
+		return
+	var text: String="Повседневная мысль; %s; настроение %d; деятельность %s." % [person.resident_name,mood,Activity.Type.keys()[person.activity]]
+	if not _deliver(text): _schedule_thought() # No per-frame retries if UI is absent.
+
+func _background(context: Dictionary) -> bool:
+	return context.get("source")=="background" and context.get("definition_id") not in SYSTEM_EVENTS
 
 # Direct domain sources already committed the action; no narrative selection is involved.
 func publish_result(receipt: Result, speaker: RefCounted = null) -> bool:
@@ -89,13 +180,24 @@ func publish(context: Dictionary,receipt: Result = null) -> bool:
 	var origin:=receipt.snapshot()
 	if context.get("result_id")!=origin.id or context.get("result_type")!=origin.type: return false
 	if not receipt.take_once(_consumer): return false
-	var text := format_context(context)
+	_sync_clock()
+	# Dropped receipts stay consumed. Story/system/player sources bypass this gate.
+	if _background(context) and (_publishing>0 or _elapsed-_last_publication<maxf(0.0,background_interval_seconds)): return false
+	return _deliver(format_context(context))
+
+func _deliver(text: String) -> bool:
 	if text.is_empty(): return false
 	var feed: Object = _feed.get_ref() if _feed != null else null
 	if not is_instance_valid(feed) or not feed.has_method("add_message"): return false
 	if feed is Node and (feed.is_queued_for_deletion() or not feed.is_inside_tree() or not feed.is_node_ready()): return false
+	_publishing+=1
 	var delivered: Variant = feed.call("add_message", text)
-	return delivered if delivered is bool else true
+	_publishing-=1
+	var successful: bool = delivered if delivered is bool else true
+	if successful:
+		_last_publication=_elapsed
+		_schedule_thought()
+	return successful
 
 func format_context(context: Dictionary) -> String:
 	if not Facts.plain(context): return ""

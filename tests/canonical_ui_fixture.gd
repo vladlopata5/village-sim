@@ -4,6 +4,7 @@ static func make(tree: SceneTree) -> Node:
 	var world=load("res://scenes/main_3d.tscn").instantiate()
 	tree.root.add_child(world)
 	world.game_time.set_process(false)
+	world.chat_controller.setup(world.social_feed) # Explicit chat advances only.
 	world.social_events.enabled=false
 	world.game_logger.console_enabled=false
 	for actor in world.resident_runtimes:

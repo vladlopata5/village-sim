@@ -177,7 +177,7 @@ func _on_story_phase_changed(phase: String) -> void:
 
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)
-	chat_controller.setup(social_feed)
+	chat_controller.setup(social_feed, player_control, get_tree())
 	day_events.event_committed.connect(chat_controller.publish)
 	var parser := JSON.new()
 	if parser.parse(FileAccess.get_file_as_string("res://assets/events/day_background.json")) != OK or not parser.data is Array:

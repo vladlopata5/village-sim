@@ -5,6 +5,7 @@ const Seed = preload("res://tests/settlement_seed.gd")
 func _ready() -> void:
 	world_locations=preload("res://tests/domain_locations.gd").new()
 	super._ready()
+	chat_controller.setup(social_feed) # Manual chat clock in domain scenarios.
 func _create_starting_buildings() -> void: Seed.buildings(self)
 func _starting_home_id(index: int) -> StringName: return Seed.home_id(index)
 func _create_starting_home(data: ResidentData, index: int) -> void: Seed.home(self,data,index)
