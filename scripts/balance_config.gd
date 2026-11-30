@@ -210,7 +210,7 @@ const CHAT_THOUGHT_MIN_SECONDS := 15.0
 const CHAT_THOUGHT_MAX_SECONDS := 30.0
 const CHAT_REACTION_SYMBOLS := ["👍","❤️","😂","😒","😢","💩"]
 const CHAT_REACTION_PERCENT_RANGES := {
-	"thought":[0,10],"background":[0,10],"story":[0,50],"mayor":[10,70],"system":[0,30]
+	"thought":[0,10],"background":[0,10],"story":[0,50],"mayor":[10,70],"system":[0,30],"reply":[0,10]
 }
 const CHAT_REACTION_WEIGHTS := {
 	"positive":[40,40,15,2,0,3],"neutral":[30,10,30,15,0,15],
@@ -220,6 +220,20 @@ const CHAT_REACTION_DELAY_MIN_SECONDS := 2.0
 const CHAT_REACTION_DELAY_MAX_SECONDS := 8.0
 const CHAT_REACTION_MOOD_LOW := 25.0
 const CHAT_REACTION_MOOD_HIGH := 75.0
+const CHAT_REPLY_CHANCES := {
+	"thought": 0.15, "background": 0.15, "story": 0.40,
+	"mayor": 0.70, "system": 0.30, "reply": 0.20
+}
+const CHAT_REPLY_EXTRA_CHANCE := 0.25
+const CHAT_REPLY_PARTICIPANT_CHANCE := 0.50
+const CHAT_REPLY_CANDIDATE_LIMIT := 5
+const CHAT_REPLY_DISCUSSION_LIMIT := 5
+const CHAT_REPLY_DELAY_MIN_SECONDS := 4.0
+const CHAT_REPLY_DELAY_MAX_SECONDS := 12.0
+const CHAT_REPLY_BASE_WEIGHT := 1.0
+const CHAT_REPLY_OPINION_THRESHOLD := 20
+const CHAT_REPLY_OPINION_BONUS := 1.0
+const CHAT_REPLY_PROFESSION_BONUS := 1.0
 const SOCIAL_FEED_MAX_MESSAGES = 4
 const SOCIAL_FEED_LIFETIME_SECONDS = 12.0
 

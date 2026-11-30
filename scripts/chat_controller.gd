@@ -80,6 +80,9 @@ var _next_thought := -1.0
 var _publishing := 0
 var _pending_reactions: Array=[] # Only already-published UI handles/counts/deadlines.
 var _updating_reactions := false
+var _pending_replies: Array = []
+var _updating_replies := false
+const Profession = preload("res://scripts/resident_profession.gd")
 const Choice = preload("res://scripts/weighted_choice.gd")
 const REACTIONS := {"POSITIVE":"+","NEUTRAL":"0","NEGATIVE":"−"}
 var _feed: WeakRef
@@ -127,6 +130,7 @@ func _on_frame() -> void:
 	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
 	if tree!=null:
 		_update_reactions(tree.paused)
+		_update_replies(tree.paused)
 		if not tree.paused: _try_thought()
 
 # Deterministic real-time entry point for focused tests, with no SceneTree clock.
@@ -134,10 +138,12 @@ func advance(real_seconds: float, paused: bool = false) -> void:
 	var tree: SceneTree = _tree.get_ref() if _tree!=null else null
 	if paused or (tree!=null and tree.paused):
 		_update_reactions(true) # Expired messages are pruned even while delays are frozen.
+		_update_replies(true)
 		return
 	if not is_finite(real_seconds) or real_seconds<=0.0: return
 	_elapsed+=real_seconds
 	_update_reactions(false)
+	_update_replies(false)
 	_try_thought()
 
 func _schedule_thought() -> void:
@@ -164,7 +170,9 @@ func _try_thought() -> void:
 		_schedule_thought()
 		return
 	var text: String="Повседневная мысль; %s; настроение %d; деятельность %s." % [person.resident_name,mood,Activity.Type.keys()[person.activity]]
-	var context: Dictionary={"source":"thought","participants":[Result.resident(person,"actor")],"context":{"mood":mood}}
+	var identity := Result.resident(person, "actor")
+	identity["name"] = person.resident_name
+	var context := {"source": "thought", "participants": [identity], "context": {"mood": mood}}
 	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
 
 func _background(context: Dictionary) -> bool:
@@ -195,25 +203,33 @@ func publish(context: Dictionary,receipt: Result = null) -> bool:
 	if _background(context) and (_publishing>0 or _elapsed-_last_publication<maxf(0.0,background_interval_seconds)): return false
 	return _deliver(format_context(context),context)
 
-func _deliver(text: String, context: Dictionary = {}) -> bool:
+func _deliver(text: String, context: Dictionary, discussion: Dictionary = {}, reply_to: int = 0) -> bool:
 	if text.is_empty(): return false
 	var feed: Object = _feed.get_ref() if _feed != null else null
 	if not is_instance_valid(feed) or not feed.has_method("add_message"): return false
 	if feed is Node and (feed.is_queued_for_deletion() or not feed.is_inside_tree() or not feed.is_node_ready()): return false
 	_publishing+=1
 	var plan: Dictionary={}
-	var created_at:=_elapsed
-	if feed.has_method("set_reactions") and feed.has_method("has_message"):
-		plan=_reaction_plan(context) # Snapshot population/context before UI callbacks.
+	var created_at := _elapsed
+	var audience: Dictionary = {}
+	if feed.has_method("has_message"):
+		audience = _audience(_author(context))
+		if feed.has_method("set_reactions"):
+			plan = _reaction_plan(context, audience)
 	var delivered: Variant = feed.call("add_message", text)
 	_publishing-=1
 	var successful: bool = delivered if delivered is bool else true
 	if successful:
 		_last_publication=_elapsed
 		_schedule_thought()
-		_pending_reactions=_pending_reactions.filter(_reaction_alive)
-		if not plan.is_empty() and delivered is Label and feed.has_message(delivered):
-			_pending_reactions.append({"feed":weakref(feed),"message":weakref(delivered),"counts":plan.counts,"due":created_at+plan.delay})
+		_pending_reactions=_pending_reactions.filter(_message_alive)
+		if is_instance_valid(feed) and delivered is Label and is_instance_valid(delivered) and feed.has_message(delivered):
+			var handle := {"feed": weakref(feed), "message": weakref(delivered)}
+			if not plan.is_empty():
+				_pending_reactions.append(handle.merged({"counts": plan.counts, "due": created_at + plan.delay}))
+			if reply_to != 0:
+				delivered.set_meta("chat_reply", {"parent": reply_to, "root": discussion.root_id, "topic": discussion.topic})
+			_schedule_replies(handle, context, audience.get("awake", []), discussion, created_at)
 	return successful
 
 func format_context(context: Dictionary) -> String:
@@ -265,6 +281,7 @@ func _building_name(category: Variant) -> String:
 func _reaction_kind(context: Dictionary) -> String:
 	if context.get("result_type")=="building.placed": return "mayor"
 	if context.get("source")=="thought": return "thought"
+	if context.get("source")=="reply": return "reply"
 	if context.get("source")=="story": return "story"
 	return "background" if _background(context) else "system"
 
@@ -273,29 +290,37 @@ func _reaction_emotion(context: Dictionary) -> String:
 	if context.get("result_type") in ["building.unlocked","skill.raised"]: return "positive"
 	if context.get("result_type")=="shepherd.status": return "negative"
 	var details: Dictionary=context.get("context",{})
-	if context.get("source")=="thought":
+	if context.get("source") in ["thought", "reply"]:
 		if details.get("mood",50.0)<Balance.CHAT_REACTION_MOOD_LOW: return "negative"
 		if details.get("mood",50.0)>=Balance.CHAT_REACTION_MOOD_HIGH: return "positive"
 	if details.get("reaction_1")=="POSITIVE" and details.get("reaction_2")=="POSITIVE": return "positive"
 	if details.get("reaction_1")=="NEGATIVE" and details.get("reaction_2")=="NEGATIVE": return "negative"
 	return "neutral"
 
-func _reaction_plan(context: Dictionary) -> Dictionary:
-	var registry: RefCounted=_registry.get_ref() if _registry!=null else null
-	if registry==null: return {}
-	var kind:=_reaction_kind(context)
-	var actor: Dictionary={}
-	if kind!="mayor":
-		for participant in context.get("participants",[]):
-			if participant.get("role")=="actor": actor=participant;break
-	var population:=0
-	var awake:=0
-	for person in registry.get_residents():
-		if not registry.is_resident_active(person): continue
-		population+=1
-		if person.activity==Activity.Type.SLEEPING: continue
-		if actor.get("id")==String(person.id) and actor.get("instance")==person.get_instance_id(): continue
-		awake+=1
+func _author(context: Dictionary) -> Dictionary:
+	if context.get("result_type") == "building.placed": return {}
+	for participant in context.get("participants", []):
+		if participant.get("role") == "actor": return participant
+	return {}
+
+func _audience(author: Dictionary) -> Dictionary:
+	var registry: RefCounted = _registry.get_ref() if _registry != null else null
+	var awake: Array = []
+	var population := 0
+	if registry != null:
+		for person in registry.get_residents():
+			if not registry.is_resident_active(person): continue
+			population += 1
+			if person.activity == Activity.Type.SLEEPING: continue
+			if person.get_instance_id() == author.get("instance") and String(person.id) == author.get("id"): continue
+			awake.append(person)
+	return {"population": population, "awake": awake}
+
+func _reaction_plan(context: Dictionary, audience: Dictionary = {}) -> Dictionary:
+	if audience.is_empty(): audience = _audience(_author(context))
+	var population: int = audience.population
+	var awake: int = audience.awake.size()
+	var kind := _reaction_kind(context)
 	var limits: Array=Balance.CHAT_REACTION_PERCENT_RANGES[kind]
 	# Draw from the population range first, then cap by eligible awake residents.
 	var amount:=mini(awake,rng.randi_range(floori(population*float(limits[0])/100.0),floori(population*float(limits[1])/100.0)))
@@ -307,20 +332,149 @@ func _reaction_plan(context: Dictionary) -> Dictionary:
 	for index in amount: counts[Choice.pick(options,rng).id]+=1
 	return {"counts":counts,"delay":rng.randf_range(Balance.CHAT_REACTION_DELAY_MIN_SECONDS,Balance.CHAT_REACTION_DELAY_MAX_SECONDS)}
 
-func _reaction_alive(pending: Dictionary) -> bool:
+func _message_alive(pending: Dictionary) -> bool:
 	var feed: Object=pending.feed.get_ref()
 	var message: Object=pending.message.get_ref()
 	return is_instance_valid(feed) and is_instance_valid(message) and feed.has_message(message)
 
 func _update_reactions(paused: bool) -> void:
-	if _updating_reactions: return
+	if _updating_reactions or _pending_reactions.is_empty(): return
 	_updating_reactions=true
 	var waiting: Array=_pending_reactions
 	_pending_reactions=[]
 	for pending in waiting:
-		if not _reaction_alive(pending): continue
+		if not _message_alive(pending): continue
 		if not paused and _elapsed>=pending.due:
 			# Remove before UI callbacks; reactions do not count as a message publication.
 			pending.feed.get_ref().set_reactions(pending.message.get_ref(),pending.counts.duplicate())
 		else: _pending_reactions.append(pending)
 	_updating_reactions=false
+
+func _current_resident(identity: Dictionary, registry: RefCounted) -> RefCounted:
+	if registry == null or identity.is_empty(): return null
+	var person: RefCounted = registry.get_resident(identity.get("id", ""))
+	if not registry.is_resident_active(person) or person.get_instance_id() != identity.get("instance"): return null
+	return person
+
+func _discussion(context: Dictionary) -> Dictionary:
+	var details: Dictionary = context.get("context", {})
+	var definition: String = context.get("definition_id", "Сообщение")
+	var topic: String = EVENT_NAMES.get(definition, definition)
+	if context.get("source") == "thought": topic = "Повседневная мысль"
+	var professions: Array = []
+	var skill := -1
+	var kind := _reaction_kind(context)
+	if context.get("result_type") in ["building.placed", "building.unlocked"]:
+		var category: int = details.building_type
+		var building = BuildingDefinition.for_type(category)
+		topic = ("Строительство · " if kind == "mayor" else "Открытие · ") + building.display_name
+		if kind == "mayor": professions.append(Profession.Type.BUILDER)
+		if building.worker_profession != Profession.Type.NONE: professions.append(building.worker_profession)
+	elif context.get("result_type") == "shepherd.status":
+		topic = "Работа пастуха"
+		professions.append(Profession.Type.SHEPHERD)
+	elif context.get("result_type") == "skill.raised":
+		var key: String = String(details.get("skill", "")).to_upper()
+		if key in Skills.Type:
+			skill = Skills.Type[key]
+			topic = "Повышение навыка · " + Skills.display_name(skill)
+	elif details.get("interaction") == "MEAL":
+		professions.append(Profession.Type.COOK)
+	return {"topic": topic, "participants": context.get("participants", []).duplicate(true),
+		"professions": professions, "skill": skill, "count": 0}
+
+func _reply_weight(person: RefCounted, author: RefCounted, discussion: Dictionary) -> float:
+	var weight := Balance.CHAT_REPLY_BASE_WEIGHT
+	if author != null and absi(person.get_opinion(author.id)) >= Balance.CHAT_REPLY_OPINION_THRESHOLD:
+		weight += Balance.CHAT_REPLY_OPINION_BONUS
+	if person.profession in discussion.professions or (discussion.skill >= 0 and Profession.professional_skill(person.profession) == discussion.skill):
+		weight += Balance.CHAT_REPLY_PROFESSION_BONUS
+	return weight
+
+func _can_reply(person: RefCounted, registry: RefCounted, excluded: Array) -> bool:
+	return registry.is_resident_active(person) and person.activity != Activity.Type.SLEEPING and person.get_instance_id() not in excluded
+
+func _choose_reply_author(awake: Array, registry: RefCounted, discussion: Dictionary, author: RefCounted, excluded: Array) -> RefCounted:
+	var candidates: Array = []
+	for identity in discussion.participants:
+		var person := _current_resident(identity, registry)
+		if _can_reply(person, registry, excluded) and person not in candidates:
+			candidates.append(person)
+	if candidates.is_empty() or rng.randf() >= Balance.CHAT_REPLY_PARTICIPANT_CHANCE:
+		candidates.clear()
+		# Partial shuffle on the existing publication snapshot. No second population walk.
+		var draws := mini(awake.size(), Balance.CHAT_REPLY_CANDIDATE_LIMIT + excluded.size())
+		for index in draws:
+			var chosen := rng.randi_range(index, awake.size() - 1)
+			var person: RefCounted = awake[chosen]
+			awake[chosen] = awake[index]
+			awake[index] = person
+			if _can_reply(person, registry, excluded): candidates.append(person)
+			if candidates.size() == Balance.CHAT_REPLY_CANDIDATE_LIMIT: break
+	var options: Array = []
+	for person in candidates:
+		options.append({"person": person, "option_weight": _reply_weight(person, author, discussion)})
+	var selected: Variant = Choice.pick(options, rng)
+	return selected.person if selected != null else null
+
+func _schedule_replies(handle: Dictionary, context: Dictionary, awake: Array, discussion: Dictionary, created_at: float) -> void:
+	var kind := _reaction_kind(context)
+	if awake.is_empty() or discussion.get("count", 0) >= Balance.CHAT_REPLY_DISCUSSION_LIMIT: return
+	if rng.randf() >= Balance.CHAT_REPLY_CHANCES[kind]: return
+	var registry: RefCounted = _registry.get_ref() if _registry != null else null
+	if registry == null: return
+	if discussion.is_empty():
+		discussion = _discussion(context)
+		discussion["root_id"] = handle.message.get_ref().get_instance_id()
+	var author_identity := _author(context).duplicate()
+	var author := _current_resident(author_identity, registry)
+	var excluded: Array = [author_identity.get("instance")]
+	for index in 2:
+		if discussion.count >= Balance.CHAT_REPLY_DISCUSSION_LIMIT: break
+		if index == 1 and rng.randf() >= Balance.CHAT_REPLY_EXTRA_CHANCE: break
+		var person := _choose_reply_author(awake, registry, discussion, author, excluded)
+		if person == null: break
+		excluded.append(person.get_instance_id())
+		discussion.count += 1
+		var delay := rng.randf_range(Balance.CHAT_REPLY_DELAY_MIN_SECONDS, Balance.CHAT_REPLY_DELAY_MAX_SECONDS)
+		_pending_replies.append(handle.merged({"due": created_at + delay, "author": author_identity,
+			"kind": kind, "responder": Result.resident(person, "actor"), "discussion": discussion}))
+
+func _update_replies(paused: bool) -> void:
+	if _updating_replies or _pending_replies.is_empty(): return
+	_updating_replies = true
+	var registry: RefCounted = _registry.get_ref() if _registry != null else null
+	var waiting := _pending_replies
+	_pending_replies = []
+	for pending in waiting:
+		var person := _current_resident(pending.responder, registry)
+		if not _reply_ready(pending, person):
+			pending.discussion.count -= 1
+		elif paused or _elapsed < pending.due:
+			_pending_replies.append(pending)
+		elif not _publish_reply(pending, person, registry):
+			pending.discussion.count -= 1
+	_updating_replies = false
+
+func _reply_ready(pending: Dictionary, person: RefCounted) -> bool:
+	return person != null and person.activity != Activity.Type.SLEEPING and _message_alive(pending) and _feed != null and _feed.get_ref() == pending.feed.get_ref()
+
+func _publish_reply(pending: Dictionary, person: RefCounted, registry: RefCounted) -> bool:
+	var mood: float = person.mood
+	# Mood refresh can call subscribers, including resident removal or feed eviction.
+	if not registry.is_resident_active(person) or not _reply_ready(pending, person): return false
+	var author := _current_resident(pending.author, registry)
+	var kinds := {"mayor": "сообщение старосты", "thought": "повседневную мысль", "reply": "ответ",
+		"background": "фоновое событие", "story": "сюжетное событие", "system": "системное уведомление"}
+	var parent: String = kinds[pending.kind]
+	var author_name: String = pending.author.get("name", "")
+	if not author_name.is_empty(): parent += " (%s)" % author_name
+	var traits: String = person.trait_description()
+	if traits.is_empty(): traits = "нет"
+	var parts: PackedStringArray = ["Ответ", person.resident_name, "на " + parent, pending.discussion.topic,
+		"настроение %d" % roundi(mood), "черты характера: " + traits]
+	if author != null: parts.append("отношение к автору: %d" % person.get_opinion(author.id))
+	var identity := Result.resident(person, "actor")
+	identity["name"] = person.resident_name
+	return _deliver("; ".join(parts) + ".", {"source": "reply", "participants": [identity],
+		"context": {"mood": mood}}, pending.discussion, pending.message.get_ref().get_instance_id())

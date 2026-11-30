@@ -6,6 +6,9 @@ const Person=preload("res://scripts/resident_data.gd")
 const Registry=preload("res://scripts/player_control.gd")
 const Result=preload("res://scripts/confirmed_game_result.gd")
 const Activity=preload("res://scripts/resident_activity.gd").Type
+class ReactionOnlyChat extends Chat:
+	func _schedule_replies(_handle: Dictionary, _context: Dictionary, _awake: Array, _discussion_state: Dictionary, _created_at: float) -> void:
+		pass
 var checks:=0
 var failures:=0
 var sequence:=0
@@ -17,7 +20,7 @@ func fixture(size: int,ui: bool=false) -> Dictionary:
 	var people: Array=[]
 	for index in size:people.append(Person.new("p%d"%index,"Житель %d"%index,25))
 	var registry:=Registry.new();registry.setup(people,[])
-	var chat:=Chat.new();chat.thought_min_seconds=120.0;chat.thought_max_seconds=120.0
+	var chat:=ReactionOnlyChat.new();chat.thought_min_seconds=120.0;chat.thought_max_seconds=120.0
 	var feed: Node=Feed.new() if ui else null
 	if feed!=null:root.add_child(feed)
 	chat.setup(feed,registry);chat.rng.seed=3291
@@ -161,7 +164,7 @@ func automatic_delivery() -> void:
 	var tiny:=fixture(1,true)
 	check(mayor(tiny) and tiny.chat._pending_reactions.is_empty(),"Published zero-reaction messages create no deferred work")
 	tiny.feed.free()
-	var f:=fixture(10,true);f.chat.setup(f.feed,f.registry,self)
+	var f:=fixture(10,true);f.chat=Chat.new();f.chat.setup(f.feed,f.registry,self)
 	f.chat.rng.seed=endpoint_seed(1,7,7);mayor(f)
 	var message: Label=f.feed.messages.back()
 	var due: float=f.chat._pending_reactions[0].due
