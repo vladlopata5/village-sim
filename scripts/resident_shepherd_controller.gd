@@ -27,6 +27,28 @@ var identity: StringName
 var last_result: Dictionary={}
 var _intent: RefCounted
 var _serial := 0
+var _notice_serial := 0
+const NOTICE_REASONS := {
+	"Я не пастух": "not_shepherd",
+	"Мне некуда привести овцу": "no_hut",
+	"Эту овцу уже забрали": "claimed",
+	"В хижине больше нет места": "housing_full",
+	"Животное исчезло": "animal_gone",
+	"Нет места для шерсти": "wool_full",
+	"Действие прервано": "interrupted",
+	"Не могу догнать овцу": "cannot_catch",
+	"Работа стала недоступна": "work_unavailable",
+	"Место обслуживания недоступно": "service_unavailable",
+	"Стрижка прервана": "shearing_interrupted",
+	"Не могу добраться до хижины": "hut_unreachable",
+	"Сопровождение прервано": "escort_interrupted",
+	"Приёмка овцы отменена": "acceptance_cancelled",
+	"Овца недоступна": "animal_unavailable",
+	"Вход недоступен": "entrance_unavailable",
+	"Хижина перестала работать": "hut_unavailable",
+	"Потерян резерв для шерсти": "wool_reserve_lost",
+	"Место обслуживания потеряно": "service_lost"
+}
 var _last_minute := 0
 var _progress := 0.0
 var _work_rate := 1.0
@@ -42,7 +64,7 @@ func setup(actor: Node, owner_world: Node) -> void:
 	runtime.assignments.capture_error=capture_error
 	runtime.assignments.capture_start=start_capture
 	runtime.assignments.capture_cancel=cancel_assignment
-	runtime.assignments.capture_refused=say
+	runtime.assignments.capture_refused=_report_status
 	runtime.intents.forced_interrupt.connect(_forced)
 	runtime.intents.intent_changed.connect(_intent_changed)
 	runtime.intents.intent_arrived.connect(_arrived)
@@ -64,8 +86,13 @@ func capture_error(target: StringName) -> String:
 	if not sheep.data.operation_id.is_empty(): return "Эту овцу уже забрали"
 	if place.animal_housing.available()==0: return "В хижине больше нет места"
 	return ""
-func say(message: String) -> void:
-	if world!=null and world.social_feed!=null and not message.is_empty(): world.social_feed.add_message("%s: «%s»." % [runtime.data.resident_name,message])
+func _report_status(message: String) -> void:
+	if world==null or runtime==null or message.is_empty(): return
+	# Existing cancellation/refusal guards decide when to report; no new simulation checks.
+	_notice_serial+=1
+	var result = preload("res://scripts/confirmed_game_result.gd")
+	var receipt = result.new(self,"shepherd.status",str(_notice_serial),world.game_time.total_minutes,[result.resident(runtime.data,"actor")],{"reason":NOTICE_REASONS.get(message,"interrupted")})
+	if is_instance_valid(world.chat_controller): world.chat_controller.publish_result(receipt,runtime.data)
 func _connect(source: Signal, callback: Callable) -> void:
 	source.connect(callback);_callbacks.append([source,callback])
 func _begin(sheep: Node3D, place: RefCounted, task: RefCounted) -> bool:
@@ -81,7 +108,7 @@ func _begin(sheep: Node3D, place: RefCounted, task: RefCounted) -> bool:
 	return true
 func start_capture(task: RefCounted) -> bool:
 	var error:=capture_error(task.target)
-	if not error.is_empty():say(error);return false
+	if not error.is_empty():_report_status(error);return false
 	if not _begin(world.get_animal_executor(task.target),workplace(),task): return false
 	_mutating=true
 	var reserved: bool=building.animal_housing.reserve(identity,animal.data.id)
@@ -247,7 +274,7 @@ func _finish(successful: bool, reason: String = "") -> void:
 	if world.has_method("_observe_work_result"):
 		world._observe_work_result("wool","%d:%s"%[get_instance_id(),old_identity],runtime.data,int(last_result.get("saved",0)),discoverer)
 	_mutating=false;_ending=false
-	if not reason.is_empty():say(reason)
+	if not reason.is_empty():_report_status(reason)
 	var result_snapshot:=last_result.duplicate()
 	if runtime.intents.current_intent==old_intent:
 		if successful:runtime.intents.clear_completed(old_intent)

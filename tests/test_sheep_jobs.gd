@@ -72,7 +72,7 @@ func selection_and_capture() -> void:
 	f=fixture();f.world.player_control.clear_work_assignment(f.runtime.data.id)
 	var messages_before: int=f.world.social_feed.messages.size()
 	var invalid=A.new(&"",f.runtime.data.id,A.CAPTURE_SHEEP,f.sheep.data.id)
-	check(not f.runtime.assignments.add(invalid) and f.world.social_feed.messages.size()==messages_before+1 and "некуда" in f.world.social_feed.messages[-1].text,"Missing hut rejects request with character SocialFeed message")
+	check(not f.runtime.assignments.add(invalid) and f.world.social_feed.messages.size()==messages_before+1 and "Некуда" in f.world.social_feed.messages[-1].text,"Missing hut rejects request with character SocialFeed message")
 	dispose(f)
 func cancellations() -> void:
 	for stage in [Phase.APPROACH,Phase.CAPTURING,Phase.ESCORT]:

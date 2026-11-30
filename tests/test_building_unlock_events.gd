@@ -31,7 +31,7 @@ func content_contract() -> void:
 	check(current.size()==8,"Exactly eight independent fixed opening notices")
 	for kind in current:
 		var notice: Dictionary=current[kind]
-		check(notice.size()==3 and notice.id=="building.open."+kind.to_lower() and notice.chronicle is String and notice.chat is String,"Notice has only stable ID and two texts, no narrative selection or effects")
+		check(notice.size()==2 and notice.id=="building.open."+kind.to_lower() and notice.chronicle is String,"Notice retains stable ID and chronicle text; ChatController owns chat formatting")
 
 func all_openings() -> void:
 	for legacy in [false]:
@@ -57,7 +57,7 @@ func all_openings() -> void:
 				check(world.building_unlocks.is_unlocked(type) and world.chronicle.size() == before + 1, "Every confirmed opening produces one guaranteed record: " + str([kind, legacy, feminine]))
 				var entry: Dictionary = world.chronicle.entries().back()
 				check(entry.definition_id == notice.id and entry.minute == minute and entry.text == Text.render(notice.chronicle, {"actor":proof.identity}).text and not "{" in entry.text, "Old wording, name, gender and original date survive")
-				check(world.social_feed.messages.size() == 1 and world.social_feed.messages[0].text == "%s: «%s»." % [person.resident_name, notice.chat], "Exactly the original discoverer's first-person line reaches SocialFeed")
+				check(world.social_feed.messages.size() == 1 and world.social_feed.messages[0].text == "Реплика для чата; Открыта постройка; %s; %s." % [person.resident_name,preload("res://scripts/building_definition.gd").for_type(type).display_name], "Exactly one technical opening notice with the original actor identity reaches SocialFeed")
 				var reward: Dictionary = person.moodlets.get_entry("progress_driver")
 				check(reward.is_empty() == (type == T.SHEPHERD_HUT), "Seven gameplay rewards and the sheep exception remain unchanged")
 				if type != T.SHEPHERD_HUT: check(reward.expires_at_minute == minute + 1440 and person.mood == 60, "Existing reward duration and +10 mood are unchanged")

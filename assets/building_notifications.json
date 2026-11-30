@@ -2,43 +2,35 @@
   "openings": {
     "FARM": {
       "id": "building.open.farm",
-      "chronicle": "{actor.name} хочет развивать сельское хозяйство. Теперь мы можем построить ферму.",
-      "chat": "Эй, я могу это посадить, но мне нужно место, где можно хранить урожай!"
+      "chronicle": "{actor.name} хочет развивать сельское хозяйство. Теперь мы можем построить ферму."
     },
     "SAWMILL": {
       "id": "building.open.sawmill",
-      "chronicle": "{actor.name} предлагает пилить добытые брёвна. Теперь можно построить лесопилку.",
-      "chat": "Брёвен уже хватает. Пора пилить доски на лесопилке!"
+      "chronicle": "{actor.name} предлагает пилить добытые брёвна. Теперь можно построить лесопилку."
     },
     "POTTERY_WORKSHOP": {
       "id": "building.open.pottery_workshop",
-      "chronicle": "{actor.name} предлагает обжигать добытую глину. Открыта гончарная мастерская.",
-      "chat": "Глины хватает — хочу попробовать обжечь кирпичи!"
+      "chronicle": "{actor.name} предлагает обжигать добытую глину. Открыта гончарная мастерская."
     },
     "STONEMASON_WORKSHOP": {
       "id": "building.open.stonemason_workshop",
-      "chronicle": "{actor.name} предлагает обрабатывать добытый камень. Открыта каменотёсная мастерская.",
-      "chat": "Камень есть. Хочу делать из него ровные блоки!"
+      "chronicle": "{actor.name} предлагает обрабатывать добытый камень. Открыта каменотёсная мастерская."
     },
     "WINDMILL": {
       "id": "building.open.windmill",
-      "chronicle": "{actor.name} {actor.gender:собрал|собрала} первый урожай. Теперь можно построить мельницу.",
-      "chat": "Урожай есть! Предлагаю построить мельницу и молоть муку."
+      "chronicle": "{actor.name} {actor.gender:собрал|собрала} первый урожай. Теперь можно построить мельницу."
     },
     "SHEPHERD_HUT": {
       "id": "building.open.shepherd_hut",
-      "chronicle": "{actor.name} {actor.gender:заметил|заметила} дикую овцу. Теперь можно построить хижину пастуха.",
-      "chat": "Я вижу дикую овцу! Давайте построим хижину пастуха."
+      "chronicle": "{actor.name} {actor.gender:заметил|заметила} дикую овцу. Теперь можно построить хижину пастуха."
     },
     "WEAVER_WORKSHOP": {
       "id": "building.open.weaver_workshop",
-      "chronicle": "{actor.name} {actor.gender:получил|получила} первую шерсть. Открыта ткацкая мастерская.",
-      "chat": "Шерсть есть! Хочу попробовать соткать из неё ткань."
+      "chronicle": "{actor.name} {actor.gender:получил|получила} первую шерсть. Открыта ткацкая мастерская."
     },
     "TAILOR_WORKSHOP": {
       "id": "building.open.tailor_workshop",
-      "chronicle": "{actor.name} {actor.gender:изготовил|изготовила} первую ткань. Открыта швейная мастерская.",
-      "chat": "Ткань готова. Предлагаю открыть швейную мастерскую!"
+      "chronicle": "{actor.name} {actor.gender:изготовил|изготовила} первую ткань. Открыта швейная мастерская."
     }
   },
   "construction_completed": {

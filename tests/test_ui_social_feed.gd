@@ -22,11 +22,11 @@ func run() -> void:
 	var event=world.social_events.resolve(world.residents[0],world.residents[1],E.Context.CONVERSATION)
 	check(event!=null and world.social_feed.messages.size()==initial and received.is_empty(),"A refused narrative admission adds no message to the confirmed domain contact")
 	check(world.day_events.rng.state==probe.state,"The actual contact consumes exactly one unsuccessful narrative admission")
-	# Exercise the current daytime channel and independent shepherd UI routes.
+	# Exercise both confirmed sources through the same ChatController.
 	preload("res://tests/day_effect_test_setup.gd").emit_notice(world)
 	check(world.social_feed.messages.back().text==received.back(),"Daytime message keeps exact sender and text")
-	world.resident_runtimes[0].shepherd.say("Мне некуда привести овцу")
-	check(world.social_feed.messages.back().text=="%s: «Мне некуда привести овцу»." % world.residents[0].resident_name,"Independent diagnostic resident message remains available")
+	world.resident_runtimes[0].shepherd._report_status("Мне некуда привести овцу")
+	check(world.social_feed.messages.back().text=="Реплика для чата; Работа пастуха; %s; Некуда привести овцу." % world.residents[0].resident_name,"Shepherd status uses central technical formatting")
 	var before: Array=received.duplicate()
 	world.social_feed._show_latest()
 	check(received==before,"Rendering cannot generate additional social messages")

@@ -128,7 +128,7 @@ func _on_building_discovered(type: int) -> void:
 	# Chronicle callbacks may remove the discoverer or reuse their public ID.
 	var person: RefCounted = fact.active_resident("actor", player_control)
 	if person != null and _event_resident_active(person) and not is_queued_for_deletion():
-		social_feed.add_resident_message(person.id, person.resident_name, notice.chat)
+		if is_instance_valid(chat_controller): chat_controller.publish_result(fact, person)
 
 func _observe_building_completion(building: RefCounted) -> void:
 	if building.previously_built or building.is_upgrading(): return

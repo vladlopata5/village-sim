@@ -1,5 +1,5 @@
 extends RefCounted
-## Immediate, passive presentation of committed event context. No gameplay or queues.
+## Sole gameplay message formatter/publisher. Passive, immediate; no gameplay or queues.
 const Result = preload("res://scripts/confirmed_game_result.gd")
 # Reuse canonical receipts, with no retained event IDs or context history.
 static var _consumer := RefCounted.new()
@@ -7,6 +7,29 @@ const Data = preload("res://scripts/event_store_data.gd")
 const Facts = preload("res://scripts/event_facts.gd")
 const Skills = preload("res://scripts/skill_type.gd")
 const Chronicle = preload("res://scripts/settlement_chronicle.gd")
+const BuildingDefinition = preload("res://scripts/building_definition.gd")
+const BuildingType = preload("res://scripts/building_type.gd")
+const SHEPHERD_REASONS := {
+	"not_shepherd":"Нужна профессия пастуха",
+	"no_hut":"Некуда привести овцу",
+	"claimed":"Овцу уже забрали",
+	"housing_full":"В хижине больше нет места",
+	"animal_gone":"Животное исчезло",
+	"wool_full":"Нет места для шерсти",
+	"interrupted":"Действие прервано",
+	"cannot_catch":"Не удаётся догнать овцу",
+	"work_unavailable":"Работа стала недоступна",
+	"service_unavailable":"Место обслуживания недоступно",
+	"shearing_interrupted":"Стрижка прервана",
+	"hut_unreachable":"Не удаётся добраться до хижины",
+	"escort_interrupted":"Сопровождение прервано",
+	"acceptance_cancelled":"Приёмка овцы отменена",
+	"animal_unavailable":"Овца недоступна",
+	"entrance_unavailable":"Вход недоступен",
+	"hut_unavailable":"Хижина перестала работать",
+	"wool_reserve_lost":"Потерян резерв для шерсти",
+	"service_lost":"Место обслуживания потеряно"
+}
 const EVENT_NAMES := {
 	"social.work_business_chat":"Разговор о делах",
 	"social.work_useful_hint":"Полезный совет",
@@ -46,6 +69,21 @@ var _feed: WeakRef
 func setup(feed: Object) -> void:
 	_feed = weakref(feed) if is_instance_valid(feed) else null
 
+# Direct domain sources already committed the action; no narrative selection is involved.
+func publish_result(receipt: Result, speaker: RefCounted = null) -> bool:
+	if receipt==null: return false
+	var packet:=receipt.snapshot()
+	if packet.type not in ["building.unlocked","building.placed","shepherd.status"]: return false
+	if packet.type!="building.placed":
+		if speaker==null or packet.participants.size()!=1: return false
+		var actor: Dictionary=packet.participants[0]
+		if actor.role!="actor" or actor.id!=String(speaker.id) or actor.instance!=speaker.get_instance_id(): return false
+		actor["name"]=speaker.resident_name
+	packet["result_id"]=packet.id
+	packet["result_type"]=packet.type
+	Result._freeze(packet)
+	return publish(packet,receipt)
+
 func publish(context: Dictionary,receipt: Result = null) -> bool:
 	if receipt==null: return false
 	var origin:=receipt.snapshot()
@@ -60,7 +98,10 @@ func publish(context: Dictionary,receipt: Result = null) -> bool:
 	return delivered if delivered is bool else true
 
 func format_context(context: Dictionary) -> String:
-	if not Facts.plain(context) or not Data.text(context.get("definition_id")) or not context.get("participants") is Array or not context.get("context") is Dictionary: return ""
+	if not Facts.plain(context): return ""
+	if context.get("result_type") in ["building.unlocked","building.placed","shepherd.status"]:
+		return _format_result(context)
+	if not Data.text(context.get("definition_id")) or not context.get("participants") is Array or not context.get("context") is Dictionary: return ""
 	var names: PackedStringArray = []
 	for person in context.participants:
 		if not person is Dictionary or not Data.text(person.get("id")): return ""
@@ -82,3 +123,22 @@ func format_context(context: Dictionary) -> String:
 	if Data.minute(context.get("minute")):
 		parts.append(Chronicle.date_text(int(context.minute))+" "+Chronicle.time_text(int(context.minute)))
 	return "; ".join(parts)+"."
+
+func _format_result(packet: Dictionary) -> String:
+	if not packet.get("context") is Dictionary or not packet.get("participants") is Array: return ""
+	var details: Dictionary=packet.context
+	if packet.result_type=="building.placed":
+		var building_name:=_building_name(details.get("building_type"))
+		return "Староста; Размещено строительство; %s." % building_name if not building_name.is_empty() else ""
+	if packet.participants.size()!=1 or not packet.participants[0] is Dictionary: return ""
+	var name: Variant=packet.participants[0].get("name")
+	if not Data.text(name): return ""
+	if packet.result_type=="building.unlocked":
+		var building_name:=_building_name(details.get("building_type"))
+		return "Реплика для чата; Открыта постройка; %s; %s." % [name,building_name] if not building_name.is_empty() else ""
+	var reason: Variant=details.get("reason")
+	return "Реплика для чата; Работа пастуха; %s; %s." % [name,SHEPHERD_REASONS[reason]] if reason in SHEPHERD_REASONS else ""
+
+func _building_name(category: Variant) -> String:
+	if not Data.integer(category) or int(category) not in BuildingType.Type.values(): return ""
+	return BuildingDefinition.for_type(int(category)).display_name

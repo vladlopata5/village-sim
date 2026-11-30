@@ -421,6 +421,10 @@ func _confirm_building_placement() -> BuildingInstance:
 		building_ghost.refresh()
 	if not placement.is_active(): game_ui.info_panel.clear_type_preview()
 	_sync_catalogue()
+	if building!=null:
+		# Only this player confirmation path reports placement, after its normal commit/UI work.
+		var receipt = preload("res://scripts/confirmed_game_result.gd").new(self,"building.placed",String(building.id),game_time.total_minutes,[],{"building_id":String(building.id),"building_type":building.type})
+		if is_instance_valid(chat_controller): chat_controller.publish_result(receipt)
 	return building
 func _process(_delta: float) -> void:
 	_poll_building_work()
