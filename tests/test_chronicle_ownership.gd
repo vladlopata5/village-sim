@@ -59,17 +59,23 @@ func no_legacy_main() -> void:
 	check(messages.size() == 2 and world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes), "New anger background still grants its guaranteed moodlet and chat")
 	check(world.residents[0].get_opinion(world.residents[1].id) == snapshot.opinion_after_1 and world.residents[1].get_opinion(world.residents[0].id) == snapshot.opinion_after_2, "Independent social simulation commits both directed opinions")
 	world.residents[0].moodlets.remove("angry")
-	for index in 2: world.player_control.assign_profession(world.residents[index].id, ProfessionType.COOK)
+	var kitchen_positions := [Vector3(-18, 0, 5), Vector3(-28, 0, 14)]
+	for index in kitchen_positions.size():
+		var kitchen := Building.new(StringName("chronicle_kitchen_%d" % index), Definition.for_type(Type.FOOD), Coordinates.to_sim(kitchen_positions[index]))
+		world.buildings.append(kitchen)
+		world._show_building(kitchen)
+		check(world.player_control.assign_workplace(world.residents[index].id, kitchen.id, ProfessionType.COOK), "Each rival works in a separate registered kitchen")
 	var probe := RandomNumberGenerator.new()
 	for value in 1000:
 		probe.seed = value
 		if probe.randi_range(0, world.residents.size() - 1) == 0:
 			world.story_director.rng.seed = value; break
 	world.game_time.debug_skip_minutes(960)
-	check(world.story_director.active_stories().size() == 1, "Real night schedule launches Competition without a legacy service")
+	var stories: Array = world.story_director.active_stories()
+	check(stories.size() == 1 and stories[0].definition_id == "competition", "Real night schedule launches Competition without a legacy service")
 	world.game_time.debug_skip_minutes(480)
 	resolve_pair(world, world.residents[0], world.residents[1], [0, 0])
-	check(messages.size() == 3 and world.residents[0].moodlets.is_active("irritation", world.game_time.total_minutes) and not world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes), "Competition takes priority over the eligible anger background and applies its existing effects")
+	check(messages.size() == 3 and messages.back()[3].definition_id == "competition.barbs" and world.residents[0].moodlets.is_active("irritation", world.game_time.total_minutes) and not world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes), "Competition takes priority over the eligible anger background and applies its existing effects")
 	check(world.chronicle == history and history.size() == 1, "Background/story channels add no entries beyond the independent startup discovery")
 	world.game_ui.open_window(&"chronicle"); await process_frame
 	check(window.visible and not window.empty_label.visible and history.changed.get_connections().size() == 1, "One direct UI subscription survives contacts, midnight and story execution")
