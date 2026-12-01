@@ -75,10 +75,6 @@ func advance_from_contact(first: RefCounted, second: RefCounted, minute: int, be
 		return _commit_transition(prepare_transition(first, second, level - direction, minute), minute, before)
 	if direction == 0 or depth >= Balance.SOCIAL_LINK_STRENGTHEN_OPINION.size() or mutual < Balance.SOCIAL_LINK_STRENGTHEN_OPINION[depth]:
 		return false
-	var limits: Array = Balance.SOCIAL_LINK_POSITIVE_LIMITS if direction > 0 else Balance.SOCIAL_LINK_NEGATIVE_LIMITS
-	var tier := ("positive_" if direction > 0 else "negative_") + str(depth + 1)
-	if counts_for(first)[tier] >= limits[depth] or counts_for(second)[tier] >= limits[depth]:
-		return false
 	return _commit_transition(prepare_transition(first, second, level + direction, minute), minute, before)
 
 func prepare_transition(first: RefCounted, second: RefCounted, level: Variant, minute: int, special: bool = false) -> Dictionary:
@@ -92,10 +88,10 @@ func prepare_transition(first: RefCounted, second: RefCounted, level: Variant, m
 		"revision": link.revision, "level": level, "special": special,
 	}
 
-func commit_transition(prepared: Dictionary, minute: int) -> bool:
-	return _commit_transition(prepared, minute)
+func commit_transition(prepared: Dictionary, minute: int, allow_soft_limit_override: bool = false) -> bool:
+	return _commit_transition(prepared, minute, null, allow_soft_limit_override)
 
-func _commit_transition(prepared: Dictionary, minute: int, contact_before: Variant = null) -> bool:
+func _commit_transition(prepared: Dictionary, minute: int, contact_before: Variant = null, allow_soft_limit_override: bool = false) -> bool:
 	if prepared.get("store_id") != get_instance_id(): return false
 	var first_id: Variant = prepared.get("first")
 	var second_id: Variant = prepared.get("second")
@@ -110,6 +106,7 @@ func _commit_transition(prepared: Dictionary, minute: int, contact_before: Varia
 	var special: Variant = prepared.get("special")
 	if not special is bool or link.revision != prepared.get("revision"): return false
 	if not _can_transition(link, level, minute, special): return false
+	if not _within_limits(first, second, link.link_level, level, allow_soft_limit_override): return false
 	_sequence += 1
 	_pairs[_pair_key(first_id, second_id)] = {
 		"link_level": level,
@@ -146,6 +143,24 @@ func _notify_opinion(first: RefCounted, second: RefCounted, before: int, after: 
 static func _can_transition(link: Dictionary, level: Variant, minute: int, special: bool) -> bool:
 	if link.is_empty() or not valid_level(level) or minute < 0 or level == link.link_level: return false
 	return special or absi(level - link.link_level) == 1
+
+func _within_limits(first: RefCounted, second: RefCounted, previous: int, next: int, allow_soft_limit_override: bool) -> bool:
+	var retained_depth := absi(previous) if signi(previous) == signi(next) else 0
+	var next_depth := absi(next)
+	if next_depth <= retained_depth: return true
+	# Only newly entered tiers grow. Read live counts here since another pair may
+	# have taken a slot after this transition was prepared.
+	var first_counts := counts_for(first)
+	var second_counts := counts_for(second)
+	var prefix := "positive_" if next > 0 else "negative_"
+	var soft_limits := Balance.SOCIAL_LINK_POSITIVE_SOFT_LIMITS if next > 0 else Balance.SOCIAL_LINK_NEGATIVE_SOFT_LIMITS
+	var hard_limits := Balance.SOCIAL_LINK_POSITIVE_HARD_LIMITS if next > 0 else Balance.SOCIAL_LINK_NEGATIVE_HARD_LIMITS
+	for index in range(retained_depth, next_depth):
+		var tier := prefix + str(index + 1)
+		var most := maxi(first_counts[tier], second_counts[tier])
+		if most >= hard_limits[index] or (not allow_soft_limit_override and most >= soft_limits[index]):
+			return false
+	return true
 
 func counts_for(resident: RefCounted) -> Dictionary:
 	if resident == null or resident_for(resident.id) != resident: return {}
