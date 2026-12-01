@@ -42,7 +42,7 @@ func fixture() -> Dictionary:
 	f.clock.total_minutes=635
 	var active:=func(person):return f.control.get_resident(person.id)==person
 	f.world.resident_active=active
-	f.social.setup(f.world,f.clock,[],active)
+	f.social.setup(f.world,f.clock,[],active,f.control.social_links)
 	f.contacts.setup(f.control,f.clock,active,f.social)
 	f.contacts.operation_rng=Gate.new();f.contacts.participant_rng=Gate.new();f.social.rng=Reactions.new()
 	for index in 3:
@@ -85,8 +85,8 @@ func without_narrative() -> void:
 	a.begin_operation(owner,"RECIPE",1,{"recipe_id":"same-test"})
 	check(a.data.get_opinion(b.data.id)==0 and b.data.get_opinion(a.data.id)==0,"Negative reactions also use ordinary directed opinion changes")
 	for epoch in range(2,82):a.begin_operation(owner,"RECIPE",epoch)
-	check(a.data.get_opinion(b.data.id)==-25 and b.data.get_opinion(a.data.id)==-25,"Repeated negative contacts respect level-zero opinion bounds")
-	check(f.control.social_links.get_level(a.data,b.data)==0,"No automatic link level transition exists in the independent simulation")
+	check(a.data.get_opinion(b.data.id)==-80 and b.data.get_opinion(a.data.id)==-80,"Repeated negative contacts retain the original directed deltas")
+	check(f.control.social_links.get_level(a.data,b.data)==-3,"Distinct confirmed operations at the same minute develop links without narrative or a cooldown")
 	cleanup(f)
 func ordinary_branches() -> void:
 	for partner in [true,false]:

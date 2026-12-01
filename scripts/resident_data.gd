@@ -273,8 +273,8 @@ func _opinion_bounds(other_id: StringName, current: int) -> Vector2i:
 	var level := 0
 	if _social_links != null:
 		level = _social_links.get_level(self, _social_links.resident_for(String(other_id)))
-	var center := level * Balance.OPINION_LINK_STEP
-	return Vector2i(mini(current, center - Balance.OPINION_LINK_STEP), maxi(current, center + Balance.OPINION_LINK_STEP))
+	var bounds := preload("res://scripts/social_link_store.gd").opinion_range(level)
+	return Vector2i(mini(current, bounds.x), maxi(current, bounds.y))
 
 func get_relationship(other_id: StringName) -> Relationship:
 	if other_id == StringName(id) or other_id.is_empty(): return null

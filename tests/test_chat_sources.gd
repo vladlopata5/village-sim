@@ -6,6 +6,10 @@ const Definition=preload("res://scripts/building_definition.gd")
 const T=preload("res://scripts/building_type.gd").Type
 const Fixture=preload("res://tests/canonical_ui_fixture.gd")
 const C=preload("res://scripts/world_3d/world_coordinates.gd")
+const SocialEvent=preload("res://scripts/social_event.gd")
+class ReactionRoll extends RefCounted:
+	var value:=100.0
+	func randf_range(_minimum: float, _maximum: float) -> float: return value
 class Sink extends RefCounted:
 	var texts: Array=[]
 	var accept:=true
@@ -27,6 +31,7 @@ func run() -> void:
 	await placements()
 	opening_failures()
 	shepherd_statuses()
+	relationship_notices()
 	print("Chat sources: %d checks, %d failures" % [checks,failures])
 	quit(int(failures!=0))
 func direct_sources() -> void:
@@ -124,4 +129,44 @@ func shepherd_statuses() -> void:
 	world.chat_controller.setup(null)
 	job._report_status("Действие прервано")
 	check(job.phase==job.Phase.NONE,"Unavailable chat has no shepherd operation effects")
+	world.free()
+
+func relationship_notices() -> void:
+	var world=Fixture.make(self)
+	world.game_time.set_process(false)
+	world._day_background=[]
+	var sink:=Sink.new()
+	world.chat_controller.setup(sink)
+	var a: RefCounted=world.residents[0]
+	var b: RefCounted=world.residents[1]
+	a.resident_name="Тоби"
+	b.resident_name="Брум"
+	a.set_traits([])
+	b.set_traits([])
+	var links: RefCounted=world.player_control.social_links
+	var receipts: Array=[]
+	links.transition_committed.connect(func(receipt):receipts.append(receipt))
+	var minute: int=world.game_time.total_minutes
+	check(links.commit_transition(links.prepare_transition(a,b,1,minute),minute),"The shared commit path also publishes scripted changes")
+	check(sink.texts.size()==1,"The scripted change establishes a recent publication")
+	a.set_opinion(b.id,46)
+	b.set_opinion(a.id,48)
+	var rolls:=ReactionRoll.new()
+	world.social_events.rng=rolls
+	var result: RefCounted=world.social_events.resolve(a,b,SocialEvent.Context.WORK)
+	check(result!=null and links.get_level(a,b)==2 and sink.texts.size()==2 and sink.texts.back()=="Изменение отношений; Тоби, Брум; Приятели → Друзья; opinion: 47/49.","Confirmed transition bypasses the recent-message interval with exact final opinions")
+	if receipts.size()==2:
+		check(world.chat_controller._reaction_kind({"result_type":"relationship.changed"})=="system" and not world.chat_controller.publish_result(receipts.back()) and sink.texts.size()==2,"A transition is a system notice and cannot be published again")
+	else: check(false,"Each transition produces one receipt")
+	sink.accept=false
+	a.set_opinion(b.id,31)
+	b.set_opinion(a.id,75)
+	sink.callback=func():
+		check(links.get_level(a,b)==1 and a.get_opinion(b.id)==30 and b.get_opinion(a.id)==50,"The chat sees the complete transition before drawing or refusing the notice")
+	rolls.value=0.0
+	result=world.social_events.resolve(a,b,SocialEvent.Context.WORK)
+	check(result!=null and links.get_level(a,b)==1 and a.get_opinion(b.id)==30 and b.get_opinion(a.id)==50 and receipts.size()==3,"A rejected chat delivery cannot cancel the committed level or clamps")
+	if result!=null and receipts.size()==3:
+		check(result.confirmed_context().payload.opinion_after_2==74 and receipts.back().snapshot().context.opinion_2==50,"The ordinary reaction keeps its own delta and the separate transition captures the clamp")
+	sink.callback=Callable()
 	world.free()

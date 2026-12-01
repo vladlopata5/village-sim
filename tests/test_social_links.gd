@@ -6,6 +6,8 @@ const Social = preload("res://scripts/social_event_service.gd")
 const Event = preload("res://scripts/social_event.gd")
 const Trait = preload("res://scripts/trait_type.gd")
 const Mood = preload("res://tests/mood_test_setup.gd")
+const Clock = preload("res://scripts/game_time.gd")
+const SocialWorld = preload("res://scripts/social_world.gd")
 
 class Rolls extends RefCounted:
 	var values: Array[float] = [100.0, 0.0]
@@ -29,6 +31,8 @@ func _run() -> void:
 	opinions()
 	lifecycle_and_facts()
 	reactions()
+	natural_transitions()
+	cumulative_limits()
 	print("Social links: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
 
@@ -45,15 +49,13 @@ func transitions() -> void:
 	var first := links.prepare_transition(a, b, 1, 7)
 	var stale := links.prepare_transition(b, a, -1, 7)
 	check(links.commit_transition(first, 12), "First transition commits at a later minute")
-	check(links.get_level(b, a) == 1 and links.get_link(a, b).normal_transition_available_at == 10092, "Symmetric deadline uses commit time")
-	check(not links.commit_transition(first, 13) and not links.commit_transition(stale, 10092), "Replay and competing stale preparation rejected")
-	check(links.prepare_transition(b, a, 0, 10091).is_empty(), "Blocked at 10079 minutes")
-	var normal := links.prepare_transition(b, a, 0, 10092)
-	check(not normal.is_empty() and not links.commit_transition(normal, 10091), "Commit rechecks time")
-	check(links.commit_transition(normal, 10092) and not links.normal_transition_ready(a, b, 10092), "Return to zero retains cooldown")
-	check(links.prepare_transition(b, a, 0, 10093, true).is_empty() and links.get_link(a, b).normal_transition_available_at == 20172, "Same level does not extend cooldown")
-	check(links.commit_transition(links.prepare_transition(a, b, -3, 10093, true), 10093), "Special transition bypasses time and adjacency")
-	check(links.get_link(b, a).normal_transition_available_at == 20173, "Special transition starts a fresh cooldown")
+	check(links.get_level(b, a) == 1, "Level is symmetric")
+	check(not links.commit_transition(first, 12) and not links.commit_transition(stale, 12), "Replay and competing stale preparation rejected")
+	var normal := links.prepare_transition(b, a, 0, 12)
+	check(not normal.is_empty() and not links.commit_transition(normal, -1), "Commit validates the minute")
+	check(links.commit_transition(normal, 12) and links.get_level(a, b)==0, "Separate adjacent changes can commit in the same minute")
+	check(links.prepare_transition(b, a, 0, 12, true).is_empty(), "No same-level change")
+	check(links.commit_transition(links.prepare_transition(a, b, -3, 12, true), 12), "Explicit special transition can bypass adjacency")
 	var projected := links.counts_after_transition(a, b, -2)
 	check(projected.negative_1 == 1 and projected.negative_2 == 1 and projected.negative_3 == 0, "Projection replaces old contribution once")
 	var neighbors: Array = []
@@ -78,9 +80,9 @@ func opinions() -> void:
 	check(links.commit_transition(links.prepare_transition(a, b, -2, 1, true), 1), "Change level across zero")
 	b.set_opinion("a", -65)
 	check(links.commit_transition(links.prepare_transition(a, b, 0, 2, true), 2), "Return to level zero")
-	check(a.get_opinion("b") == 65 and b.get_opinion("a") == -65, "Level writes never change either opinion")
-	check(not a.set_opinion("b", 75) and not b.change_opinion("a", -1), "Outward writes rejected from both sides")
-	check(a.apply_opinion_change("b", -1) == {"before": 65, "after": 64} and b.set_opinion("a", -64), "Small steps move toward the range")
+	check(a.get_opinion("b") == -25 and b.get_opinion("a") == -25, "The shared commit primitive clamps both opinions across scripted changes")
+	check(not a.change_opinion("b", -1) and not b.change_opinion("a", -1), "Outward writes rejected after the clamp")
+	check(a.apply_opinion_change("b", 1) == {"before": -25, "after": -24} and b.set_opinion("a", -24), "Small opinion changes retain their regular magnitude")
 	check(a.set_opinion("b", -1000) and a.get_opinion("b") == -25 and b.change_opinion("a", 1000) and b.get_opinion("a") == 25, "Overshoot clamps at the opposite edge")
 	check(not a.set_opinion("missing", 15), "Bound resident cannot create a stale opinion for an unknown ID")
 
@@ -106,7 +108,7 @@ func lifecycle_and_facts() -> void:
 	var b := Data.new("b", "B", 25)
 	control.setup([a, b], [])
 	var links := control.social_links
-	check(links.get_level(a,b)==0 and links.normal_transition_ready(a,b,0),"Default pair data available without old fact projections")
+	check(links.get_level(a,b)==0,"Default pair data available without old fact projections")
 	check(links.commit_transition(links.prepare_transition(a, b, 1, 0), 0), "Live registry connects pair")
 	a.set_opinion("b", 22)
 	b.set_opinion("a", 11)
@@ -127,7 +129,7 @@ func lifecycle_and_facts() -> void:
 	control.unregister_resident("b", true)
 	check(a.get_opinion("b") == 0 and links.counts_for(a).negative_1 == 0, "Permanent removal also works after temporary absence")
 	control.register_resident(replacement)
-	check(links.get_level(a, replacement) == 0 and links.normal_transition_ready(a, replacement, 10082), "Re-registration after deletion starts clean")
+	check(links.get_level(a, replacement) == 0, "Re-registration after deletion starts clean")
 	control.unregister_resident("b")
 	a.set_opinion("b", 18)
 	control.register_resident(Data.new("b", "Third identity", 25))
@@ -159,3 +161,96 @@ func reactions() -> void:
 	check(rng.draws == 2 and payload.reaction_1 == "POSITIVE" and payload.reaction_2 == "NEGATIVE", "Independent rolls preserve confirmed payload")
 	check(payload.attitude_2_to_1 == 0 and payload.opinion_before_2 == 0 and payload.opinion_after_2 == -1 and b.get_opinion("a") == 20, "Both directions commit before the first opinion notification can edit current state")
 	service.free()
+
+func contact_fixture() -> Dictionary:
+	var fixture := {"links": Store.new(), "social": Social.new(), "clock": Clock.new(),
+		"world": SocialWorld.new(), "facts": []}
+	fixture.clock.total_minutes = 635
+	fixture.social.setup(fixture.world, fixture.clock, [], Callable(), fixture.links)
+	fixture.links.transition_committed.connect(func(receipt): fixture.facts.append(receipt.snapshot()))
+	return fixture
+
+func close_fixture(fixture: Dictionary) -> void:
+	for connection in fixture.links.transition_committed.get_connections():
+		fixture.links.transition_committed.disconnect(connection.callable)
+	for node in [fixture.social, fixture.world, fixture.clock]: node.free()
+
+func neutral_contact(service: Node, a: RefCounted, b: RefCounted) -> void:
+	var rolls := Rolls.new()
+	var people := [a, b]
+	for index in 2:
+		var chance := Social.reaction_probabilities(Social.attitude(people[index], people[1-index]))
+		rolls.values[index] = chance[0] + chance[1] / 2.0
+	service.rng = rolls
+	var result: RefCounted = service.resolve(a, b, Event.Context.MEAL)
+	check(result != null and rolls.draws == 2, "An ordinary contact uses exactly the two existing reaction draws")
+
+func set_level(links: Store, a: RefCounted, b: RefCounted, level: int) -> void:
+	check(level == 0 or links.commit_transition(links.prepare_transition(a, b, level, 635, true), 635), "Fixture link level")
+
+func natural_transitions() -> void:
+	for direction in [1, -1]:
+		for depth in range(3):
+			for strengthening in [true, false]:
+				var fixture := contact_fixture()
+				var a := Data.new("a", "A", 25)
+				var b := Data.new("b", "B", 25)
+				var links: Store = fixture.links
+				links.register_resident(a)
+				links.register_resident(b)
+				var level: int = direction * (depth if strengthening else depth + 1)
+				var next: int = level + (direction if strengthening else -direction)
+				set_level(links, a, b, level)
+				fixture.facts.clear()
+				var threshold: int = [20,45,70][depth] if strengthening else [5,30,55][depth]
+				# Try one point short, then exactly at the threshold. On weakening,
+				# the second resident remains at the far edge and must be clamped.
+				var second: int = direction * (threshold if strengthening else absi(level) * 25 + 25)
+				a.set_opinion(b.id, direction * (threshold - 1 if strengthening else threshold + 1))
+				b.set_opinion(a.id, second)
+				neutral_contact(fixture.social, a, b)
+				check(links.get_level(a,b)==level and fixture.facts.is_empty(), "One point short cannot change level %d → %d" % [level,next])
+				a.set_opinion(b.id, direction * threshold)
+				neutral_contact(fixture.social, a, b)
+				check(links.get_level(a,b)==next and fixture.facts.size()==1, "Inclusive threshold commits exactly one tier %d → %d" % [level,next])
+				var expected_second: int = second if strengthening else direction * (absi(next) * 25 + 25)
+				check(a.get_opinion(b.id)==direction*threshold and b.get_opinion(a.id)==expected_second, "Opinions inside the new range are preserved and only the edge is clamped")
+				if not fixture.facts.is_empty():
+					var fact: Dictionary = fixture.facts[0]
+					check(fact.minute==635 and fact.type=="relationship.changed" and fact.context=={"previous_level":level,"new_level":next,"opinion_1":direction*threshold,"opinion_2":expected_second}, "The transition receipt freezes the final opinions and game time")
+				close_fixture(fixture)
+
+func cumulative_limits() -> void:
+	for direction in [1, -1]:
+		for depth in range(3):
+			for block_second in [false, true]:
+				var fixture := contact_fixture()
+				var links: Store = fixture.links
+				var a := Data.new("a", "A", 25)
+				var b := Data.new("b", "B", 25)
+				var full := b if block_second else a
+				links.register_resident(a)
+				links.register_resident(b)
+				var level: int = direction * depth
+				var next: int = level + direction
+				set_level(links, a, b, level)
+				var neighbors: Array = []
+				for index in ([10,4,2] if direction>0 else [5,3,1])[depth]:
+					var neighbor := Data.new("neighbor-%d" % index, "Neighbor", 25)
+					neighbors.append(neighbor)
+					links.register_resident(neighbor)
+					set_level(links, full, neighbor, direction * mini(3, depth + (2 if index==0 else 1)))
+				fixture.facts.clear()
+				a.set_opinion(b.id, direction * [20,45,70][depth])
+				b.set_opinion(a.id, direction * [20,45,70][depth])
+				neutral_contact(fixture.social, a, b)
+				check(links.get_level(a,b)==level and fixture.facts.is_empty(), "A full cumulative tier on either side blocks promotion")
+				check(links.get_level(full,neighbors[0])==direction*mini(3,depth+2), "No existing connection is displaced, including a stronger link")
+				var last: RefCounted = neighbors.back()
+				full.set_opinion(last.id, direction * [5,30,55][depth])
+				last.set_opinion(full.id, direction * (depth + 1) * 25)
+				neutral_contact(fixture.social, full, last)
+				check(links.get_level(full,last)==level, "Weakening succeeds at full capacity and frees the target tier")
+				neutral_contact(fixture.social, a, b)
+				check(links.get_level(a,b)==next and fixture.facts.size()==2, "The freed tier can be used in another contact at the same minute")
+				close_fixture(fixture)

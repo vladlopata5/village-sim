@@ -89,12 +89,14 @@ func _ready() -> void:
 	for runtime in resident_runtimes: _bind_resident_social(runtime)
 	add_child(social_events)
 	social_events.logger = game_logger
-	social_events.setup(social_world, game_time, buildings, _event_resident_active)
+	social_events.setup(social_world, game_time, buildings, _event_resident_active, player_control.social_links)
 	add_child(social_contacts)
 	social_contacts.setup(player_control,game_time,_event_resident_active,social_events)
 	social_feed = preload("res://scripts/social_feed.gd").new()
 	social_feed.name = "SocialFeed"
 	$HUD.add_child(social_feed)
+	chat_controller.setup(social_feed, player_control, get_tree())
+	player_control.social_links.transition_committed.connect(_on_relationship_transition)
 	building_unlocks.discovered.connect(_on_building_discovered)
 	_setup_day_events()
 	_build_hud()
@@ -189,7 +191,6 @@ func _has_professional_work_context(person: ResidentData, has_structural_work: b
 
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)
-	chat_controller.setup(social_feed, player_control, get_tree())
 	day_events.event_committed.connect(chat_controller.publish)
 	var parser := JSON.new()
 	if parser.parse(FileAccess.get_file_as_string("res://assets/events/day_background.json")) != OK or not parser.data is Array:
@@ -200,6 +201,9 @@ func _setup_day_events() -> void:
 	var configured: bool = stories is Array and story_event_catalog.configure(stories)
 	assert(configured, "Invalid competition story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
+
+func _on_relationship_transition(receipt: RefCounted) -> void:
+	if is_instance_valid(chat_controller): chat_controller.publish_result(receipt)
 
 func _on_day_social_committed(result: RefCounted) -> void:
 	if result.cancelled: return

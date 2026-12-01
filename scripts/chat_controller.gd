@@ -9,6 +9,8 @@ const Skills = preload("res://scripts/skill_type.gd")
 const Chronicle = preload("res://scripts/settlement_chronicle.gd")
 const BuildingDefinition = preload("res://scripts/building_definition.gd")
 const BuildingType = preload("res://scripts/building_type.gd")
+const SocialLinks = preload("res://scripts/social_link_store.gd")
+const DIRECT_RESULTS := ["building.unlocked", "building.placed", "shepherd.status", "relationship.changed"]
 const SHEPHERD_REASONS := {
 	"not_shepherd":"Нужна профессия пастуха",
 	"no_hut":"Некуда привести овцу",
@@ -182,8 +184,8 @@ func _background(context: Dictionary) -> bool:
 func publish_result(receipt: Result, speaker: RefCounted = null) -> bool:
 	if receipt==null: return false
 	var packet:=receipt.snapshot()
-	if packet.type not in ["building.unlocked","building.placed","shepherd.status"]: return false
-	if packet.type!="building.placed":
+	if packet.type not in DIRECT_RESULTS: return false
+	if packet.type not in ["building.placed", "relationship.changed"]:
 		if speaker==null or packet.participants.size()!=1: return false
 		var actor: Dictionary=packet.participants[0]
 		if actor.role!="actor" or actor.id!=String(speaker.id) or actor.instance!=speaker.get_instance_id(): return false
@@ -240,7 +242,7 @@ func _deliver(text: String, context: Dictionary, discussion: Dictionary = {}, re
 
 func format_context(context: Dictionary) -> String:
 	if not Facts.plain(context): return ""
-	if context.get("result_type") in ["building.unlocked","building.placed","shepherd.status"]:
+	if context.get("result_type") in DIRECT_RESULTS:
 		return _format_result(context)
 	if not Data.text(context.get("definition_id")) or not context.get("participants") is Array or not context.get("context") is Dictionary: return ""
 	var names: PackedStringArray = []
@@ -271,6 +273,8 @@ func _format_result(packet: Dictionary) -> String:
 	if packet.result_type=="building.placed":
 		var building_name:=_building_name(details.get("building_type"))
 		return "Староста; Размещено строительство; %s." % building_name if not building_name.is_empty() else ""
+	if packet.result_type=="relationship.changed":
+		return _format_relationship_change(packet.participants, details)
 	if packet.participants.size()!=1 or not packet.participants[0] is Dictionary: return ""
 	var name: Variant=packet.participants[0].get("name")
 	if not Data.text(name): return ""
@@ -279,6 +283,18 @@ func _format_result(packet: Dictionary) -> String:
 		return "Реплика для чата; Открыта постройка; %s; %s." % [name,building_name] if not building_name.is_empty() else ""
 	var reason: Variant=details.get("reason")
 	return "Реплика для чата; Работа пастуха; %s; %s." % [name,SHEPHERD_REASONS[reason]] if reason in SHEPHERD_REASONS else ""
+
+func _format_relationship_change(participants: Array, details: Dictionary) -> String:
+	if participants.size()!=2: return ""
+	var names := PackedStringArray()
+	for person in participants:
+		if not person is Dictionary or not Data.text(person.get("name")): return ""
+		names.append(person.name)
+	if not SocialLinks.valid_level(details.get("previous_level")) or not SocialLinks.valid_level(details.get("new_level")): return ""
+	if not Data.integer(details.get("opinion_1")) or not Data.integer(details.get("opinion_2")): return ""
+	return "Изменение отношений; %s; %s → %s; opinion: %d/%d." % [
+		", ".join(names), SocialLinks.level_name(details.previous_level), SocialLinks.level_name(details.new_level),
+		details.opinion_1, details.opinion_2]
 
 func _building_name(category: Variant) -> String:
 	if not Data.integer(category) or int(category) not in BuildingType.Type.values(): return ""

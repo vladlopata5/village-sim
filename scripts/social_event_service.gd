@@ -5,6 +5,7 @@ const Event = preload("res://scripts/social_event.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
+const SocialLinks = preload("res://scripts/social_link_store.gd")
 signal event_resolved(result: Event)
 signal interaction_committed(result: Event)
 var enabled := true
@@ -20,12 +21,14 @@ var _publishing_commits := false
 var _committed: Array[Event] = []
 var _resolving: Array[Event] = []
 var _resident_active: Callable
+var _links: SocialLinks
 func _init() -> void:
 	rng.randomize()
 func set_seed(value: int) -> void:
 	rng.seed = value
-func setup(social_world: Node, game_clock: Node, locations: Array, resident_active: Callable = Callable()) -> void:
+func setup(social_world: Node, game_clock: Node, locations: Array, resident_active: Callable = Callable(), links: SocialLinks = null) -> void:
 	_resident_active = resident_active
+	_links = links
 	world = social_world
 	clock = game_clock
 	buildings = locations
@@ -136,9 +139,11 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	var first_change = a.get_relationship(b.id) if a._write_opinion(b.id, applied_1.after, false) else null
 	var second_change = b.get_relationship(a.id) if b._write_opinion(a.id, applied_2.after, false) else null
 	operation["committed"]=true # Both directed writes exist before any external notification.
-	if first_change != null: first_change.opinion_changed.emit()
-	if second_change != null and b.get_relationship(a.id) == second_change and second_change.opinion == applied_2.after:
-		second_change.opinion_changed.emit()
+	var advanced := _links != null and _links.advance_from_contact(a, b, minute, Vector2i(applied_1.before, applied_2.before))
+	if not advanced:
+		if first_change != null: first_change.opinion_changed.emit()
+		if second_change != null and b.get_relationship(a.id) == second_change and second_change.opinion == applied_2.after:
+			second_change.opinion_changed.emit()
 	if result.cancelled or not _active_pair(a, b):
 		_finish_resolution(result)
 		return null

@@ -1,7 +1,9 @@
 extends RefCounted
 ## Shared state for unordered pairs. Directed opinions belong to ResidentData.
-const TRANSITION_COOLDOWN_MINUTES := 10080
+const Balance = preload("res://scripts/balance_config.gd")
+const Result = preload("res://scripts/confirmed_game_result.gd")
 const LEVEL_NAMES := ["Заклятые враги", "Враги", "Неприязнь", "Знакомые / нет выраженной связи", "Приятели", "Друзья", "Близкие друзья"]
+signal transition_committed(receipt: Result)
 
 var _residents: Dictionary = {}
 var _pairs: Dictionary = {}
@@ -13,6 +15,10 @@ static func valid_level(level: Variant) -> bool:
 
 static func level_name(level: int) -> String:
 	return LEVEL_NAMES[level + 3] if valid_level(level) else ""
+
+static func opinion_range(level: int) -> Vector2i:
+	var center := level * Balance.OPINION_LINK_STEP
+	return Vector2i(center - Balance.OPINION_LINK_STEP, center + Balance.OPINION_LINK_STEP)
 
 func knows_id(id: String) -> bool:
 	return _residents.has(id)
@@ -51,15 +57,29 @@ func _valid_pair(first: RefCounted, second: RefCounted) -> bool:
 
 func get_link(first: RefCounted, second: RefCounted) -> Dictionary:
 	if not _valid_pair(first, second): return {}
-	return _pairs.get(_pair_key(first.id, second.id), {"link_level": 0, "normal_transition_available_at": null, "revision": 0}).duplicate()
+	return _pairs.get(_pair_key(first.id, second.id), {"link_level": 0, "revision": 0}).duplicate()
 
 func get_level(first: RefCounted, second: RefCounted) -> int:
 	if not _valid_pair(first, second): return 0
 	return _pairs.get(_pair_key(first.id, second.id), {}).get("link_level", 0)
 
-func normal_transition_ready(first: RefCounted, second: RefCounted, minute: int) -> bool:
-	var link := get_link(first, second)
-	return minute >= 0 and not link.is_empty() and (link.normal_transition_available_at == null or minute >= link.normal_transition_available_at)
+func advance_from_contact(first: RefCounted, second: RefCounted, minute: int, before: Vector2i) -> bool:
+	if not _valid_pair(first, second): return false
+	var level := get_level(first, second)
+	var depth := absi(level)
+	var first_opinion: int = first.get_opinion(second.id)
+	var second_opinion: int = second.get_opinion(first.id)
+	var direction := signi(level) if level != 0 else signi(first_opinion)
+	var mutual := mini(direction * first_opinion, direction * second_opinion)
+	if depth > 0 and mutual <= Balance.SOCIAL_LINK_WEAKEN_OPINION[depth - 1]:
+		return _commit_transition(prepare_transition(first, second, level - direction, minute), minute, before)
+	if direction == 0 or depth >= Balance.SOCIAL_LINK_STRENGTHEN_OPINION.size() or mutual < Balance.SOCIAL_LINK_STRENGTHEN_OPINION[depth]:
+		return false
+	var limits: Array = Balance.SOCIAL_LINK_POSITIVE_LIMITS if direction > 0 else Balance.SOCIAL_LINK_NEGATIVE_LIMITS
+	var tier := ("positive_" if direction > 0 else "negative_") + str(depth + 1)
+	if counts_for(first)[tier] >= limits[depth] or counts_for(second)[tier] >= limits[depth]:
+		return false
+	return _commit_transition(prepare_transition(first, second, level + direction, minute), minute, before)
 
 func prepare_transition(first: RefCounted, second: RefCounted, level: Variant, minute: int, special: bool = false) -> Dictionary:
 	var link := get_link(first, second)
@@ -73,6 +93,9 @@ func prepare_transition(first: RefCounted, second: RefCounted, level: Variant, m
 	}
 
 func commit_transition(prepared: Dictionary, minute: int) -> bool:
+	return _commit_transition(prepared, minute)
+
+func _commit_transition(prepared: Dictionary, minute: int, contact_before: Variant = null) -> bool:
 	if prepared.get("store_id") != get_instance_id(): return false
 	var first_id: Variant = prepared.get("first")
 	var second_id: Variant = prepared.get("second")
@@ -89,19 +112,40 @@ func commit_transition(prepared: Dictionary, minute: int) -> bool:
 	if not _can_transition(link, level, minute, special): return false
 	_sequence += 1
 	_pairs[_pair_key(first_id, second_id)] = {
-		"link_level": level, "normal_transition_available_at": minute + TRANSITION_COOLDOWN_MINUTES,
+		"link_level": level,
 		"revision": _sequence,
 	}
 	if not _neighbors.has(first_id): _neighbors[first_id] = {}
 	if not _neighbors.has(second_id): _neighbors[second_id] = {}
 	_neighbors[first_id][second_id] = true
 	_neighbors[second_id][first_id] = true
+	var bounds := opinion_range(level)
+	var opinions := Vector2i(first.get_opinion(second_id), second.get_opinion(first_id))
+	var after := Vector2i(clampi(opinions.x, bounds.x, bounds.y), clampi(opinions.y, bounds.x, bounds.y))
+	first._write_opinion(second_id, after.x, false)
+	second._write_opinion(first_id, after.y, false)
+	var first_identity := Result.resident(first, "first")
+	var second_identity := Result.resident(second, "second")
+	first_identity["name"] = first.resident_name
+	second_identity["name"] = second.resident_name
+	var receipt := Result.new(self, "relationship.changed", str(_sequence), minute, [first_identity, second_identity],
+		{"previous_level": link.link_level, "new_level": level, "opinion_1": after.x, "opinion_2": after.y})
+	# Both directions and the tier counts are committed before any listener runs.
+	var before: Vector2i = opinions if contact_before == null else contact_before
+	_notify_opinion(first, second, before.x, after.x)
+	_notify_opinion(second, first, before.y, after.y)
+	transition_committed.emit(receipt)
 	return true
 
+func _notify_opinion(first: RefCounted, second: RefCounted, before: int, after: int) -> void:
+	if before == after or not _valid_pair(first, second): return
+	var opinion: RefCounted = first.get_relationship(second.id)
+	if opinion != null and opinion.opinion == after:
+		opinion.opinion_changed.emit()
+
 static func _can_transition(link: Dictionary, level: Variant, minute: int, special: bool) -> bool:
-	if link.is_empty() or not valid_level(level) or minute < 0 or minute > 9223372036854775807 - TRANSITION_COOLDOWN_MINUTES or level == link.link_level: return false
-	if special: return true
-	return absi(level - link.link_level) == 1 and (link.normal_transition_available_at == null or minute >= link.normal_transition_available_at)
+	if link.is_empty() or not valid_level(level) or minute < 0 or level == link.link_level: return false
+	return special or absi(level - link.link_level) == 1
 
 func counts_for(resident: RefCounted) -> Dictionary:
 	if resident == null or resident_for(resident.id) != resident: return {}
