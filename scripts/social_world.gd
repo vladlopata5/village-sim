@@ -9,6 +9,7 @@ const Need = preload("res://scripts/need_type.gd").Type
 const Trait = preload("res://scripts/trait_type.gd").Type
 const BASE_OPTION_WEIGHT := 500.0
 const DISTANCE_PENALTY := 0.5
+var conversation_weight: Callable
 signal conversation_joined(resident_id: String)
 signal membership_changing
 signal membership_changed
@@ -85,9 +86,12 @@ func _partner_multiplier(id: String, other_id: String, group: RefCounted) -> flo
 	if chooser == null: return 1.0 # Read-only observers have no personal opinion or traits.
 	var opinions: Array[int] = []
 	var deficits: Array[int] = []
+	var story_weight := 1.0
 	if group == null:
 		opinions.append(chooser.data.get_opinion(StringName(other_id)))
 		var other = get_runtime(other_id)
+		if conversation_weight.is_valid() and other != null:
+			story_weight = conversation_weight.call(chooser.data, other.data)
 		deficits.append(other.data.get_need(Need.SOCIAL).value if other != null else 0)
 	else:
 		for member_id in group.participants:
@@ -95,9 +99,12 @@ func _partner_multiplier(id: String, other_id: String, group: RefCounted) -> flo
 			var member = get_runtime(member_id)
 			if member == null or member.data.activity != Activity.Type.TALKING: continue
 			if not is_instance_valid(member.social): continue
+			if conversation_weight.is_valid():
+				var member_weight: float = conversation_weight.call(chooser.data, member.data)
+				if not is_equal_approx(member_weight, 1.0): story_weight = member_weight
 			opinions.append(chooser.data.get_opinion(StringName(member_id)))
 			deficits.append(member.data.get_need(Need.SOCIAL).value)
-	return Modifiers.social_partner_weight(chooser.data, opinions, deficits)
+	return Modifiers.social_partner_weight(chooser.data, opinions, deficits) * story_weight
 func target_option(id: String, target_id: String) -> Dictionary:
 	if id == target_id or not position_provider.is_valid(): return {}
 	if resident_active.is_valid() and get_runtime(id) == null: return {}

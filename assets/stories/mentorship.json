@@ -1,0 +1,29 @@
+[
+  {
+    "id": "mentorship",
+    "weight": 1,
+    "roles": [
+      "mentor",
+      "student"
+    ],
+    "pair_rule": "mentor_student",
+    "conversation_weight": 3,
+    "max_days": 10,
+    "start_conditions": [],
+    "finish_conditions": [],
+    "state": {},
+    "events": [
+      "mentorship.explained",
+      "mentorship.unclear",
+      "mentorship.foolish",
+      "mentorship.both_frustrated",
+      "mentorship.pride"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

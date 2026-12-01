@@ -1,6 +1,6 @@
 extends RefCounted
 ## Transient directed mechanical result and its immutable confirmed context.
-enum Context { CONVERSATION, MEAL, WORK, LEISURE, REST, SLEEP, WANDER, LOGISTICS, VENT_ANGER, CLOTHING, OTHER }
+enum Context { CONVERSATION, MEAL, WORK, LEISURE, REST, SLEEP, WANDER, LOGISTICS, VENT_ANGER, CLOTHING, OTHER, WORK_QUESTIONS }
 enum Reaction { NEGATIVE, NEUTRAL, POSITIVE }
 var context: Context
 var resident_1_id: StringName

@@ -15,6 +15,7 @@ var world: Node
 var clock: Node
 var buildings: Array = []
 var operation_started: Callable
+var lesson_provider: Callable
 var _attempt_sequence := 0
 var _resolve_depth := 0
 var _publishing_commits := false
@@ -35,7 +36,7 @@ func setup(social_world: Node, game_clock: Node, locations: Array, resident_acti
 	world.conversation_joined.connect(_on_conversation_joined)
 func chance_for(context: Event.Context) -> float:
 	match context:
-		Event.Context.CONVERSATION: return Balance.SOCIAL_EVENT_CHANCE_CONVERSATION
+		Event.Context.CONVERSATION, Event.Context.WORK_QUESTIONS: return Balance.SOCIAL_EVENT_CHANCE_CONVERSATION
 		Event.Context.MEAL: return Balance.SOCIAL_EVENT_CHANCE_MEAL
 		_: return Balance.SOCIAL_EVENT_CHANCE_WORK
 static func attitude(a: RefCounted, b: RefCounted) -> float:
@@ -107,6 +108,10 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	operation["committed"]=false
 	var operation_guard: Callable=operation.get("guard",Callable())
 	if not _active_pair(a, b) or (operation_guard.is_valid() and not operation_guard.call()): return null
+	var lesson: Dictionary = {}
+	if context == Event.Context.CONVERSATION and lesson_provider.is_valid():
+		lesson = lesson_provider.call(a,b)
+		if not lesson.is_empty(): context = Event.Context.WORK_QUESTIONS
 	_attempt_sequence += 1
 	var attempt := _attempt_sequence
 	var minute: int = clock.total_minutes if is_instance_valid(clock) else 0
@@ -176,6 +181,13 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	var fact_context: Dictionary={}
 	for key in ["interaction","reaction_1","reaction_2","applied_delta_1","applied_delta_2","opinion_before_1","opinion_after_1","opinion_before_2","opinion_after_2","location_id","tags_1","tags_2"]:
 		fact_context[key]=result._confirmed_context.payload[key]
+	if not lesson.is_empty():
+		var actor_student: bool = lesson.student == "actor"
+		lesson["student_reaction"] = fact_context.reaction_1 if actor_student else fact_context.reaction_2
+		lesson["mentor_reaction"] = fact_context.reaction_2 if actor_student else fact_context.reaction_1
+		lesson["negative_count"] = int(result.reaction_1 == Event.Reaction.NEGATIVE) + int(result.reaction_2 == Event.Reaction.NEGATIVE)
+		fact_context["lesson"] = lesson
+		result._confirmed_context.payload["lesson"] = lesson.duplicate()
 	if operation_payload.has("id") and operation_payload.has("kind"):fact_context["operation"]={"id":operation_payload.id,"kind":operation_payload.kind}
 	result._confirmed_result=ConfirmedResult.new(self,"social.resolved",result._confirmed_context.occurrence_id,minute if is_instance_valid(clock) else -1,[ConfirmedResult.resident(a,"actor"),ConfirmedResult.resident(b,"other")],fact_context)
 	_committed.append(result)

@@ -1,0 +1,235 @@
+[
+  {
+    "id": "mentorship.explained",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "mentor",
+      "student"
+    ],
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK_QUESTIONS"
+      },
+      {
+        "field": "context.lesson.mentor_reaction",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.lesson.student_reaction",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "good_teacher",
+        "owner": "story.mentor",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Хороший учитель"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mentorship.unclear",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "mentor",
+      "student"
+    ],
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK_QUESTIONS"
+      },
+      {
+        "field": "context.lesson.student_reaction",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.lesson.negative_count",
+        "op": "eq",
+        "value": 1
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "unclear_explanation",
+        "owner": "story.student",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Непонятное объяснение"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mentorship.foolish",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "mentor",
+      "student"
+    ],
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK_QUESTIONS"
+      },
+      {
+        "field": "context.lesson.mentor_reaction",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.lesson.negative_count",
+        "op": "eq",
+        "value": 1
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "foolish_student",
+        "owner": "story.mentor",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Бестолковый ученик"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mentorship.both_frustrated",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "mentor",
+      "student"
+    ],
+    "conditions": [
+      {
+        "field": "context.interaction",
+        "op": "eq",
+        "value": "WORK_QUESTIONS"
+      },
+      {
+        "field": "context.lesson.negative_count",
+        "op": "eq",
+        "value": 2
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "unclear_explanation",
+        "owner": "story.student",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Непонятное объяснение"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "foolish_student",
+        "owner": "story.mentor",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Бестолковый ученик"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mentorship.pride",
+    "trigger": "skill.raised",
+    "weight": 1,
+    "story_roles": {
+      "actor": "student"
+    },
+    "professional_skill_raised": true,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "pride_for_student",
+        "owner": "story.mentor",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Гордость за ученика"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ]
+  }
+]

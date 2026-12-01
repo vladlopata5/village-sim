@@ -52,6 +52,25 @@ func events_for(person: RefCounted) -> Dictionary:
 				return _readonly_copy({"instance_id": story.instance_id, "definition_id": story.definition_id, "roles": story.roles, "events": story.events, "state": story.state})
 	return _readonly_copy({})
 
+func conversation_weight(first: RefCounted, second: RefCounted) -> float:
+	for story in _active:
+		var definition: Dictionary = _definitions[story.definition_id]
+		if definition.has("conversation_weight") and _matches_pair(story, first, second):
+			return float(definition.conversation_weight)
+	return 1.0
+
+func lesson_for(first: RefCounted, second: RefCounted) -> Dictionary:
+	for story in _active:
+		if _definitions[story.definition_id].get("pair_rule") != "mentor_student" or not _matches_pair(story, first, second): continue
+		var mentor_first: bool = story.roles.mentor.instance == first.get_instance_id()
+		return {"instance_id": story.instance_id, "student": "other" if mentor_first else "actor", "skill": story.state.professional_skill}
+	return {}
+
+static func _matches_pair(story: Dictionary, first: RefCounted, second: RefCounted) -> bool:
+	if first == null or second == null or first == second or story.roles.size() != 2: return false
+	var identities: Array = story.roles.values()
+	return (identities[0].instance == first.get_instance_id() and identities[1].instance == second.get_instance_id()) or (identities[1].instance == first.get_instance_id() and identities[0].instance == second.get_instance_id())
+
 func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	if _busy: return {"status": "busy"}
 	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
@@ -131,6 +150,16 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 			if participant == null: continue
 			if participant.profession != story.state.profession: reasons.append("profession_changed:" + role)
 			if participant.get_skill_rank(skill as Skill.Type) > story.state["rank_" + role]: reasons.append("professional_rank_raised:" + role)
+	if definition.get("pair_rule") == "mentor_student":
+		var mentor := _person(story.roles.mentor, registry)
+		var student := _person(story.roles.student, registry)
+		for role in story.roles:
+			var participant := _person(story.roles[role], registry)
+			if participant != null and participant.profession != story.state.profession: reasons.append("profession_changed:" + role)
+		if mentor != null and student != null:
+			var skill: Skill.Type = Skill.Type[story.state.professional_skill.to_upper()]
+			if student.get_skill_rank(skill) >= mentor.get_skill_rank(skill): reasons.append("student_caught_up")
+			if registry.social_links.get_level(mentor, student) <= -2: reasons.append("became_enemies")
 	for index in definition.get("finish_conditions", []).size():
 		var condition: Dictionary = definition.finish_conditions[index]
 		var person: RefCounted = _person(story.roles.get(condition.get("role", ""), {}), registry)
@@ -150,7 +179,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 	if definition.has("pair_rule"):
 		var first: RefCounted = cast[definition.roles[0]]
 		var second: RefCounted = cast[definition.roles[1]]
-		if not _same_profession_rank(first, second): return false
+		if not _pair_fits(first, second, definition.pair_rule, registry): return false
 		var skill: int = Profession.professional_skill(first.profession)
 		state["profession"] = first.profession
 		state["professional_skill"] = Skill.Type.keys()[skill].to_lower()
@@ -201,7 +230,7 @@ func _can_assign(definition: Dictionary, people: Array, kept: Dictionary, regist
 		# gives one definition ticket; do not enumerate/count all possible casts.
 		for first in pools[definition.roles[0]]:
 			for second in pools[definition.roles[1]]:
-				if _same_profession_rank(first, second): return true
+				if _pair_fits(first, second, definition.pair_rule, registry): return true
 		return false
 	# Bipartite matching: only existence is needed, not a list of all combinations.
 	var assigned: Dictionary = {}
@@ -233,12 +262,15 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 		cast[role] = options[rng.randi_range(0, options.size() - 1)]
 	return cast
 
-func _same_profession_rank(first: RefCounted, second: RefCounted) -> bool:
+func _pair_fits(first: RefCounted, second: RefCounted, rule: String, registry: RefCounted) -> bool:
 	if first == second or first.profession != second.profession: return false
 	var skill: int = Profession.professional_skill(first.profession)
 	if skill < 0: return false
 	var rank: Skill.Rank = first.get_skill_rank(skill as Skill.Type)
-	if rank == Skill.Rank.MASTER or rank != second.get_skill_rank(skill as Skill.Type): return false
+	var other_rank: Skill.Rank = second.get_skill_rank(skill as Skill.Type)
+	if rule == "mentor_student":
+		if rank <= other_rank or registry.social_links.get_level(first,second) < 0: return false
+	elif rank == Skill.Rank.MASTER or rank != other_rank: return false
 	return not _has_work_context.is_valid() or (_has_work_context.call(first) and _has_work_context.call(second))
 
 static func _unique_people(people: Array) -> Array:
@@ -281,15 +313,17 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
 		if not role.is_valid_identifier(): return false
 	if not value.get("state", {}) is Dictionary: return false
-	if value.has("pair_rule") and (value.pair_rule != "same_profession_rank" or value.roles.size() != 2): return false
+	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student"] or value.roles.size() != 2): return false
+	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false
+	if value.has("conversation_weight") and (value.roles.size()!=2 or not Data.number(value.conversation_weight) or value.conversation_weight<=0): return false
 	if not value.get("finish_on_pair_change", false) is bool: return false
-	if value.get("finish_on_pair_change", false) and not value.has("pair_rule"): return false
+	if value.get("finish_on_pair_change", false) and value.get("pair_rule") != "same_profession_rank": return false
 	if value.has("pair_rule"):
 		if value.get("state", {}).size() > 28: return false
 		for key in ["profession", "professional_skill", "rank_" + value.roles[0], "rank_" + value.roles[1]]:

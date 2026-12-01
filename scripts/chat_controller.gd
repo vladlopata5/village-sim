@@ -63,8 +63,14 @@ const EVENT_NAMES := {
 	"competition.awkward_actor":"Неловкое сравнение",
 	"competition.awkward_other":"Неловкое сравнение",
 	"competition.silent_rivalry":"Молчаливое соперничество",
-	"competition.boasting":"Хвастовство"
+	"competition.boasting":"Хвастовство",
+	"mentorship.explained":"Успешное объяснение",
+	"mentorship.unclear":"Непонятное объяснение",
+	"mentorship.foolish":"Бестолковый ученик",
+	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
+	"mentorship.pride":"Гордость за ученика"
 }
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
@@ -253,7 +259,7 @@ func format_context(context: Dictionary) -> String:
 	if names.is_empty(): return ""
 	var parts: PackedStringArray = ["Реплика для чата", EVENT_NAMES.get(context.definition_id,context.definition_id), ", ".join(names)]
 	var result: Dictionary = context.context
-	if Data.text(result.get("interaction")): parts.append(result.interaction)
+	if Data.text(result.get("interaction")): parts.append("Рабочие вопросы" if result.interaction=="WORK_QUESTIONS" else result.interaction)
 	if result.get("reaction_1") in REACTIONS and result.get("reaction_2") in REACTIONS:
 		parts.append(REACTIONS[result.reaction_1]+"/"+REACTIONS[result.reaction_2])
 	if Data.text(result.get("skill")):
@@ -262,7 +268,7 @@ func format_context(context: Dictionary) -> String:
 	if Data.integer(result.get("new_rank")): parts.append("ранг %d" % int(result.new_rank))
 	var story: Variant = context.get("story",{})
 	if story is Dictionary and Data.text(story.get("definition_id")):
-		parts.append("Конкуренция" if story.definition_id=="competition" else story.definition_id)
+		parts.append(STORY_NAMES.get(story.definition_id,story.definition_id))
 	if Data.minute(context.get("minute")):
 		parts.append(Chronicle.date_text(int(context.minute))+" "+Chronicle.time_text(int(context.minute)))
 	return "; ".join(parts)+"."

@@ -42,6 +42,10 @@ var chat_controller = preload("res://scripts/chat_controller.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
 var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
+const Skill = preload("res://scripts/skill_type.gd")
+var _lesson_consumer := RefCounted.new()
+var _pending_lessons: Array[RefCounted] = []
+var _processing_lessons := false
 var chronicle = preload("res://scripts/settlement_chronicle.gd").new()
 const BuildingNoticeText = preload("res://scripts/event_text_renderer.gd")
 var _building_notifications: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/building_notifications.json"))
@@ -162,8 +166,12 @@ func _record_building_notification(fact: RefCounted, definition_id: String, text
 func _setup_story_director() -> void:
 	story_director.setup(player_control, game_time)
 	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
-	var configured: bool = definitions is Array and story_director.configure(definitions)
-	assert(configured, "Invalid competition story catalog")
+	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json"))
+	var configured: bool = definitions is Array and lessons is Array and story_director.configure(definitions+lessons)
+	assert(configured, "Invalid story catalog")
+	social_world.conversation_weight = story_director.conversation_weight
+	social_contacts.conversation_weight = story_director.conversation_weight
+	social_events.lesson_provider = story_director.lesson_for
 	# phase_changed follows the entire minute signal, including all resident maintenance.
 	game_time.phase_changed.connect(_on_story_phase_changed)
 	player_control.residents_changed.connect(_sync_day_skill_sources)
@@ -192,14 +200,16 @@ func _has_professional_work_context(person: ResidentData, has_structural_work: b
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)
 	day_events.event_committed.connect(chat_controller.publish)
+	day_events.processing_finished.connect(_process_lessons)
 	var parser := JSON.new()
 	if parser.parse(FileAccess.get_file_as_string("res://assets/events/day_background.json")) != OK or not parser.data is Array:
 		push_error("Invalid daytime background definitions")
 		return
 	_day_background = parser.data
 	var stories: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
-	var configured: bool = stories is Array and story_event_catalog.configure(stories)
-	assert(configured, "Invalid competition story events")
+	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_mentorship.json"))
+	var configured: bool = stories is Array and lessons is Array and story_event_catalog.configure(stories+lessons)
+	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 
 func _on_relationship_transition(receipt: RefCounted) -> void:
@@ -208,9 +218,32 @@ func _on_relationship_transition(receipt: RefCounted) -> void:
 func _on_day_social_committed(result: RefCounted) -> void:
 	if result.cancelled: return
 	var fact: RefCounted = result.confirmed_result()
-	if fact != null:
-		var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-		day_events.handle(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE, stories.definitions, _day_background, stories.guard, stories.story)
+	if fact == null: return
+	if fact.snapshot().context.has("lesson"):
+		if not fact.take_once(_lesson_consumer): return
+		_pending_lessons.append(fact)
+		_process_lessons()
+		return
+	_handle_day_fact(fact, Balance.SOCIAL_FOLLOWUP_EVENT_CHANCE)
+
+func _process_lessons() -> void:
+	if _processing_lessons or day_events.is_processing(): return
+	_processing_lessons = true
+	while not _pending_lessons.is_empty():
+		var fact: RefCounted = _pending_lessons.pop_front()
+		_handle_day_fact(fact, 1.0)
+		var lesson: Dictionary = fact.snapshot().context.lesson
+		var student: RefCounted = fact.active_resident(lesson.student,player_control)
+		if student == null or lesson.negative_count>0: continue
+		var skill: Skill.Type = Skill.Type[lesson.skill.to_upper()]
+		var xp: int = Balance.MENTORSHIP_POSITIVE_XP if lesson.student_reaction=="POSITIVE" and lesson.mentor_reaction=="POSITIVE" else Balance.MENTORSHIP_NEUTRAL_XP
+		# The daytime processor has released its guard. A crossing emits the normal skill receipt.
+		student.add_skill_xp(skill, xp)
+	_processing_lessons = false
+
+func _handle_day_fact(fact: RefCounted, admission: float) -> void:
+	var offered: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
+	day_events.handle(fact, admission, offered.definitions, _day_background, offered.guard, offered.story)
 
 func _sync_day_skill_sources() -> void:
 	for id in _day_skill_sources.keys():
@@ -233,8 +266,7 @@ func _on_day_skill_raised(_transition: int, _skill: int, _previous: int, _new: i
 	if person == null or not player_control.is_resident_active(person): return
 	var fact: RefCounted = person.skill_result()
 	if fact == null or not fact.belongs_to(person): return
-	var stories: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	day_events.handle(fact, Balance.SKILL_RAISED_EVENT_CHANCE, stories.definitions, _day_background, stories.guard, stories.story)
+	_handle_day_fact(fact, Balance.SKILL_RAISED_EVENT_CHANCE)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card
 func building_card_view() -> Control: return $HUD/GameUI.building_card

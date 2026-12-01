@@ -131,7 +131,7 @@ func actual_competition() -> void:
 	resolve_pair(world, outsider, a, [0, 0])
 	check(messages.size() == before, "A real outsider contact cannot receive the pair's story in either direction")
 	world.game_time.debug_skip_minutes(960)
-	check(world.story_director.active_stories().is_empty(), "The professional rank change ends the story at the next real night")
+	check(not world.story_director.active_stories().any(func(story):return story.instance_id==original.instance_id), "The professional rank change ends this Competition instance at the next real night")
 	before = messages.size()
 	resolve_pair(world, a, b, [50, 50])
 	check(messages.back()[3].story.is_empty() and messages.back()[3].source == "background","Finished stories do not leak their identity into later backgrounds")

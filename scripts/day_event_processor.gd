@@ -8,6 +8,7 @@ const Needs=preload("res://scripts/need_type.gd").Type
 const Traits=preload("res://scripts/trait_type.gd").Type
 const Activity=preload("res://scripts/resident_activity.gd").Type
 signal event_committed(context: Dictionary,receipt: Result)
+signal processing_finished
 # One receipt-consumer identity for this channel, even across processor instances.
 # No facts/IDs are retained here: receipts hold only a weak reference to the token.
 static var _consumer:=RefCounted.new()
@@ -25,6 +26,7 @@ func setup(registry: RefCounted,clock: Node) -> void:
 func _minute() -> int:
 	var clock: Node=_clock.get_ref() if _clock!=null else null
 	return clock.total_minutes if is_instance_valid(clock) else -1
+func is_processing() -> bool: return _busy
 func handle(fact: Result,admission: float,story: Array=[],background: Array=[],story_guard: Callable=Callable(),story_info: Dictionary={}) -> Dictionary:
 	if fact==null or _registry==null or _minute()<0 or not is_finite(admission) or admission<0 or admission>1:return {"status":"invalid_input"}
 	if not fact.take_once(_consumer):return {"status":"duplicate"}
@@ -32,6 +34,7 @@ func handle(fact: Result,admission: float,story: Array=[],background: Array=[],s
 	_busy=true
 	var result:=_run(fact,admission,story,background,story_guard,story_info)
 	_busy=false
+	processing_finished.emit()
 	return result
 func _run(fact: Result,admission: float,story: Array,background: Array,story_guard: Callable,story_info: Dictionary) -> Dictionary:
 	var snapshot:=fact.snapshot();var minute:=_minute()
@@ -126,9 +129,24 @@ func _event_context(fact: Result,snapshot: Dictionary,definition: Dictionary,sou
 	if source=="story":
 		for key in ["definition_id","instance_id"]:
 			if Data.text(story_info.get(key)):story[key]=story_info[key]
+		for effect in definition.get("effects",[]):
+			for role in [effect.owner,effect.get("target","")]:
+				if not role.begins_with("story."):continue
+				var person:=_effect_resident(fact,role,story_info)
+				if person==null or people.any(func(row):return row.instance==person.get_instance_id()):continue
+				var identity:=Result.resident(person,role)
+				identity["name"]=person.resident_name
+				people.append(identity)
 	var context: Dictionary={"event_id":token,"definition_id":definition.id,"source":source,"result_type":snapshot.type,"result_id":snapshot.id,"minute":snapshot.minute,"execution_minute":minute,"participants":people,"context":snapshot.context.duplicate(true) if Facts.plain(snapshot.context) else {},"story":story}
 	Result._freeze(context) # Reuse the receipt's recursive JSON protection, not a second context system.
 	return context
+
+func _effect_resident(fact: Result, role: String, story_info: Dictionary) -> RefCounted:
+	if not role.begins_with("story."): return fact.active_resident(role,_registry)
+	var identity: Dictionary=story_info.get("roles",{}).get(role.trim_prefix("story."),{})
+	if identity.is_empty():return null
+	var person: RefCounted=_registry.get_resident(identity.id)
+	return person if person!=null and _registry.is_resident_active(person) and person.get_instance_id()==identity.instance else null
 
 func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: int,source: String,story_info: Dictionary,guard: Callable=Callable()) -> Dictionary:
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
@@ -136,10 +154,11 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	# Capture only factual display data before effect preparation and final validations.
 	var context:=_event_context(fact,snapshot,definition,source,story_info,token,minute)
 	var effects: Array=definition.get("effects",[])
+	var effect_story: Dictionary=story_info if source=="story" and guard.is_valid() else {}
 	for index in effects.size():
-		var effect: Dictionary=effects[index];var person:=fact.active_resident(effect.owner,_registry)
+		var effect: Dictionary=effects[index];var person:=_effect_resident(fact,effect.owner,effect_story)
 		if person==null:return {"status":"prepare_failed"}
-		var target: RefCounted=fact.active_resident(effect.target,_registry) if effect.has("target") else null
+		var target: RefCounted=_effect_resident(fact,effect.target,effect_story) if effect.has("target") else null
 		if effect.has("target") and target==null:return {"status":"prepare_failed"}
 		var store: RefCounted=person.moodlets
 		var target_ref: Variant=null
@@ -163,7 +182,7 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	if not _matches(fact,snapshot,definition.get("conditions",[])):return {"status":"prepare_failed"}
 	if _minute()!=minute:return {"status":"prepare_failed"}
 	for write in writes:
-		if fact.active_resident(write.role,_registry)!=write.person or (write.target!=null and fact.active_resident(write.target_role,_registry)!=write.target):return {"status":"prepare_failed"}
+		if _effect_resident(fact,write.role,effect_story)!=write.person or (write.target!=null and _effect_resident(fact,write.target_role,effect_story)!=write.target):return {"status":"prepare_failed"}
 		if write.person.moodlets!=write.store or write.store.get_entry(write.raw.id)!=write.previous:return {"status":"prepare_failed"}
 	# A selected story must still own these actors after effect preparation.
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}

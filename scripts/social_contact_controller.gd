@@ -7,6 +7,7 @@ const SocialResult=preload("res://scripts/social_event.gd")
 const Activity=preload("res://scripts/resident_activity.gd").Type
 var operation_rng: RefCounted=RandomNumberGenerator.new()
 var participant_rng: RefCounted=RandomNumberGenerator.new()
+var conversation_weight: Callable
 var presence_provider: Callable
 var ordinary_attempt: Callable # Optional narrative sink. It never decides the contact branch.
 var operation_observed: Callable # Optional aggregate diagnostics.
@@ -98,7 +99,7 @@ func _choose_operation_branch(item: Dictionary) -> Dictionary:
 		if contact_roll<Balance.OPERATION_SOCIAL_CONTACT_CHANCE:
 			var partner_roll: float=participant_rng.randf()
 			if not _valid_roll(partner_roll):return {"status":"invalid_rng"}
-			var other: RefCounted=pool[mini(floori(partner_roll*pool.size()),pool.size()-1)]
+			var other: RefCounted=_pick_participant(item.source,pool,kind,partner_roll)
 			if not _operation_current(item):return {"status":"inactive_operation"}
 			var location: StringName=context.payload.place.get("id",&"")
 			var reaction_context: int=_operation_interaction(kind)
@@ -142,6 +143,21 @@ func _contact_current(item: Dictionary, other: RefCounted) -> bool:
 		return is_instance_valid(_social_source.world) and _social_source.participant_pool(runtime,SocialResult.Context.CONVERSATION).any(func(actor):return actor.data==other)
 	var present: Dictionary=minimal(runtime,item.context.payload.operation.kind,{})
 	return _operation_current(item) and _active(other) and other.activity!=Activity.SLEEPING and other in present.people and present.place==item.context.payload.place
+
+func _pick_participant(actor: RefCounted, pool: Array, kind: String, roll: float) -> RefCounted:
+	if kind!="CONVERSATION" or not conversation_weight.is_valid():
+		return pool[mini(floori(roll*pool.size()),pool.size()-1)]
+	var weights: Array[float]=[]
+	var total:=0.0
+	for person in pool:
+		var weight: float=conversation_weight.call(actor,person)
+		weights.append(weight)
+		total+=weight
+	var remaining:=roll*total
+	for index in pool.size():
+		remaining-=weights[index]
+		if remaining<0.0:return pool[index]
+	return pool.back()
 
 static func _valid_roll(value: float) -> bool:return is_finite(value) and value>=0.0 and value<=1.0
 static func _operation_tags(person: RefCounted) -> Array:
