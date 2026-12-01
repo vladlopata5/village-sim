@@ -36,7 +36,9 @@ func configure(definitions: Array) -> bool:
 		prepared[definition.id] = definition.duplicate(true)
 	for definition in prepared.values():
 		for continuation in definition.continuations:
-			if continuation.story != "" and not prepared.has(continuation.story): return false
+			if continuation.story == "": continue
+			if not prepared.has(continuation.story): return false
+			if continuation.get("same_pair_after_rank_raise", false) and prepared[continuation.story].get("pair_rule") != "mentor_student": return false
 	_definitions = prepared
 	return true
 
@@ -103,9 +105,13 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 				continue
 			var next: Dictionary = _definitions[continuation.story]
 			var kept: Dictionary = {}
-			for role in next.roles:
-				var person := _person(story.roles.get(role, {}), registry)
-				if person != null and not _occupied(person) and _fits(person, next, role): kept[role] = person
+			if continuation.get("same_pair_after_rank_raise", false):
+				kept = _rank_raise_cast(story, reasons, registry)
+				if kept.is_empty(): continue
+			else:
+				for role in next.roles:
+					var person := _person(story.roles.get(role, {}), registry)
+					if person != null and not _occupied(person) and _fits(person, next, role): kept[role] = person
 			if _can_assign(next, people, kept, registry):
 				options.append({"option_weight": float(continuation.weight), "definition": next, "kept": kept})
 		var selected: Dictionary = _pick(options)
@@ -137,6 +143,19 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_has_work_context = Callable()
 	_busy = false
 	return _readonly_copy(outcome)
+
+func _rank_raise_cast(story: Dictionary, reasons: Array, registry: RefCounted) -> Dictionary:
+	if not reasons.any(func(reason): return reason.begins_with("professional_rank_raised:")): return {}
+	var identities: Array = story.roles.values()
+	var first := _person(identities[0], registry)
+	var second := _person(identities[1], registry)
+	if first == null or second == null or first.profession != second.profession: return {}
+	var skill: int = Profession.professional_skill(first.profession)
+	if skill < 0: return {}
+	var first_rank: Skill.Rank = first.get_skill_rank(skill as Skill.Type)
+	var second_rank: Skill.Rank = second.get_skill_rank(skill as Skill.Type)
+	if first_rank == second_rank: return {}
+	return {"mentor": first, "student": second} if first_rank > second_rank else {"mentor": second, "student": first}
 
 func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCounted, night: int) -> Array:
 	var reasons: Array = []
@@ -339,9 +358,11 @@ static func _valid_definition(value: Variant) -> bool:
 	if not value.get("continuations") is Array: return false
 	var seen: Dictionary = {}
 	for continuation in value.continuations:
-		if not continuation is Dictionary or not Data.only_keys(continuation, ["story", "weight"]): return false
+		if not continuation is Dictionary or not Data.only_keys(continuation, ["story", "weight", "same_pair_after_rank_raise"]): return false
+		if not continuation.get("same_pair_after_rank_raise", false) is bool: return false
 		if not continuation.get("story") is String or not Data.number(continuation.get("weight")) or continuation.weight < 0 or seen.has(continuation.story): return false
 		if continuation.story.is_empty() and continuation.weight <= 0: return false
+		if continuation.get("same_pair_after_rank_raise", false) and (continuation.story.is_empty() or not value.get("finish_on_pair_change", false)): return false
 		seen[continuation.story] = true
 	return seen.has("")
 

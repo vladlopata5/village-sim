@@ -112,12 +112,12 @@ func reaction_matrix() -> void:
 				check(result!=null and result.context==SocialResult.Context.WORK_QUESTIONS and world.social_events.rng.cursor==2,"A lesson replaces the one original contact and consumes its two reaction rolls")
 				var receipt: Dictionary=result.confirmed_result().snapshot()
 				check(receipt.context.lesson.student==("actor" if inverse else "other"),"Lesson receipt preserves the learner's identity in either orientation")
-				var xp := 0 if 0 in rolls else 8 if rolls==[100,100] else 4
-				var expected := "mentorship.both_frustrated" if rolls==[0,0] else "mentorship.unclear" if student_roll==0 else "mentorship.foolish" if mentor_roll==0 else "mentorship.explained" if xp==8 else ""
+				var xp := 0 if 0 in rolls else 20 if rolls==[100,100] else 10
+				var expected := "mentorship.both_frustrated" if rolls==[0,0] else "mentorship.unclear" if student_roll==0 else "mentorship.foolish" if mentor_roll==0 else "mentorship.explained" if rolls==[100,100] else ""
 				check(student.get_skill_xp(Skills.COOKING)==xp and mentor.get_skill_xp(Skills.COOKING)==1000,"Only the learner receives the correct ordinary professional XP")
 				check(events.size()==int(expected!="") and (expected=="" or events[0].definition_id==expected),"All nine reactions select the right single event or none")
 				var now: int=world.game_time.total_minutes
-				check(has_effect(mentor,"good_teacher",10,now)==(xp==8) and has_effect(mentor,"foolish_student",-10,now)==(mentor_roll==0) and has_effect(student,"unclear_explanation",-10,now)==(student_roll==0),"Moodlet ownership, strength and duration match the reactions")
+				check(has_effect(mentor,"good_teacher",10,now)==(rolls==[100,100]) and has_effect(mentor,"foolish_student",-10,now)==(mentor_roll==0) and has_effect(student,"unclear_explanation",-10,now)==(student_roll==0),"Moodlet ownership, strength and duration match the reactions")
 				check(mentor.get_opinion(student.id)==signi(mentor_roll-50) and student.get_opinion(mentor.id)==signi(student_roll-50),"The ordinary directed reaction changes opinion only once")
 				world.social_events.interaction_committed.emit(result)
 				check(student.get_skill_xp(Skills.COOKING)==xp and events.size()==int(expected!=""),"Replaying the canonical contact cannot award XP or effects twice")
@@ -125,7 +125,7 @@ func reaction_matrix() -> void:
 				await process_frame
 
 func teaching_rank_and_reentrancy() -> void:
-	var world := prepare_mentorship(1000,392)
+	var world := prepare_mentorship(1000,380)
 	var mentor: RefCounted=world.residents[0]
 	var student: RefCounted=world.residents[1]
 	var now: int=world.game_time.total_minutes
@@ -144,7 +144,7 @@ func teaching_rank_and_reentrancy() -> void:
 			resolve_contact(world,mentor,student,[100,100])
 	world.day_events.event_committed.connect(nested)
 	mentor.add_skill_xp(Skills.COOKING,800)
-	check(student.get_skill_xp(Skills.COOKING)==408 and rank_receipts.size()==1,"Learning doubles through the standard modifier and preserves its rank receipt")
+	check(student.get_skill_xp(Skills.COOKING)==420 and rank_receipts.size()==1,"Learning doubles through the standard modifier and preserves its rank receipt")
 	check(observed.map(func(entry):return entry.definition_id)==["personal.skill_progress_advanced","mentorship.explained","mentorship.pride"],"The nested lesson and subsequent student rank each reach the daytime channel once")
 	check(has_effect(mentor,"pride_for_student",10,now),"The learner's professional promotion rewards the assigned mentor")
 	if observed.size()==3:

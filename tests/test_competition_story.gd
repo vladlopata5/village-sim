@@ -1,8 +1,10 @@
 extends "res://tests/test_story_day_link.gd"
 const Prof = preload("res://scripts/resident_profession.gd")
 
-func competition_definitions() -> Array:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
+func production_stories() -> Array:
+	var stories: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
+	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json")))
+	return stories
 
 func competition_events() -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
@@ -13,7 +15,7 @@ func competing(xp_a: int = 0, xp_b: int = 0) -> Dictionary:
 	f.b.profession = Prof.Type.COOK
 	if xp_a > 0: f.a.add_skill_xp(Skill.COOKING, xp_a)
 	if xp_b > 0: f.b.add_skill_xp(Skill.COOKING, xp_b)
-	launch(f, competition_definitions())
+	launch(f, production_stories())
 	check(f.catalog.configure(competition_events()), "All six production definitions configure from real JSON")
 	return f
 
@@ -24,6 +26,8 @@ func run() -> void:
 	story_invariants()
 	rank_results()
 	nightly_endings()
+	rank_continuations()
+	continuation_at_capacity()
 	print("Competition story: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
 
@@ -35,7 +39,7 @@ func professions_and_casts() -> void:
 		var f := fixture()
 		f.a.profession = profession
 		f.b.profession = profession
-		launch(f, competition_definitions())
+		launch(f, production_stories())
 		check(f.director.active_stories().size() == 1, "All fifteen existing professions can form a same-rank pair")
 		cleanup(f)
 	for mode in ["different_profession", "different_rank", "no_profession"]:
@@ -43,13 +47,13 @@ func professions_and_casts() -> void:
 		f.a.profession = Prof.Type.COOK if mode != "no_profession" else Prof.Type.NONE
 		f.b.profession = Prof.Type.MINER if mode == "different_profession" else f.a.profession
 		if mode == "different_rank": f.a.add_skill_xp(Skill.COOKING, 400)
-		launch(f, competition_definitions(), 0)
-		check(f.director.active_stories().is_empty(), "An invalid professional pair is rejected: " + mode)
+		launch(f, production_stories(), int(mode == "different_rank"))
+		check(not f.director.active_stories().any(func(story): return story.definition_id == "competition"), "Competition rejects an invalid professional pair: " + mode)
 		cleanup(f)
 	var shared_skill := fixture()
 	shared_skill.a.profession = Prof.Type.MINER
 	shared_skill.b.profession = Prof.Type.CLAY_DIGGER
-	launch(shared_skill, competition_definitions(), 0)
+	launch(shared_skill, production_stories(), 0)
 	check(shared_skill.director.active_stories().is_empty(), "A shared MINING skill does not make different professions equal")
 	cleanup(shared_skill)
 	var shared := competing(401, 999)
@@ -58,9 +62,9 @@ func professions_and_casts() -> void:
 	check(active.state.rank_rival_a == 1 and active.state.rank_rival_b == 1 and shared.a.get_skill_xp(Skill.COOKING) != shared.b.get_skill_xp(Skill.COOKING), "Unequal XP inside the same rank does not prevent a story")
 	check(active.events.size() == 6 and competition_events().size() == 6, "Five semantic events use six fixed definitions for the asymmetric case")
 	cleanup(shared)
-	var fractional_story: Dictionary = competition_definitions()[0]
-	fractional_story.max_days = 10.5
-	check(not Night.new().configure([fractional_story]), "Fractional JSON day durations are rejected rather than rounded")
+	var definitions := production_stories()
+	definitions[0].max_days = 10.5
+	check(not Night.new().configure(definitions), "Fractional JSON day durations are rejected rather than rounded")
 	var fractional_event: Dictionary = competition_events()[0]
 	fractional_event.effects[0].duration_minutes = 120.5
 	check(not StoryCatalog.new().configure([fractional_event]), "Fractional JSON moodlet durations are rejected rather than rounded")
@@ -159,7 +163,7 @@ func rank_results() -> void:
 	dual.a.add_skill_xp(Skill.WOODWORKING, 399)
 	dual.a.add_skill_xp(Skill.CRAFTING, 399)
 	dual.b.add_skill_xp(Skill.WOODWORKING, 350)
-	launch(dual, competition_definitions())
+	launch(dual, production_stories())
 	dual.catalog.configure(competition_events())
 	var ranks: Array = []
 	dual.a.skill_raised.connect(func(_id, _skill, _previous, _new): ranks.append(handle_link(dual, dual.a.skill_result())))
@@ -204,5 +208,75 @@ func nightly_endings() -> void:
 			if mode == "departure": check(reasons.any(func(reason): return reason.begins_with("participant_unavailable:")), "Departure is checked by original identity")
 			if mode == "both_ranks": check(reasons.size() == 2, "Both simultaneous professional rank increases are recorded")
 			if mode == "combined": check(reasons.size() == 3, "All simultaneous known reasons are recorded")
-			check(outcome.started.all(func(row): return row.source == "new"), "The production arc has no continuation; any eligible restart is a separate new instance")
 		cleanup(f)
+
+func continuation_seed(choose_mentorship: bool) -> int:
+	var random := RandomNumberGenerator.new()
+	for seed_value in 100:
+		random.seed = seed_value
+		# The two equal weights put the empty option first and Mentorship second.
+		if (random.randf() >= 0.5) == choose_mentorship: return seed_value
+	return -1
+
+func rank_continuations() -> void:
+	var definitions := production_stories()
+	var options: Array = definitions[0].continuations
+	check(options.size() == 2 and options[0].weight == 1.0 and options[1].weight == 1.0, "The eligible continuation and the empty option have equal weights")
+	for mode in ["a_promoted", "b_promoted", "both_unequal", "empty_draw", "both_tied", "no_work", "negative_link", "replacement", "different_professions", "no_profession", "no_rank_reason"]:
+		var f := competing()
+		var old: Dictionary = f.director.active_stories()[0]
+		var mentor: RefCounted = f.b if mode == "b_promoted" else f.a
+		var student: RefCounted = f.a if mode == "b_promoted" else f.b
+		if mode != "no_rank_reason":
+			mentor.add_skill_xp(Skill.COOKING, 1000 if mode == "both_unequal" else 400)
+		if mode in ["both_tied", "both_unequal"]: student.add_skill_xp(Skill.COOKING, 400)
+		if mode == "negative_link":
+			var links: RefCounted = f.registry.social_links
+			check(links.commit_transition(links.prepare_transition(mentor, student, -1, 1860), 1860), "The rivals can lose the required neutral relationship")
+		if mode == "replacement":
+			f.registry.unregister_resident(student.id)
+			var replacement := Person.new(student.id, "Замена", 23)
+			replacement.profession = Prof.Type.COOK
+			f.registry.register_resident(replacement)
+		if mode == "different_professions": student.profession = Prof.Type.MINER
+		if mode == "no_profession": student.profession = Prof.Type.NONE
+		if mode == "no_rank_reason":
+			# Eligible as a Mentorship pair in the new profession, with no promotion in the original profession.
+			mentor.profession = Prof.Type.MINER
+			student.profession = Prof.Type.MINER
+			mentor.add_skill_xp(Skill.MINING, 400)
+		f.clock.total_minutes = 2820
+		f.director.rng.seed = continuation_seed(mode != "empty_draw")
+		var outcome: Dictionary = f.director.process_night(func(person): return mode != "no_work" or person != student)
+		var continued: Array = outcome.started.filter(func(row): return row.source == "continuation")
+		var expected: bool = mode in ["a_promoted", "b_promoted", "both_unequal"]
+		check(outcome.finished.size() == 1 and outcome.finished[0].instance_id == old.instance_id, "The original Competition ends: " + mode)
+		check(continued.size() == int(expected), "Continuation respects the rank reason, cast, conditions and random draw: " + mode)
+		if expected and not continued.is_empty():
+			var successor: Dictionary = f.director.active_stories()[0]
+			check(successor.definition_id == "mentorship" and successor.instance_id == continued[0].instance_id and successor.instance_id != old.instance_id, "Mentorship starts as a new instance in the freed slot")
+			check(successor.roles.mentor.instance == mentor.get_instance_id() and successor.roles.student.instance == student.get_instance_id(), "The same original residents are cast by their current ranks")
+			check(successor.start_day == outcome.night and successor.duration_days == 10, "The new story receives the standard duration from this night")
+		cleanup(f)
+
+func continuation_at_capacity() -> void:
+	var f := fixture()
+	f.a.profession = Prof.Type.COOK
+	f.b.profession = Prof.Type.COOK
+	for profession in [Prof.Type.BUILDER, Prof.Type.LUMBERJACK, Prof.Type.MINER, Prof.Type.FARMER]:
+		for index in 2:
+			var person := Person.new("worker_%d_%d" % [profession, index], "Житель", 25)
+			person.profession = profession
+			f.registry.register_resident(person)
+	launch(f, production_stories(), Night.MAX_STORIES)
+	f.a.add_skill_xp(Skill.COOKING, 400)
+	f.clock.total_minutes = 2820
+	f.director.rng.seed = continuation_seed(true)
+	var outcome: Dictionary = f.director.process_night()
+	var active: Array = f.director.active_stories()
+	check(outcome.finished.size() == 1 and outcome.started.size() == 1 and outcome.started[0].source == "continuation", "At capacity exactly one finished arc is replaced by its continuation")
+	var occupied: Dictionary = {}
+	for story in active:
+		for identity in story.roles.values(): occupied[identity.instance] = true
+	check(active.size() == Night.MAX_STORIES and occupied.size() == 2 * Night.MAX_STORIES, "The continuation preserves the five-slot limit and each resident is cast once")
+	cleanup(f)

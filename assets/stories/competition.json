@@ -24,6 +24,11 @@
       {
         "story": "",
         "weight": 1
+      },
+      {
+        "story": "mentorship",
+        "weight": 1,
+        "same_pair_after_rank_raise": true
       }
     ]
   }
