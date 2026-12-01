@@ -61,6 +61,13 @@ func conversation_weight(first: RefCounted, second: RefCounted) -> float:
 			return float(definition.conversation_weight)
 	return 1.0
 
+func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
+	for story in _active:
+		var definition: Dictionary = _definitions[story.definition_id]
+		if definition.has("contact_modifiers") and _matches_pair(story, first, second):
+			return definition.contact_modifiers.duplicate()
+	return {}
+
 func lesson_for(first: RefCounted, second: RefCounted) -> Dictionary:
 	for story in _active:
 		if _definitions[story.definition_id].get("pair_rule") != "mentor_student" or not _matches_pair(story, first, second): continue
@@ -169,6 +176,11 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 			if participant == null: continue
 			if participant.profession != story.state.profession: reasons.append("profession_changed:" + role)
 			if participant.get_skill_rank(skill as Skill.Type) > story.state["rank_" + role]: reasons.append("professional_rank_raised:" + role)
+	if definition.get("pair_rule") == "positive_link":
+		var first := _person(story.roles[definition.roles[0]], registry)
+		var second := _person(story.roles[definition.roles[1]], registry)
+		if first != null and second != null and registry.social_links.get_level(first, second) < story.state.initial_link_level:
+			reasons.append("link_level_lowered")
 	if definition.get("pair_rule") == "mentor_student":
 		var mentor := _person(story.roles.mentor, registry)
 		var student := _person(story.roles.student, registry)
@@ -199,10 +211,13 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		var first: RefCounted = cast[definition.roles[0]]
 		var second: RefCounted = cast[definition.roles[1]]
 		if not _pair_fits(first, second, definition.pair_rule, registry): return false
-		var skill: int = Profession.professional_skill(first.profession)
-		state["profession"] = first.profession
-		state["professional_skill"] = Skill.Type.keys()[skill].to_lower()
-		for role in definition.roles: state["rank_" + role] = cast[role].get_skill_rank(skill as Skill.Type)
+		if definition.pair_rule == "positive_link":
+			state["initial_link_level"] = registry.social_links.get_level(first, second)
+		else:
+			var skill: int = Profession.professional_skill(first.profession)
+			state["profession"] = first.profession
+			state["professional_skill"] = Skill.Type.keys()[skill].to_lower()
+			for role in definition.roles: state["rank_" + role] = cast[role].get_skill_rank(skill as Skill.Type)
 	_sequence += 1
 	var story: Dictionary = {"definition_id": definition.id, "instance_id": JSON.stringify([get_instance_id(), _sequence]), "roles": identities, "start_day": night, "duration_days": int(definition.max_days), "state": state, "events": definition.events.duplicate()}
 	_active.append(story)
@@ -282,7 +297,9 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 	return cast
 
 func _pair_fits(first: RefCounted, second: RefCounted, rule: String, registry: RefCounted) -> bool:
-	if first == second or first.profession != second.profession: return false
+	if first == second: return false
+	if rule == "positive_link": return registry.social_links.get_level(first, second) > 0
+	if first.profession != second.profession: return false
 	var skill: int = Profession.professional_skill(first.profession)
 	if skill < 0: return false
 	var rank: Skill.Rank = first.get_skill_rank(skill as Skill.Type)
@@ -332,18 +349,26 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
 		if not role.is_valid_identifier(): return false
 	if not value.get("state", {}) is Dictionary: return false
-	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student"] or value.roles.size() != 2): return false
+	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link"] or value.roles.size() != 2): return false
 	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false
 	if value.has("conversation_weight") and (value.roles.size()!=2 or not Data.number(value.conversation_weight) or value.conversation_weight<=0): return false
+	if value.has("contact_modifiers"):
+		var modifiers: Variant = value.contact_modifiers
+		if value.roles.size() != 2 or not modifiers is Dictionary or not Data.only_keys(modifiers, ["positive_to_negative", "negative_opinion_delta"]): return false
+		var shift: Variant = modifiers.get("positive_to_negative")
+		var delta: Variant = modifiers.get("negative_opinion_delta")
+		if not Data.number(shift) or shift < 0 or shift > 70 or not Data.integer(delta) or delta < -100 or delta >= 0: return false
 	if not value.get("finish_on_pair_change", false) is bool: return false
 	if value.get("finish_on_pair_change", false) and value.get("pair_rule") != "same_profession_rank": return false
-	if value.has("pair_rule"):
+	if value.get("pair_rule") == "positive_link":
+		if value.get("state", {}).has("initial_link_level") or value.get("state", {}).size() >= 32: return false
+	elif value.has("pair_rule"):
 		if value.get("state", {}).size() > 28: return false
 		for key in ["profession", "professional_skill", "rank_" + value.roles[0], "rank_" + value.roles[1]]:
 			if value.get("state", {}).has(key): return false

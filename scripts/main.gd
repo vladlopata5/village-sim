@@ -167,11 +167,13 @@ func _setup_story_director() -> void:
 	story_director.setup(player_control, game_time)
 	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json"))
-	var configured: bool = definitions is Array and lessons is Array and story_director.configure(definitions+lessons)
+	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/quarrel.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and story_director.configure(definitions + lessons + quarrels)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
 	social_events.lesson_provider = story_director.lesson_for
+	social_events.contact_modifiers_provider = story_director.contact_modifiers
 	# phase_changed follows the entire minute signal, including all resident maintenance.
 	game_time.phase_changed.connect(_on_story_phase_changed)
 	player_control.residents_changed.connect(_sync_day_skill_sources)
@@ -208,7 +210,8 @@ func _setup_day_events() -> void:
 	_day_background = parser.data
 	var stories: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_mentorship.json"))
-	var configured: bool = stories is Array and lessons is Array and story_event_catalog.configure(stories+lessons)
+	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_quarrel.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and story_event_catalog.configure(stories + lessons + quarrels)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 

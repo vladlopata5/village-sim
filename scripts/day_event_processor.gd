@@ -78,8 +78,15 @@ static func valid_definition(value: Variant) -> bool:
 			if not Data.text(condition.role):return false
 			if field not in ["mood","activity","traits"] and not (field.begins_with("need.") and field.trim_prefix("need.").to_upper() in Needs):return false
 		elif field not in ["type","minute"] and not (field.begins_with("context.") and field.split(".").size()<=3 and Array(field.split(".")).all(func(key):return key.is_valid_identifier())):return false
+	var has_pair_opinions := false
 	for effect in value.get("effects",[]):
-		if not effect is Dictionary or _has_chance(effect) or effect.get("op")!="moodlet.add" or not Data.text(effect.get("owner")):return false
+		if not effect is Dictionary or _has_chance(effect): return false
+		if effect.get("op") == "opinion.pair_delta":
+			if has_pair_opinions or value.trigger != "social.resolved" or not Data.only_keys(effect, ["op", "delta"]): return false
+			if not Data.integer(effect.get("delta")) or effect.delta == 0 or effect.delta < -100 or effect.delta > 100: return false
+			has_pair_opinions = true
+			continue
+		if effect.get("op") != "moodlet.add" or not Data.text(effect.get("owner")): return false
 		var allowed: Array=["op","owner","target","tags","context","context_from_result"]
 		allowed.append_array(["definition","duration_minutes","modifiers"])
 		if not Data.only_keys(effect,allowed) or not effect.get("context_from_result",false) is bool:return false
@@ -130,7 +137,7 @@ func _event_context(fact: Result,snapshot: Dictionary,definition: Dictionary,sou
 		for key in ["definition_id","instance_id"]:
 			if Data.text(story_info.get(key)):story[key]=story_info[key]
 		for effect in definition.get("effects",[]):
-			for role in [effect.owner,effect.get("target","")]:
+			for role in [effect.get("owner",""),effect.get("target","")]:
 				if not role.begins_with("story."):continue
 				var person:=_effect_resident(fact,role,story_info)
 				if person==null or people.any(func(row):return row.instance==person.get_instance_id()):continue
@@ -148,6 +155,17 @@ func _effect_resident(fact: Result, role: String, story_info: Dictionary) -> Ref
 	var person: RefCounted=_registry.get_resident(identity.id)
 	return person if person!=null and _registry.is_resident_active(person) and person.get_instance_id()==identity.instance else null
 
+func _prepare_pair_opinions(fact: Result, delta: int) -> Dictionary:
+	var first := fact.active_resident("actor", _registry)
+	var second := fact.active_resident("other", _registry)
+	if first == null or second == null: return {}
+	var link: Dictionary = _registry.social_links.get_link(first, second)
+	if link.is_empty(): return {}
+	var left: Dictionary = first._prepare_opinion_change(second.id, delta, false)
+	var right: Dictionary = second._prepare_opinion_change(first.id, delta, false)
+	return {"first": first, "second": second, "revision": link.revision, "delta": delta,
+		"before": Vector2i(left.before, right.before), "after": Vector2i(left.after, right.after)}
+
 func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: int,source: String,story_info: Dictionary,guard: Callable=Callable()) -> Dictionary:
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
 	var token:=JSON.stringify(["day",snapshot.id,definition.id]);var writes: Array=[];var destinations: Dictionary={}
@@ -155,8 +173,13 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	var context:=_event_context(fact,snapshot,definition,source,story_info,token,minute)
 	var effects: Array=definition.get("effects",[])
 	var effect_story: Dictionary=story_info if source=="story" and guard.is_valid() else {}
-	for index in effects.size():
-		var effect: Dictionary=effects[index];var person:=_effect_resident(fact,effect.owner,effect_story)
+	var opinions: Dictionary = {}
+	for effect in effects:
+		if effect.op == "opinion.pair_delta":
+			opinions = _prepare_pair_opinions(fact, int(effect.delta))
+			if opinions.is_empty(): return {"status":"prepare_failed"}
+			continue
+		var person := _effect_resident(fact, effect.owner, effect_story)
 		if person==null:return {"status":"prepare_failed"}
 		var target: RefCounted=_effect_resident(fact,effect.target,effect_story) if effect.has("target") else null
 		if effect.has("target") and target==null:return {"status":"prepare_failed"}
@@ -186,8 +209,11 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		if write.person.moodlets!=write.store or write.store.get_entry(write.raw.id)!=write.previous:return {"status":"prepare_failed"}
 	# A selected story must still own these actors after effect preparation.
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
-	# Only non-failing silent primitives until every mandatory write exists.
+	if not opinions.is_empty() and _prepare_pair_opinions(fact, opinions.delta) != opinions: return {"status":"prepare_failed"}
+	# Install both moodlets before the pair write can notify relationship listeners.
 	for write in writes:write.store._apply_event_add(write.prepared)
+	if not opinions.is_empty():
+		_registry.social_links._apply_pair_opinions(opinions.first, opinions.second, minute, opinions.before, opinions.after)
 	for write in writes:write.store.changed.emit(write.prepared.id)
 	event_committed.emit(context,fact) # Optional presentation happens only after the complete gameplay commit.
 	return {"status":"completed","event_id":token,"definition_id":definition.id,"minute":minute,"context":context}

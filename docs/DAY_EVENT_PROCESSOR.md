@@ -62,9 +62,15 @@ callback не форматирует и не показывает строку, 
 ```
 
 Условия — прежний плоский AND с eq/gte/lte/has: поля результата и текущие
-traits/mood/activity/need участников. Effects поддерживает прежний moodlet.add
-с owner/target, duration_minutes, modifiers, tags/context/context_from_result.
-Нового языка условий и универсального исполнителя нет.
+traits/mood/activity/need участников. Эффекты поддерживают `moodlet.add` с
+owner/target, duration_minutes, modifiers, tags/context/context_from_result.
+
+Для `social.resolved` также разрешён один `opinion.pair_delta` с целым ненулевым
+`delta`. Эффект готовит точный симметричный сдвиг между actor и other с учётом
+динамических ограничений мнения. Перед фиксацией проверяются личности,
+предыдущие значения и ревизия связи. Все обязательные мудлеты и оба мнения
+устанавливаются до уведомлений. Естественный переход затем проверяет
+SocialLinkStore. Пример применения описан в [QUARREL.md](QUARREL.md).
 
 Из всех 25 фоновых и 6 сюжетных технических определений удалён блок chat вместе
 с художественной строкой и прежним speaker. ID, trigger, weight, conditions,

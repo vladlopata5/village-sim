@@ -16,6 +16,7 @@ var clock: Node
 var buildings: Array = []
 var operation_started: Callable
 var lesson_provider: Callable
+var contact_modifiers_provider: Callable
 var _attempt_sequence := 0
 var _resolve_depth := 0
 var _publishing_commits := false
@@ -44,19 +45,21 @@ static func attitude(a: RefCounted, b: RefCounted) -> float:
 	return 1.5 * a.get_opinion(b.id) + a.get_trait_preference_score(b) + mood_bonus
 
 ## Negative, neutral and positive, in percent.
-static func reaction_probabilities(value: float) -> Array[float]:
+static func reaction_probabilities(value: float, positive_to_negative: float = 0.0) -> Array[float]:
 	var positive := clampf(35.0 + value, 10.0, 80.0)
 	var negative := clampf(35.0 - value, 10.0, 80.0)
-	return [negative, 100.0 - positive - negative, positive]
+	var neutral := 100.0 - positive - negative
+	var shift := clampf(positive_to_negative, 0.0, minf(positive - 10.0, 80.0 - negative))
+	return [negative + shift, neutral, positive - shift]
 
-static func reaction(value: float, roll: float) -> Event.Reaction:
-	var chances := reaction_probabilities(value)
+static func reaction(value: float, roll: float, positive_to_negative: float = 0.0) -> Event.Reaction:
+	var chances := reaction_probabilities(value, positive_to_negative)
 	if roll < chances[0]: return Event.Reaction.NEGATIVE
 	if roll >= 100.0 - chances[2]: return Event.Reaction.POSITIVE
 	return Event.Reaction.NEUTRAL
-static func delta(value: Event.Reaction) -> int:
+static func delta(value: Event.Reaction, negative_delta: int = Balance.SOCIAL_EVENT_NEGATIVE_DELTA) -> int:
 	match value:
-		Event.Reaction.NEGATIVE: return Balance.SOCIAL_EVENT_NEGATIVE_DELTA
+		Event.Reaction.NEGATIVE: return negative_delta
 		Event.Reaction.POSITIVE: return Balance.SOCIAL_EVENT_POSITIVE_DELTA
 		_: return Balance.SOCIAL_EVENT_NEUTRAL_DELTA
 func presence(runtime: Node) -> Dictionary:
@@ -126,17 +129,20 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	# Snapshot BOTH attitudes before either direction is mutated.
 	result.attitude_1_to_2 = attitude(a, b)
 	result.attitude_2_to_1 = attitude(b, a)
+	var modifiers: Dictionary = contact_modifiers_provider.call(a, b) if contact_modifiers_provider.is_valid() else {}
+	var shift: float = modifiers.get("positive_to_negative", 0.0)
+	var negative_delta := int(modifiers.get("negative_opinion_delta", Balance.SOCIAL_EVENT_NEGATIVE_DELTA))
 	result.roll_1 = rng.randf_range(0.0, 100.0)
 	result.roll_2 = rng.randf_range(0.0, 100.0)
-	result.reaction_1 = reaction(result.attitude_1_to_2, result.roll_1)
-	result.reaction_2 = reaction(result.attitude_2_to_1, result.roll_2)
-	result.opinion_delta_1 = delta(result.reaction_1)
-	result.opinion_delta_2 = delta(result.reaction_2)
+	result.reaction_1 = reaction(result.attitude_1_to_2, result.roll_1, shift)
+	result.reaction_2 = reaction(result.attitude_2_to_1, result.roll_2, shift)
+	result.opinion_delta_1 = delta(result.reaction_1, negative_delta)
+	result.opinion_delta_2 = delta(result.reaction_2, negative_delta)
 	if result.cancelled or not _active_pair(a, b):
 		_finish_resolution(result)
 		return null
-	var applied_1: Dictionary = a._prepare_opinion_change(b.id, result.opinion_delta_1)
-	var applied_2: Dictionary = b._prepare_opinion_change(a.id, result.opinion_delta_2)
+	var applied_1: Dictionary = a._prepare_opinion_change(b.id, result.opinion_delta_1, modifiers.is_empty())
+	var applied_2: Dictionary = b._prepare_opinion_change(a.id, result.opinion_delta_2, modifiers.is_empty())
 	if result.cancelled or not _active_pair(a, b) or (operation_guard.is_valid() and not operation_guard.call()) or a.get_opinion(b.id) != applied_1.before or b.get_opinion(a.id) != applied_2.before:
 		_finish_resolution(result)
 		return null
@@ -192,8 +198,8 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	result._confirmed_result=ConfirmedResult.new(self,"social.resolved",result._confirmed_context.occurrence_id,minute if is_instance_valid(clock) else -1,[ConfirmedResult.resident(a,"actor"),ConfirmedResult.resident(b,"other")],fact_context)
 	_committed.append(result)
 	if logger != null:
-		var first_log := _reaction_log(result.attitude_1_to_2, result.roll_1, result.reaction_1, result.opinion_delta_1, applied_1.after - applied_1.before)
-		var second_log := _reaction_log(result.attitude_2_to_1, result.roll_2, result.reaction_2, result.opinion_delta_2, applied_2.after - applied_2.before)
+		var first_log := _reaction_log(result.attitude_1_to_2, result.roll_1, result.reaction_1, result.opinion_delta_1, applied_1.after - applied_1.before, shift)
+		var second_log := _reaction_log(result.attitude_2_to_1, result.roll_2, result.reaction_2, result.opinion_delta_2, applied_2.after - applied_2.before, shift)
 		var description := "context=%s A=%s B=%s" % [Event.Context.keys()[context], a.resident_name, b.resident_name]
 		logger.info(EventLog.SOCIAL_EVENT, "%s | %s | %s" % [description, first_log, second_log])
 		logger.debug(EventLog.SOCIAL, "%s | A %s | B %s" % [description, first_log, second_log])
@@ -219,8 +225,8 @@ func _finish_resolution(result: Event) -> void:
 	_resolve_depth -= 1
 	_publish_commits()
 
-static func _reaction_log(value: float, roll: float, outcome: Event.Reaction, requested: int, applied: int) -> String:
-	var chances := reaction_probabilities(value)
+static func _reaction_log(value: float, roll: float, outcome: Event.Reaction, requested: int, applied: int, shift: float) -> String:
+	var chances := reaction_probabilities(value, shift)
 	return "attitude=%.3f roll=%.3f P(-/0/+)=%.3f/%.3f/%.3f reaction=%s delta=%+d applied=%+d" % [value, roll, chances[0], chances[1], chances[2], Event.Reaction.keys()[outcome], requested, applied]
 func _publish_commits() -> void:
 	if _resolve_depth > 0 or _publishing_commits: return

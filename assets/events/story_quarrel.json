@@ -1,0 +1,69 @@
+[
+  {
+    "id": "quarrel.conflict",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -5
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "conflict",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Конфликт"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "actor",
+        "target": "other"
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "conflict",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Конфликт"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "owner": "other",
+        "target": "actor"
+      }
+    ]
+  }
+]

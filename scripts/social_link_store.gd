@@ -77,6 +77,13 @@ func advance_from_contact(first: RefCounted, second: RefCounted, minute: int, be
 		return false
 	return _commit_transition(prepare_transition(first, second, level + direction, minute), minute, before)
 
+func _apply_pair_opinions(first: RefCounted, second: RefCounted, minute: int, before: Vector2i, after: Vector2i) -> void:
+	first._write_opinion(second.id, after.x, false)
+	second._write_opinion(first.id, after.y, false)
+	if advance_from_contact(first, second, minute, before): return
+	_notify_opinion(first, second, before.x, after.x)
+	_notify_opinion(second, first, before.y, after.y)
+
 func prepare_transition(first: RefCounted, second: RefCounted, level: Variant, minute: int, special: bool = false) -> Dictionary:
 	var link := get_link(first, second)
 	if not _can_transition(link, level, minute, special): return {}

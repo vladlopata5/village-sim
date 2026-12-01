@@ -1,0 +1,25 @@
+[
+  {
+    "id": "quarrel",
+    "weight": 1,
+    "roles": [
+      "first",
+      "second"
+    ],
+    "pair_rule": "positive_link",
+    "contact_modifiers": {
+      "positive_to_negative": 35,
+      "negative_opinion_delta": -2
+    },
+    "max_days": 10,
+    "events": [
+      "quarrel.conflict"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

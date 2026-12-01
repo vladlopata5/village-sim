@@ -307,13 +307,13 @@ func apply_opinion_change(other_id: StringName, delta: int) -> Dictionary:
 	_write_opinion(other_id, applied.after)
 	return applied
 
-func _prepare_opinion_change(other_id: StringName, delta: int) -> Dictionary:
+func _prepare_opinion_change(other_id: StringName, delta: int, apply_traits: bool = true) -> Dictionary:
 	var before := get_opinion(other_id)
 	var applied := {"before": before, "after": before}
 	if not _valid_opinion_target(other_id) or delta == 0: return applied
 	var bounds := _opinion_bounds(other_id, before)
 	if (before == bounds.y and delta > 0) or (before == bounds.x and delta < 0): return applied
-	var magnitude := absf(Modifiers.opinion_delta(self, delta))
+	var magnitude := absf(Modifiers.opinion_delta(self, delta)) if apply_traits else absf(delta)
 	var whole := floori(minf(magnitude, Balance.OPINION_MAX - Balance.OPINION_MIN))
 	var fraction := magnitude - floorf(magnitude)
 	# Rounding belongs to the delta operation. Reading or setting opinion does not roll.
