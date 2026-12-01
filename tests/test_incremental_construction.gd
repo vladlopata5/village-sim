@@ -27,15 +27,19 @@ func fixture() -> Node:
 		actor.intents.abort_current(actor.intents.current_intent)
 		actor.view.set_physics_process(false)
 		for need in actor.data.needs.values(): need.value=0
+	add_site(world, Vector3(-12,0,14))
+	return world
+
+func add_site(world: Node, position: Vector3) -> RefCounted:
 	var definition = Def.for_type(Types.HOME)
 	# Same complete recipe in one explicit stage isolates work-time accrual.
 	preload("res://tests/construction_recipe_expectations.gd").single_stage(definition)
 	world.placement.select(definition)
-	world.placement.update_world_position(Vector3(-12,0,14))
+	world.placement.update_world_position(position)
 	var site = world.placement.confirm()
 	for resource in definition.construction_requirements:
 		site.add_delivered_material(resource,site.get_required_amount(resource))
-	return world
+	return site
 func target_for(world: Node): return world.buildings[-1]
 func start(world: Node, index: int = 1) -> Node:
 	var actor = world.resident_runtimes[index]
@@ -100,7 +104,7 @@ func run() -> void:
 	world.game_time.debug_skip_minutes(10)
 	check(target.construction_progress==20,"Two independent Builders add20 in10minutes")
 	world.game_time.debug_skip_minutes(50)
-	check(target.construction_progress==120 and actor.data.get_skill_xp(Skill.CONSTRUCTION)==8 and second.data.get_skill_xp(Skill.CONSTRUCTION)==8,"Two full cycles give120 and eight XP each")
+	check(target.construction_progress==120 and actor.data.get_skill_xp(Skill.CONSTRUCTION)==20 and second.data.get_skill_xp(Skill.CONSTRUCTION)==20,"Two full cycles give120 and twenty XP each")
 	world.free()
 	world=fixture()
 	target=target_for(world)
@@ -110,6 +114,7 @@ func run() -> void:
 	check(target.is_built() and target.construction_progress==180 and actor.builder.phase==B.Phase.NONE and target.active_builder_ids.is_empty(),"Mid-cycle completion after3 immediately cleans lifecycle")
 	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==0,"Completion in partial cycle grants no bonus XP")
 	world.free()
+	carry_between_sites()
 	for before_tick in [true,false]:
 		world=fixture()
 		target=target_for(world)
@@ -159,3 +164,29 @@ func run() -> void:
 			world.free()
 	print("Incremental construction: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
+
+func carry_between_sites() -> void:
+	var world = fixture()
+	var first = target_for(world)
+	first.add_construction_work(149)
+	var actor = start(world)
+	world.game_time.debug_skip_minutes(31)
+	check(first.is_built() and actor.data.get_skill_xp(Skill.CONSTRUCTION)==0,"A finished site banks 31 worked minutes")
+	world.player_control.assign_profession(actor.data.id,P.NONE)
+	world.game_time.debug_skip_minutes(20)
+	world.player_control.assign_profession(actor.data.id,P.BUILDER)
+	var second := add_site(world,Vector3(-21,0,14))
+	resume(world,actor)
+	world.game_time.debug_skip_minutes(28)
+	check(actor.builder.site==second and actor.data.get_skill_xp(Skill.CONSTRUCTION)==0,"Time away and movement do not finish the award")
+	world.game_time.debug_skip_minutes(1)
+	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==20 and actor.builder.work_minutes==29,"One award after 60 banked minutes, during the second work cycle")
+	world.game_time.debug_skip_minutes(13)
+	actor.commands.move_to(Vector2(0,500))
+	world.game_time.debug_skip_minutes(10)
+	resume(world,actor)
+	world.game_time.debug_skip_minutes(46)
+	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==20,"A new interruption keeps 13 minutes after the first award")
+	world.game_time.debug_skip_minutes(1)
+	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==40,"The remaining 47 work minutes produce the next award")
+	world.free()

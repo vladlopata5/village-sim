@@ -171,9 +171,21 @@ func _setup_story_director() -> void:
 func _on_story_phase_changed(phase: String) -> void:
 	if phase != "Ночь": return
 	var minute: int = game_time.total_minutes
-	var result: Dictionary = story_director.process_night()
+	var has_structural_work: bool = buildings.any(func(building): return building.is_structural_work() and building.work_remaining() > 0)
+	var result: Dictionary = story_director.process_night(_has_professional_work_context.bind(has_structural_work))
 	if game_logger.debug_enabled:
 		game_logger.debug(GameLogger.SCHEDULE, "NightStoryDirector: minute=%d status=%s night=%d finished=%d started=%d active=%d attempts=%d" % [minute, result.status, result.get("night", -1), result.get("finished", []).size(), result.get("started", []).size(), story_director.active_stories().size(), result.get("attempts", []).size()])
+
+func _has_professional_work_context(person: ResidentData, has_structural_work: bool) -> bool:
+	# Reject only proven absence. Job offers may search routes or depend on current activity.
+	if person.profession == Profession.Type.BUILDER: return has_structural_work
+	if not person.work_location_id.is_empty():
+		var view: Node = world_locations.get_view(person.work_location_id)
+		var workplace: RefCounted = view.building_data if view != null else null
+		if workplace == null or not workplace.is_built(): return false
+		if person.profession == Profession.Type.PORTER: return workplace.definition.porter_capacity > 0
+		return workplace.definition.worker_profession == person.profession
+	return player_control.can_assign_work_area(person.id) and player_control.work_areas.get_area(person.work_area_id) != null
 
 func _setup_day_events() -> void:
 	day_events.setup(player_control, game_time)

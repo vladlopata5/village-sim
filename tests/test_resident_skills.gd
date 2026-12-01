@@ -74,7 +74,7 @@ func _run() -> void:
 		scene.game_time.debug_skip_minutes(27 if interrupted else 60)
 		if interrupted: actor.commands.move_to(Vector2(200, 0))
 		check(cycle_site.construction_progress == (27 if interrupted else 60), "Existing partial/full work progress retained")
-		check(actor.data.get_skill_xp(Skill.Type.CONSTRUCTION) == (0 if interrupted else 8), "Only a full builder cycle awards XP")
+		check(actor.data.get_skill_xp(Skill.Type.CONSTRUCTION) == (0 if interrupted else 20), "Sixty credited construction minutes trigger an award")
 		scene.free()
 	# Multiple workers contribute their own cycles, including the cycle completing the building.
 	scene = scenario()
@@ -87,11 +87,11 @@ func _run() -> void:
 		arrive(worker)
 	scene.game_time.debug_skip_minutes(60)
 	check(site.construction_progress == 120, "Two unchanged builder cycles contribute 120 work-minutes")
-	for worker in actors: check(worker.data.get_skill_xp(Skill.Type.CONSTRUCTION) == 8, "Each worker receives XP for own completed cycle")
+	for worker in actors: check(worker.data.get_skill_xp(Skill.Type.CONSTRUCTION) == 20, "Each worker receives XP for own completed cycle")
 	actors[0].builder.request_work()
 	arrive(actors[0])
 	scene.game_time.debug_skip_minutes(60)
-	check(site.is_built() and actors[0].data.get_skill_xp(Skill.Type.CONSTRUCTION) == 16, "Building completion grants no bonus beyond full cycle")
+	check(site.is_built() and actors[0].data.get_skill_xp(Skill.Type.CONSTRUCTION) == 20 and actors[0].data._construction_xp_minutes == 59, "A faster second cycle completes the site without losing its 59 uncredited minutes")
 	scene.free()
 	# Builder-owned material transport must never award either professional skill.
 	scene = scenario()

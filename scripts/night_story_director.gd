@@ -18,6 +18,7 @@ var _active: Array = []
 var _last_night := -1
 var _sequence := 0
 var _busy := false
+var _has_work_context: Callable
 
 func _init() -> void:
 	rng.randomize()
@@ -51,7 +52,7 @@ func events_for(person: RefCounted) -> Dictionary:
 				return _readonly_copy({"instance_id": story.instance_id, "definition_id": story.definition_id, "roles": story.roles, "events": story.events, "state": story.state})
 	return _readonly_copy({})
 
-func process_night() -> Dictionary:
+func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	if _busy: return {"status": "busy"}
 	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
 	var clock: Node = _clock_ref.get_ref() if _clock_ref != null else null
@@ -64,6 +65,7 @@ func process_night() -> Dictionary:
 	if night <= _last_night: return {"status": "already_processed"}
 	_last_night = night # Reserve before reading the registry or considering any candidates.
 	_busy = true
+	_has_work_context = has_work_context
 	var people: Array = registry.get_residents().filter(func(person): return _current(person, registry))
 	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": []}
 	# A snapshot prevents a continuation from also finishing in this same pass.
@@ -113,6 +115,7 @@ func process_night() -> Dictionary:
 			var cast := _random_cast(selected.definition, people, selected.kept, registry)
 			row.status = "started" if _start(selected.definition, cast, registry, night, outcome, "new") else "invalid_cast"
 			if row.status == "started": break
+	_has_work_context = Callable()
 	_busy = false
 	return _readonly_copy(outcome)
 
@@ -230,10 +233,13 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 		cast[role] = options[rng.randi_range(0, options.size() - 1)]
 	return cast
 
-static func _same_profession_rank(first: RefCounted, second: RefCounted) -> bool:
+func _same_profession_rank(first: RefCounted, second: RefCounted) -> bool:
 	if first == second or first.profession != second.profession: return false
 	var skill: int = Profession.professional_skill(first.profession)
-	return skill >= 0 and first.get_skill_rank(skill as Skill.Type) == second.get_skill_rank(skill as Skill.Type)
+	if skill < 0: return false
+	var rank: Skill.Rank = first.get_skill_rank(skill as Skill.Type)
+	if rank == Skill.Rank.MASTER or rank != second.get_skill_rank(skill as Skill.Type): return false
+	return not _has_work_context.is_valid() or (_has_work_context.call(first) and _has_work_context.call(second))
 
 static func _unique_people(people: Array) -> Array:
 	var result: Array = []

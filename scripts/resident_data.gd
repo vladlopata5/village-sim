@@ -173,6 +173,8 @@ func start_sleep(quality: float) -> void:
 
 const Skill = preload("res://scripts/skill_type.gd")
 const SkillRules = preload("res://scripts/work_skill_rules.gd")
+const WorkSkills = preload("res://scripts/work_operation_skills.gd")
+var _construction_xp_minutes := 0 # Accepted work since the last award, across tasks.
 const ConfirmedResult=preload("res://scripts/confirmed_game_result.gd")
 var _result_clock: WeakRef
 var _publishing_skill_result: RefCounted
@@ -211,6 +213,13 @@ func award_skill_xp(rules: SkillRules) -> bool:
 	var chance:=moodlets.xp_double_chance()
 	if rules.reward_deltas(self).is_empty():return false
 	return _commit_skill_gains(rules.reward_deltas(self,_xp_multiplier(chance)))
+
+func credit_construction_minutes(minutes: int) -> void:
+	if minutes <= 0: return
+	_construction_xp_minutes += minutes
+	while _construction_xp_minutes >= Balance.BUILDER_WORK_CYCLE_MINUTES:
+		_construction_xp_minutes -= Balance.BUILDER_WORK_CYCLE_MINUTES
+		award_skill_xp(WorkSkills.for_operation(&"construction"))
 func _commit_skill_gains(gains: Dictionary) -> bool:
 	if gains.is_empty(): return false
 	var changes: Array = []

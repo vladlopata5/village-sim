@@ -4,7 +4,7 @@ const Skill = preload("res://scripts/skill_type.gd")
 const Rules = preload("res://scripts/work_skill_rules.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const OPERATIONS := {
-	&"construction": [Skill.Type.CONSTRUCTION, 8],
+	&"construction": [Skill.Type.CONSTRUCTION, 20],
 	&"chop_tree": [Skill.Type.FORESTRY, 8],
 	&"plant_tree": [Skill.Type.FORESTRY, 4],
 	&"mine_stone": [Skill.Type.MINING, 8],

@@ -51,7 +51,7 @@ func empty_excavation() -> void:
 	check(site.construction_progress==59 and site.construction_stage_index()==0 and site.construction_delivered.values().all(func(q):return q==0),"59-minute excavation remains unfinished without any delivered material")
 	world.game_time.advance(1)
 	check(site.construction_progress==60 and site.construction_stage_index()==1 and site.construction_delivered.values().all(func(q):return q==0) and not site.ready_for_structural_work(),"Minute60 ends excavation, then real stone blocks further work")
-	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==8,"Empty-material work retains60-person-minute XP rule")
+	check(actor.data.get_skill_xp(Skill.CONSTRUCTION)==20,"Empty-material work retains60-person-minute XP rule")
 	world.free(); await process_frame
 func map_and_clay() -> void:
 	var world=F.create(self,true); var river: Array=world.test_river_cells()

@@ -90,7 +90,7 @@ func builders() -> void:
 		world.game_time.debug_skip_minutes(59)
 		check(is_equal_approx(target.construction_progress,59*rate) and actor.builder.work_minutes==59 and actor.data.get_skill_xp(S.CONSTRUCTION)==xp,"Volume differs from personal active minutes")
 		world.game_time.debug_skip_minutes(1)
-		check(is_equal_approx(target.construction_progress,60*rate) and actor.data.get_skill_xp(S.CONSTRUCTION)==mini(10000,xp+8),"Sixty real minutes give one unchanged award")
+		check(is_equal_approx(target.construction_progress,60*rate) and actor.data.get_skill_xp(S.CONSTRUCTION)==mini(10000,xp+20),"Sixty personal minutes award twenty XP before the cap")
 		actor.builder._on_minute(world.game_time.total_minutes)
 		check(is_equal_approx(target.construction_progress,60*rate),"Repeated builder tick cannot contribute again")
 		world.free();await process_frame
@@ -116,7 +116,7 @@ func builders() -> void:
 	world.game_time.debug_skip_minutes(59)
 	target.construction_progress=179.5
 	world.game_time.debug_skip_minutes(1)
-	check(target.is_built() and actor.data.get_skill_xp(S.CONSTRUCTION)==2508,"Last accepted clipped tick counts as personal minute sixty")
+	check(target.is_built() and actor.data.get_skill_xp(S.CONSTRUCTION)==2520,"Last accepted clipped tick counts as personal minute sixty")
 	world.free();await process_frame
 	world=F.create(self);target=site(world);actor=start_builder(world,0,2500)
 	world.game_time.debug_skip_minutes(1)
@@ -147,7 +147,7 @@ func builders() -> void:
 	check(actor.builder.work_minutes==59 and actor.data.get_skill_xp(S.CONSTRUCTION)==2500,"Rejected contribution cannot earn the sixtieth personal minute")
 	target._updating_progress=false
 	actor.builder._on_minute(world.game_time.total_minutes)
-	check(actor.data.get_skill_xp(S.CONSTRUCTION)==2508 and target.construction_progress==75.0,"One retry accepts the original tick exactly once")
+	check(actor.data.get_skill_xp(S.CONSTRUCTION)==2520 and target.construction_progress==75.0,"One retry accepts the original tick exactly once")
 	world.free();await process_frame
 
 func planting() -> void:

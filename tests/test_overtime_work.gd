@@ -126,7 +126,7 @@ func structural_lifecycle() -> void:
 	world.game_time.debug_skip_minutes(59)
 	check(place.construction_progress==59 and actor.builder.work_minutes==59 and actor.intents.current_intent.overtime_work,"Accepted Builder cycle accrues at night without the ordinary daytime cutoff")
 	world.game_time.debug_skip_minutes(1)
-	check(place.construction_progress==60 and actor.builder.phase==actor.builder.Phase.NONE and actor.data.get_skill_xp(S.CONSTRUCTION)==8 and place.active_builder_ids.is_empty(),"One personal cycle ends normally and releases the slot")
+	check(place.construction_progress==60 and actor.builder.phase==actor.builder.Phase.NONE and actor.data.get_skill_xp(S.CONSTRUCTION)==20 and place.active_builder_ids.is_empty(),"One personal cycle ends normally and releases the slot")
 	check(not actor.builder.request_work(),"Expired permission cannot start another nighttime cycle")
 	world.free();await process_frame
 
@@ -310,6 +310,6 @@ func builder_materials() -> void:
 		world.game_time.debug_skip_minutes(10)
 	await walk(actor,func():return actor.builder.phase==actor.builder.Phase.BUILDING)
 	world.game_time.debug_skip_minutes(60)
-	check(starts==before+1 and place.construction_progress==60 and actor.data.get_skill_xp(S.LOGISTICS)==3 and actor.data.get_skill_xp(S.CONSTRUCTION)==8,"One overtime grant covers the existing material trip and personal work cycle")
+	check(starts==before+1 and place.construction_progress==60 and actor.data.get_skill_xp(S.LOGISTICS)==3 and actor.data.get_skill_xp(S.CONSTRUCTION)==20,"One overtime grant covers the existing material trip and personal work cycle")
 	check(actor.data.inventory.amount==0 and place.get_construction_reserved_in(R.LOG)==0 and place.active_builder_ids.is_empty() and not actor.intents.has_current_action(),"Normal builder cleanup releases cargo, inbound hold, slot and permission")
 	world.free();await process_frame

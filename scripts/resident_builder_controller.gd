@@ -423,7 +423,7 @@ func is_actively_working() -> bool:
 	return point is Vector2 and action_point is Vector2 and (_locations.at_action(_data.id,site.id,Purpose.CONSTRUCTION,point,8.0) if _locations.has_method("at_action") else point.distance_to(action_point)<=8.0)
 
 func _accrue_work(now: int) -> void:
-	if phase != Phase.BUILDING or not _valid_site(): return
+	if _mutating or phase != Phase.BUILDING or not _valid_site(): return
 	var previous := _last_work_minute
 	_last_work_minute = now # Advance before synchronous construction callbacks.
 	var point: Variant = _position()
@@ -448,16 +448,17 @@ func _accrue_work(now: int) -> void:
 		_mutating=false
 		return
 	var completed := worked_site.can_complete_construction() and worked_site.complete_construction(_clock.total_minutes)
+	_data.credit_construction_minutes(elapsed)
 	_mutating = false
 	if completed:
 		if logger!=null: logger.info(EventLog.BUILDING,"%s: строительство завершено" % worked_site.display_name)
 		_interrupt_pending = false
-		_finish_task("строительство завершено",work_minutes>=Balance.BUILDER_WORK_CYCLE_MINUTES)
+		_finish_task("строительство завершено")
 	elif _interrupt_pending:
 		_interrupt_pending = false
 		abort("прерывание во время work update",false)
 	elif work_minutes>=Balance.BUILDER_WORK_CYCLE_MINUTES:
-		_finish_task("завершил строительный цикл",true)
+		_finish_task("завершил строительный цикл")
 	elif not worked_site.ready_for_structural_work():
 		_continue_task() # Next stage uses the same claims, one-unit transport and cleanup.
 
@@ -515,10 +516,9 @@ func _cleanup(reason: String) -> Intent:
 	if logger != null: logger.debug(EventLog.BUILDING, "%s: строительство cleanup — %s" % [_data.resident_name, reason])
 	return old
 
-func _finish_task(reason: String, completed_work_cycle: bool = false) -> void:
+func _finish_task(reason: String) -> void:
 	if _exiting: return
 	var old := _cleanup(reason)
-	if completed_work_cycle: _data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(&"construction"))
 	if old != null and _intents.current_intent == old: _intents.clear_completed(old)
 
 func abort(reason: String, request_decision: bool = true) -> void:

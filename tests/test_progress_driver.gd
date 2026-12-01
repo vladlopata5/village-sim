@@ -44,4 +44,13 @@ func _initialize() -> void:
 		check(c.get_skill_xp(S.LOGISTICS)==d.get_skill_xp(S.LOGISTICS),"Reproducible personal XP RNG")
 		if c.get_skill_xp(S.LOGISTICS)==2:doubled+=1
 	check(doubled>430 and doubled<570 and c.opinion_rng.state==opinion_state,"50 percent and independent opinion stream")
+	var builder:=Data.new("builder","Мария",22)
+	builder.xp_rng=rolls
+	builder.moodlets.add(record(0,"building_unlocked"))
+	before=rolls.calls
+	builder.credit_construction_minutes(31)
+	builder.credit_construction_minutes(28)
+	check(builder.get_skill_xp(S.CONSTRUCTION)==0 and rolls.calls==before,"Partial building work does not roll the XP modifier")
+	builder.credit_construction_minutes(1)
+	check(builder.get_skill_xp(S.CONSTRUCTION)==40 and rolls.calls==before+1,"The regular modifier doubles the twenty-point construction award")
 	print("Doubled: ",doubled,"/1000; failures: ",failures);quit(1 if failures else 0)

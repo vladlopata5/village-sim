@@ -71,7 +71,7 @@ func construction(working_trait: int = Trait.HASTY, multiplier: float = 1.15) ->
 	world.game_time.debug_skip_minutes(59)
 	check(is_equal_approx(target.construction_progress,59*multiplier) and actor.builder.work_minutes==59 and actor.data.get_skill_xp(S.CONSTRUCTION)==0, "Builder speeds volume, not personal XP minutes")
 	world.game_time.debug_skip_minutes(1)
-	check(is_equal_approx(target.construction_progress,60*multiplier) and actor.data.get_skill_xp(S.CONSTRUCTION)==8 and not actor.is_actively_working(), "One sixty-minute cycle keeps eight XP and cleans active work")
+	check(is_equal_approx(target.construction_progress,60*multiplier) and actor.data.get_skill_xp(S.CONSTRUCTION)==20 and not actor.is_actively_working(), "One sixty-minute work cycle awards twenty XP and cleans active work")
 	world.free();await process_frame
 	world=neutral_world();target=site(world)
 	world.resident_runtimes[0].data.add_trait(working_trait)

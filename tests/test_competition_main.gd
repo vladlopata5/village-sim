@@ -1,17 +1,29 @@
 extends "res://tests/test_day_work_business_chat.gd"
 const ProfessionType = preload("res://scripts/resident_profession.gd").Type
 const Skills = preload("res://scripts/skill_type.gd").Type
+const Type = preload("res://scripts/building_type.gd").Type
+const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
+const Building = preload("res://scripts/building_instance.gd")
 
 func _run() -> void:
+	await work_context()
 	await actual_competition()
 	await departure_and_replacement()
 	print("Main3D competition: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
 
-func start_competition(xp_a: int = 0, xp_b: int = 0) -> Node:
+func prepare_competition_world() -> Node:
 	var world := prepare_main()
+	var kitchen := Building.new(&"rival_kitchen",Definition.for_type(Type.FOOD),Coordinates.to_sim(Vector3(-28,0,14)))
+	world.buildings.append(kitchen)
+	world._show_building(kitchen)
+	return world
+
+func start_competition(xp_a: int = 0, xp_b: int = 0) -> Node:
+	var world := prepare_competition_world()
+	var kitchens: Array = world.buildings.filter(func(b): return b.type == Type.FOOD and b.is_built())
 	for index in 2:
-		world.player_control.assign_profession(world.residents[index].id, ProfessionType.COOK)
+		check(world.player_control.assign_workplace(world.residents[index].id,kitchens[index].id,ProfessionType.COOK),"Each cook has a registered kitchen")
 		var xp: int = xp_a if index == 0 else xp_b
 		if xp > 0: world.residents[index].add_skill_xp(Skills.COOKING, xp)
 	var probe := RandomNumberGenerator.new()
@@ -24,6 +36,46 @@ func start_competition(xp_a: int = 0, xp_b: int = 0) -> Node:
 	check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].definition_id == "competition", "Main3D loads and launches the real production story at 23:00")
 	world.game_time.debug_skip_minutes(480)
 	return world
+
+func work_context() -> void:
+	for mode in ["no_profession", "master", "missing_workplace", "no_sites", "free_work_area", "open_site"]:
+		var world := prepare_competition_world()
+		var a: RefCounted = world.residents[0]
+		var b: RefCounted = world.residents[1]
+		if mode in ["no_sites", "open_site"]:
+			for person in [a,b]: world.player_control.assign_profession(person.id,ProfessionType.BUILDER)
+			if mode=="open_site":
+				var site := Building.new(&"rival_site",Definition.for_type(Type.HOME),Coordinates.to_sim(Vector3(-30,0,-20)),Building.State.UNDER_CONSTRUCTION)
+				world.buildings.append(site)
+				world._show_building(site)
+				check(site.is_structural_work() and site.work_remaining()>0,"An open project provides a construction work context")
+		elif mode=="free_work_area":
+			var area: RefCounted = world.work_areas.create(Coordinates.to_sim(Vector3(-30,0,-8)),Coordinates.length_to_sim(18.0))
+			for person in [a,b]:
+				world.player_control.assign_profession(person.id,ProfessionType.LUMBERJACK)
+				check(world.player_control.assign_work_area(person.id,area.id),"Free foresters have a registered area without a workplace")
+		else:
+			var kitchens: Array = world.buildings.filter(func(building): return building.type==Type.FOOD and building.is_built())
+			check(world.player_control.assign_workplace(a.id,kitchens[0].id,ProfessionType.COOK),"First cook has a workplace")
+			check(world.player_control.assign_workplace(b.id,kitchens[1].id,ProfessionType.COOK),"Second cook has a workplace")
+			if mode=="no_profession": world.player_control.assign_profession(b.id,ProfessionType.NONE)
+			if mode=="missing_workplace": world.player_control.clear_work_assignment(b.id)
+			if mode=="master":
+				a.add_skill_xp(Skills.COOKING,3000)
+				b.add_skill_xp(Skills.COOKING,3000)
+		world.game_time.total_minutes=1380
+		a.activity=preload("res://scripts/resident_activity.gd").Type.SLEEPING
+		b.activity=preload("res://scripts/resident_activity.gd").Type.EATING
+		var probe := RandomNumberGenerator.new()
+		for value in 100:
+			probe.seed=value
+			if probe.randi_range(0,world.residents.size()-1)==0:
+				world.story_director.rng.seed=value
+				break
+		world._on_story_phase_changed("Ночь")
+		check(world.story_director.active_stories().size()==int(mode in ["free_work_area", "open_site"]),"The real night handles work context without requiring current work activity: "+mode)
+		world.free()
+		await process_frame
 
 func resolve_pair(world: Node, actor: RefCounted, other: RefCounted, rolls: Array) -> RefCounted:
 	world.day_events.rng.seed = gate_seed(true)
