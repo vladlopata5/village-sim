@@ -58,6 +58,14 @@ const EVENT_NAMES := {
 	"social.conversation_misunderstood_other":"Недопонимание",
 	"social.conversation_unpleasant":"Неприятный разговор",
 	"personal.skill_progress_advanced":"Повышение навыка",
+	"embitterment.kindness_actor":"Неожиданная доброта",
+	"embitterment.kindness_other":"Неожиданная доброта",
+	"embitterment.pleasant_actor":"Приятное общение",
+	"embitterment.pleasant_other":"Приятное общение",
+	"embitterment.blame_actor":"Взаимные обвинения",
+	"embitterment.blame_other":"Взаимные обвинения",
+	"embitterment.reconsider":"Переосмысление",
+	"embitterment.self_pity":"Жалость к себе",
 	"redemption.reconciliation_actor":"Искреннее примирение",
 	"redemption.reconciliation_other":"Искреннее примирение",
 	"redemption.amends_actor":"Попытка загладить вину",
@@ -104,7 +112,7 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
@@ -219,7 +227,7 @@ func _try_thought() -> void:
 	if thought_provider.is_valid():
 		var story: Dictionary = thought_provider.call(person)
 		if not story.is_empty():
-			text = "Повседневная мысль; %s; %s; responsibility=%d" % [STORY_NAMES[story.definition_id], story.topic, story.responsibility]
+			text = "Повседневная мысль; %s; %s; %s=%d" % [STORY_NAMES[story.definition_id], story.topic, story.counter, story.value]
 	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
 
 func _background(context: Dictionary) -> bool:

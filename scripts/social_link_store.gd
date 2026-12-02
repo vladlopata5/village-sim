@@ -20,6 +20,10 @@ static func opinion_range(level: int) -> Vector2i:
 	var center := level * Balance.OPINION_LINK_STEP
 	return Vector2i(center - Balance.OPINION_LINK_STEP, center + Balance.OPINION_LINK_STEP)
 
+# Use the current commit sequence to distinguish receipts delivered after a story starts.
+func latest_revision() -> int:
+	return _sequence
+
 func knows_id(id: String) -> bool:
 	return _residents.has(id)
 

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "embitterment",
+    "weight": 1,
+    "roles": [
+      "hero"
+    ],
+    "max_days": 15,
+    "continuation_only": true,
+    "state": {
+      "resentment": 5
+    },
+    "solo_contact_modifiers": {
+      "hero_negative_shift": 25,
+      "hero_negative_opinion_delta": -2
+    },
+    "events": [
+      "embitterment.kindness_actor",
+      "embitterment.pleasant_actor",
+      "embitterment.blame_actor",
+      "embitterment.kindness_other",
+      "embitterment.pleasant_other",
+      "embitterment.blame_other",
+      "embitterment.reconsider",
+      "embitterment.self_pity"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

@@ -45,6 +45,9 @@ func configure(definitions: Array) -> bool:
 		if definition.has("redemption_followup"):
 			var target: Dictionary = prepared.get(definition.redemption_followup, {})
 			if target.is_empty() or target.id != "redemption": return false
+		if definition.has("embitterment_followup"):
+			var target: Dictionary = prepared.get(definition.embitterment_followup, {})
+			if target.is_empty() or target.id != "embitterment": return false
 		for continuation in definition.continuations:
 			if continuation.story == "": continue
 			if not prepared.has(continuation.story): return false
@@ -81,19 +84,30 @@ func observe_relationship(fact: Result) -> void:
 	if registry == null or not fact.belongs_to(registry.social_links): return
 	var packet := fact.snapshot()
 	if packet.type != "relationship.changed" or packet.participants.size() != 2: return
-	if packet.context.previous_level <= 0 or packet.context.new_level >= packet.context.previous_level: return
+	var previous: int = packet.context.previous_level
+	var next: int = packet.context.new_level
+	var positive_loss := previous > 0 and next < previous
+	var new_hostility := previous > -2 and next <= -2
+	if not positive_loss and not new_hostility: return
 	if not fact.take_once(_input_consumer): return
 	var order := int(packet.occurrence_id)
 	for story in _active:
-		if story.definition_id != "pride": continue
-		# Nested opinion listeners can deliver receipts in a different order than their commits.
-		if story.state.has("fall") and story.state.fall.order <= order: continue
+		if story.definition_id not in ["pride", "embitterment"]: continue
+		var hero: Dictionary = story.roles.hero
 		for index in 2:
 			var identity: Dictionary = packet.participants[index]
-			if identity.id != story.roles.hero.id or identity.instance != story.roles.hero.instance: continue
+			if identity.id != hero.id or identity.instance != hero.instance: continue
 			var other: Dictionary = packet.participants[1-index]
-			story.state["fall"] = {"id": other.id, "instance": other.instance, "name": other.get("name", other.id),
-				"previous_level": packet.context.previous_level, "new_level": packet.context.new_level, "order": order}
+			if story.definition_id == "pride" and positive_loss:
+				# Listeners can deliver nested receipts out of commit order.
+				if not story.state.has("fall") or order < story.state.fall.order:
+					story.state["fall"] = {"id": other.id, "instance": other.instance, "name": other.get("name", other.id),
+						"previous_level": previous, "new_level": next, "order": order}
+			elif story.definition_id == "embitterment" and order > story.state.link_revision_at_start:
+				var original: Dictionary = story.state.lost_link
+				var original_friend: bool = original.id == other.id and original.instance == other.instance
+				if new_hostility or (positive_loss and not original_friend):
+					story.state["tragedy"] = true
 			break
 
 func prepare_state_increment(instance_id: String, field: String, amount: int) -> Dictionary:
@@ -140,12 +154,18 @@ func events_for(person: RefCounted) -> Dictionary:
 
 func thought_for(person: RefCounted) -> Dictionary:
 	var offer := events_for(person)
-	if offer.get("definition_id") != "fall" or offer.roles.hero.instance != person.get_instance_id(): return {}
-	var score := int(offer.state.responsibility)
+	var story_id: String = offer.get("definition_id", "")
+	if story_id not in ["fall", "embitterment"] or offer.roles.hero.instance != person.get_instance_id(): return {}
 	var topic := "Сомнения"
-	if score > 0: topic = "Принятие ответственности"
-	if score < 0: topic = "Самооправдание"
-	return {"definition_id": "fall", "topic": topic, "responsibility": score}
+	if story_id == "fall":
+		var score := int(offer.state.responsibility)
+		if score > 0: topic = "Принятие ответственности"
+		if score < 0: topic = "Самооправдание"
+		return {"definition_id": story_id, "topic": topic, "counter": "responsibility", "value": score}
+	var score := int(offer.state.resentment)
+	if score >= 5: topic = "Обвинение окружающих"
+	if score <= 0: topic = "Принятие"
+	return {"definition_id": story_id, "topic": topic, "counter": "resentment", "value": score}
 
 func conversation_weight(first: RefCounted, second: RefCounted, include_conversation_weight: bool = true) -> float:
 	for story in _active:
@@ -178,8 +198,13 @@ func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
 	return {"actor": _directed_modifiers(first_solo, second_solo), "other": _directed_modifiers(second_solo, first_solo)}
 
 static func _directed_modifiers(own: Dictionary, partner: Dictionary) -> Dictionary:
-	var result := {"positive_to_negative": float(partner.get("other_negative_shift", 0)) - float(own.get("hero_positive_shift", 0))}
-	if not partner.is_empty(): result["negative_opinion_delta"] = int(partner.other_negative_opinion_delta)
+	var shift := float(own.get("hero_negative_shift", 0)) - float(own.get("hero_positive_shift", 0))
+	shift += float(partner.get("other_negative_shift", 0))
+	var result := {"positive_to_negative": shift}
+	if own.has("hero_negative_opinion_delta"):
+		result["negative_opinion_delta"] = int(own.hero_negative_opinion_delta)
+	elif partner.has("other_negative_opinion_delta"):
+		result["negative_opinion_delta"] = int(partner.other_negative_opinion_delta)
 	return result
 
 func lesson_for(first: RefCounted, second: RefCounted) -> Dictionary:
@@ -210,7 +235,7 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_has_work_context = has_work_context
 	var people: Array = registry.get_residents().filter(func(person): return _current(person, registry))
 	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": [], "triggers": []}
-	var saved_pair_requests: Array = []
+	var saved_arc_requests: Array = []
 	# A snapshot prevents a continuation from also finishing in this same pass.
 	# Earlier stories retain priority; actors of later active stories remain reserved.
 	for story in _active.duplicate():
@@ -222,13 +247,14 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 		var followup := ""
 		if "fall" in reasons: followup = definition.get("fall_followup", "")
 		elif "responsibility_accepted" in reasons: followup = definition.get("redemption_followup", "")
+		elif "embitterment" in reasons or "relapse" in reasons: followup = definition.get("embitterment_followup", "")
 		if followup.is_empty():
 			_continue_story(story, definition, reasons, people, registry, night, outcome)
 		else:
-			saved_pair_requests.append({"story": story, "followup": followup})
+			saved_arc_requests.append({"story": story, "followup": followup})
 	# Evaluate saved pairs after all current endings, without evicting continuing stories.
-	for request in saved_pair_requests:
-		_continue_saved_pair(request.story, _definitions[request.followup], registry, night, outcome)
+	for request in saved_arc_requests:
+		_continue_saved_arc(request.story, _definitions[request.followup], registry, night, outcome)
 	_run_triggers(registry, night, outcome)
 	# Five slots, at most two lead residents per free slot. No retries hidden in matching.
 	var slots: int = MAX_STORIES - _active.size()
@@ -256,10 +282,12 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_busy = false
 	return _readonly_copy(outcome)
 
-func _continue_saved_pair(story: Dictionary, next: Dictionary, registry: RefCounted, night: int, outcome: Dictionary) -> void:
+func _continue_saved_arc(story: Dictionary, next: Dictionary, registry: RefCounted, night: int, outcome: Dictionary) -> void:
 	var saved: Dictionary = story.state.fall if next.id == "fall" else story.state.lost_link
-	var friend_identity: Dictionary = saved if next.id == "fall" else story.roles.friend
-	var cast := {"hero": _person(story.roles.hero, registry), "friend": _person(friend_identity, registry)}
+	var cast := {"hero": _person(story.roles.hero, registry)}
+	if next.id != "embitterment":
+		var friend_identity: Dictionary = saved if next.id == "fall" else story.roles.friend
+		cast["friend"] = _person(friend_identity, registry)
 	_start(next, cast, registry, night, outcome, "continuation", story.definition_id, saved)
 
 func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, people: Array, registry: RefCounted, night: int, outcome: Dictionary) -> void:
@@ -391,13 +419,16 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 			else:
 				if level < story.state.initial_link_level: reasons.append("relapse")
 				if "duration" in reasons: reasons.append("bitter_lesson")
+	if story.definition_id == "embitterment":
+		if story.state.resentment <= 0: reasons.append("acceptance")
+		if story.state.tragedy: reasons.append("tragedy")
 	for index in definition.get("finish_conditions", []).size():
 		var condition: Dictionary = definition.finish_conditions[index]
 		var person: RefCounted = _person(story.roles.get(condition.get("role", ""), {}), registry)
 		if _test(condition, person, night - story.start_day): reasons.append("condition:%d" % index)
 	return reasons
 
-func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "", saved_fall: Dictionary = {}) -> bool:
+func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "", saved_loss: Dictionary = {}) -> bool:
 	if _active.size() >= MAX_STORIES or cast.size() != definition.roles.size(): return false
 	var identities: Dictionary = {}
 	var used: Array = []
@@ -407,10 +438,13 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		used.append(person)
 		identities[role] = {"id": String(person.id), "instance": person.get_instance_id()}
 	var state: Dictionary = definition.get("state", {}).duplicate(true)
-	if definition.id in ["fall", "redemption"]:
-		if saved_fall.is_empty(): return false
-		state["lost_link_level"] = saved_fall.previous_level
-		state["lost_link"] = saved_fall.duplicate(true)
+	if definition.id in ["fall", "redemption", "embitterment"]:
+		if saved_loss.is_empty(): return false
+		state["lost_link_level"] = saved_loss.previous_level
+		state["lost_link"] = saved_loss.duplicate(true)
+		if definition.id == "embitterment":
+			state["tragedy"] = false
+			state["link_revision_at_start"] = registry.social_links.latest_revision()
 		if definition.id == "redemption":
 			var level: int = registry.social_links.get_level(cast.hero, cast.friend)
 			if level >= state.lost_link_level: return false
@@ -560,7 +594,7 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "continuation_only", "fall_followup", "redemption_followup", "hero_contact_modifiers"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
@@ -572,15 +606,21 @@ static func _valid_definition(value: Variant) -> bool:
 	if not value.get("requires_positive_link", false) is bool or not value.get("continuation_only", false) is bool: return false
 	if value.has("fall_followup") and (value.id != "pride" or not Data.text(value.fall_followup)): return false
 	if value.has("redemption_followup") and (value.id != "fall" or not Data.text(value.redemption_followup)): return false
+	if value.has("embitterment_followup") and (value.id not in ["fall", "redemption"] or not Data.text(value.embitterment_followup)): return false
 	if value.get("continuation_only", false) and value.has("start_trigger"): return false
 	if value.has("start_trigger") and (value.start_trigger != "skill.raised" or value.roles.size() != 1): return false
 	if value.has("solo_contact_modifiers"):
 		var solo: Variant = value.solo_contact_modifiers
-		if value.roles.size() != 1 or not solo is Dictionary or not Data.only_keys(solo, ["hero_positive_shift", "other_negative_shift", "other_negative_opinion_delta"]): return false
-		for field in ["hero_positive_shift", "other_negative_shift"]:
-			if not Data.number(solo.get(field)) or solo[field] < 0 or solo[field] > 70: return false
-		var solo_delta: Variant = solo.get("other_negative_opinion_delta")
-		if not Data.integer(solo_delta) or solo_delta < -100 or solo_delta >= 0: return false
+		var shifts := ["hero_positive_shift", "hero_negative_shift", "other_negative_shift"]
+		var opinion_deltas := ["hero_negative_opinion_delta", "other_negative_opinion_delta"]
+		if value.roles.size() != 1 or not solo is Dictionary or solo.is_empty() or not Data.only_keys(solo, shifts + opinion_deltas): return false
+		for field in shifts:
+			if not solo.has(field): continue
+			if not Data.number(solo[field]) or solo[field] < 0 or solo[field] > 70: return false
+		for field in opinion_deltas:
+			if not solo.has(field): continue
+			var delta: Variant = solo[field]
+			if not Data.integer(delta) or delta < -100 or delta >= 0: return false
 	if value.has("hero_contact_modifiers"):
 		var directed: Variant = value.hero_contact_modifiers
 		if value.roles != ["hero", "friend"] or not directed is Dictionary or not Data.only_keys(directed, ["conversation_weight", "positive_shift"]): return false
@@ -613,6 +653,9 @@ static func _valid_definition(value: Variant) -> bool:
 		if value.roles != ["hero", "friend"] or not value.get("continuation_only", false): return false
 		if not Data.integer(value.state.get("responsibility")) or not Data.integer(value.state.get("last_work_day")): return false
 	if value.id == "redemption" and (value.roles != ["hero", "friend"] or not value.get("continuation_only", false)): return false
+	if value.id == "embitterment":
+		if value.roles != ["hero"] or not value.get("continuation_only", false): return false
+		if not Data.integer(value.get("state", {}).get("resentment")): return false
 	if not value.get("continuations") is Array: return false
 	var seen: Dictionary = {}
 	for continuation in value.continuations:

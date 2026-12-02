@@ -171,7 +171,8 @@ func _setup_story_director() -> void:
 	var pride: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/pride.json"))
 	var fall: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/fall.json"))
 	var redemption: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/redemption.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption)
+	var embitterment: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/embitterment.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -219,7 +220,8 @@ func _setup_day_events() -> void:
 	var pride: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_pride.json"))
 	var fall: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_fall.json"))
 	var redemption: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_redemption.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption)
+	var embitterment: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_embitterment.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 

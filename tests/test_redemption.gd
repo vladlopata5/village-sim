@@ -182,9 +182,9 @@ func redemption_endings() -> void:
 		var world := prepare_main()
 		# Isolate the arc so a newly cast Quarrel cannot substitute its own pair modifiers.
 		var definitions: Array = []
-		for id in ["pride","fall","redemption"]:
+		for id in ["pride","fall","redemption","embitterment"]:
 			definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/%s.json" % id)))
-		check(world.story_director.configure(definitions),"The fixture uses the three production definitions of the arc")
+		check(world.story_director.configure(definitions),"The fixture uses the production arc definitions")
 		start_redemption(world,row[1],1)
 		var hero: RefCounted = world.residents[0]
 		var friend: RefCounted = world.residents[1]
@@ -198,7 +198,9 @@ func redemption_endings() -> void:
 		check(finished.size()==int(not expected.is_empty()),"The night evaluates the current link and participant availability: "+row[0])
 		if not finished.is_empty():
 			check(finished[0].reasons==expected and finished[0].state==original.state and finished[0].roles==original.roles,"All applicable reasons and the original context survive, including success on the deadline: "+row[0])
-			check(outcome.started.all(func(item):return item.source!="continuation"),"Redemption outcomes have no continuation yet")
-			check(world.story_director.contact_modifiers(hero,friend).is_empty() and world.story_director.conversation_weight(hero,friend)==1,"Both modifiers stop immediately on completion")
+			var continuations: Array = outcome.started.filter(func(item):return item.source=="continuation")
+			check(continuations.map(func(item):return item.definition_id)==(["embitterment"] if "relapse" in expected else []),"Only relapse continues into Embitterment")
+			var modifiers: Dictionary = world.story_director.contact_modifiers(hero,friend)
+			check(modifiers.get("actor",{}).get("positive_to_negative",0)!=-20 and world.story_director.conversation_weight(hero,friend)==1,"Redemption's two modifiers stop on completion")
 		world.free()
 		await process_frame

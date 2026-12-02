@@ -49,7 +49,7 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 
 func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, person: RefCounted, participant_role: String) -> Dictionary:
 	var offer: Dictionary = director.events_for(person)
-	if offer.is_empty() or (participant_role == "other" and offer.definition_id not in ["pride", "fall"]): return {}
+	if offer.is_empty() or (participant_role == "other" and offer.definition_id not in ["pride", "fall", "embitterment"]): return {}
 	if not _current_story(fact, director, registry, offer, participant_role): return {}
 	var definitions: Array = []
 	var packet := fact.snapshot()
