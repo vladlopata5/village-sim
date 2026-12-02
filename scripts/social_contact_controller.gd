@@ -8,6 +8,7 @@ const Activity=preload("res://scripts/resident_activity.gd").Type
 var operation_rng: RefCounted=RandomNumberGenerator.new()
 var participant_rng: RefCounted=RandomNumberGenerator.new()
 var conversation_weight: Callable
+var operation_partner_weight: Callable
 var presence_provider: Callable
 var ordinary_attempt: Callable # Optional narrative sink. It never decides the contact branch.
 var operation_observed: Callable # Optional aggregate diagnostics.
@@ -145,14 +146,18 @@ func _contact_current(item: Dictionary, other: RefCounted) -> bool:
 	return _operation_current(item) and _active(other) and other.activity!=Activity.SLEEPING and other in present.people and present.place==item.context.payload.place
 
 func _pick_participant(actor: RefCounted, pool: Array, kind: String, roll: float) -> RefCounted:
-	if kind!="CONVERSATION" or not conversation_weight.is_valid():
+	var weight_for := conversation_weight if kind == "CONVERSATION" else operation_partner_weight
+	if not weight_for.is_valid():
 		return pool[mini(floori(roll*pool.size()),pool.size()-1)]
-	var weights: Array[float]=[]
-	var total:=0.0
+	var weights: Array[float] = []
+	var total := 0.0
+	var weighted := false
 	for person in pool:
-		var weight: float=conversation_weight.call(actor,person)
+		var weight: float = weight_for.call(actor,person)
 		weights.append(weight)
-		total+=weight
+		total += weight
+		weighted = weighted or weight != 1.0
+	if not weighted: return pool[mini(floori(roll*pool.size()),pool.size()-1)]
 	var remaining:=roll*total
 	for index in pool.size():
 		remaining-=weights[index]

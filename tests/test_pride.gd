@@ -106,6 +106,7 @@ func weighted_triggers() -> void:
 		alternate.weight = 1
 		definitions.append(alternate)
 		definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/fall.json")))
+		definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/redemption.json")))
 		check(world.story_director.configure(definitions), "Both weighted definitions can use a confirmed professional raise")
 		link(world,hero,world.residents[1],1)
 		cook(world,hero)

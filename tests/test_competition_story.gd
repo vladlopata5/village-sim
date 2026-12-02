@@ -6,6 +6,7 @@ func production_stories() -> Array:
 	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json")))
 	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/pride.json")))
 	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/fall.json")))
+	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/redemption.json")))
 	return stories
 
 func competition_events() -> Array:

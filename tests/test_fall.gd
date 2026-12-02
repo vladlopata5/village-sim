@@ -236,6 +236,7 @@ func endings() -> void:
 		check(finished.size()==int(not row[0].is_empty()),"Night reads the current signed counter, not a past crossing")
 		if not finished.is_empty():
 			check(row[0] in finished[0].reasons and finished[0].roles==original.roles and finished[0].state.lost_link==original.state.lost_link and finished[0].state.responsibility==row[1],"Termination keeps both original identities, loss context and final score")
-			check(outcome.started.all(func(item):return item.source!="continuation"),"Later arc stages are absent")
+			var continuations: Array = outcome.started.filter(func(item):return item.source=="continuation")
+			check(continuations.size()==int(row[0]=="responsibility_accepted") and continuations.all(func(item):return item.definition_id=="redemption"),"Only accepted responsibility can continue into Redemption")
 		world.free()
 		await process_frame

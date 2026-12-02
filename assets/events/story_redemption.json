@@ -1,0 +1,252 @@
+[
+  {
+    "id": "redemption.reconciliation_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ]
+  },
+  {
+    "id": "redemption.amends_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 2,
+        "direction": "other"
+      }
+    ]
+  },
+  {
+    "id": "redemption.rejected_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "target": "other",
+        "definition": "rejected_apology",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Отвергнутые извинения"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "redemption.grudges_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "redemption.reconciliation_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ]
+  },
+  {
+    "id": "redemption.amends_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 2,
+        "direction": "actor"
+      }
+    ]
+  },
+  {
+    "id": "redemption.rejected_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "target": "actor",
+        "definition": "rejected_apology",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Отвергнутые извинения"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "redemption.grudges_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  }
+]

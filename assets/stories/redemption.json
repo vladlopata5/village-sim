@@ -1,0 +1,32 @@
+[
+  {
+    "id": "redemption",
+    "weight": 1,
+    "roles": [
+      "hero",
+      "friend"
+    ],
+    "max_days": 10,
+    "continuation_only": true,
+    "hero_contact_modifiers": {
+      "conversation_weight": 3,
+      "positive_shift": 20
+    },
+    "events": [
+      "redemption.reconciliation_actor",
+      "redemption.amends_actor",
+      "redemption.rejected_actor",
+      "redemption.grudges_actor",
+      "redemption.reconciliation_other",
+      "redemption.amends_other",
+      "redemption.rejected_other",
+      "redemption.grudges_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]
