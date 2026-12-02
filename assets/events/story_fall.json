@@ -140,6 +140,62 @@
     "outside_story": "other"
   },
   {
+    "id": "fall.condemnation_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ],
+    "outside_story": "other"
+  },
+  {
+    "id": "fall.alienation_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ],
+    "outside_story": "other"
+  },
+  {
     "id": "fall.support_other",
     "trigger": "social.resolved",
     "weight": 1,
@@ -275,6 +331,62 @@
         "op": "state.increment",
         "field": "responsibility",
         "amount": 1
+      }
+    ],
+    "outside_story": "actor"
+  },
+  {
+    "id": "fall.condemnation_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ],
+    "outside_story": "actor"
+  },
+  {
+    "id": "fall.alienation_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
       }
     ],
     "outside_story": "actor"

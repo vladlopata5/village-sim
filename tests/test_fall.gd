@@ -92,26 +92,38 @@ func social_cases() -> void:
 			["rejected","POSITIVE","NEGATIVE",-1],
 			["blame","NEGATIVE","NEGATIVE",-2],
 			["honesty","POSITIVE","POSITIVE",2],
-			["community","POSITIVE","POSITIVE",1],
+			["community","POSITIVE","POSITIVE",1,true],
+			["condemnation","POSITIVE","NEGATIVE",-1,true],
+			["alienation","NEGATIVE","NEGATIVE",-1,true],
 			["none","NEUTRAL","POSITIVE",0],
 			["denied","POSITIVE","POSITIVE",0],
+			["denied_condemnation","POSITIVE","NEGATIVE",0,true],
+			["denied_alienation","NEGATIVE","NEGATIVE",0,true],
 		]:
 			var world := prepare_main()
 			start_fall(world)
 			var hero: RefCounted = world.residents[0]
-			var companion: RefCounted = world.residents[2] if row[0]=="community" else world.residents[1]
+			var outside: bool = row.size()>4 and row[4]
+			var companion: RefCounted = world.residents[2] if outside else world.residents[1]
 			var results := current_events(world)
 			var first: RefCounted = companion if reversed else hero
 			var second: RefCounted = hero if reversed else companion
-			var result := meet(world,first,second,row[2 if reversed else 1],row[1 if reversed else 2],row[0]!="denied")
+			var moodlets_before: Array = [first.moodlets.find(),second.moodlets.find()]
+			var result := meet(world,first,second,row[2 if reversed else 1],row[1 if reversed else 2],not row[0].begins_with("denied"))
 			check(world.story_director.contact_modifiers(hero,companion).is_empty() and world.story_director.conversation_weight(hero,companion)==1,"Fall adds no social or choice modifiers")
 			check(score(world,hero)==row[3],"The signed responsibility matches the two reactions")
 			var packet: Dictionary = result.confirmed_result().snapshot().context
 			check(first.get_opinion(second.id)==packet.opinion_after_1 and second.get_opinion(first.id)==packet.opinion_after_2,"The story never adds opinion beyond the normal contact")
 			check(results.size()==int(row[3]!=0),"Only one matching admitted Fall event can execute")
 			if not results.is_empty():
-				check(results[0].context.definition_id=="fall.%s_%s"%[row[0],"other" if reversed else "actor"],"The saved friend and an outside supporter are distinct in both directions")
-				check(world.chat_controller.format_context(results[0].context).contains("Падение"),"Fall event produces a technical story line")
+				var event_id := "fall.%s_%s"%[row[0],"other" if reversed else "actor"]
+				var offered: Dictionary = world.story_event_catalog.prepare(result.confirmed_result(),world.story_director,world.player_control)
+				check(offered.definitions.map(func(definition):return definition.id)==[event_id] and results[0].context.definition_id==event_id,"Only the appropriate friend or outsider definition matches each orientation")
+				check([first.moodlets.find(),second.moodlets.find()]==moodlets_before,"A Fall social event adds no moodlets")
+				var line: String = world.chat_controller.format_context(results[0].context)
+				check(line.contains("Падение"),"Fall event produces a technical story line")
+				var labels := {"condemnation":"Осуждение окружающих","alienation":"Нарастающее отчуждение"}
+				if labels.has(row[0]): check(line.contains(labels[row[0]]),"The outsider event renders its own technical title")
 			world.social_events.interaction_committed.emit(result)
 			check(score(world,hero)==row[3] and results.size()==int(row[3]!=0),"Replaying the contact grants no second state effect")
 			world.free()
