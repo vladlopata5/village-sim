@@ -169,6 +169,12 @@ func _within_limits(first: RefCounted, second: RefCounted, previous: int, next: 
 			return false
 	return true
 
+func has_positive_link(resident: RefCounted) -> bool:
+	if resident == null or resident_for(resident.id) != resident: return false
+	for other in _neighbors.get(resident.id, {}):
+		if get_level(resident, resident_for(other)) > 0: return true
+	return false
+
 func counts_for(resident: RefCounted) -> Dictionary:
 	if resident == null or resident_for(resident.id) != resident: return {}
 	var counts := {"positive_1": 0, "positive_2": 0, "positive_3": 0, "negative_1": 0, "negative_2": 0, "negative_3": 0}

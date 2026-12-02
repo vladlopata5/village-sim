@@ -168,7 +168,8 @@ func _setup_story_director() -> void:
 	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json"))
 	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/quarrel.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and story_director.configure(definitions + lessons + quarrels)
+	var pride: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/pride.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and story_director.configure(definitions + lessons + quarrels + pride)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -200,7 +201,7 @@ func _has_professional_work_context(person: ResidentData, has_structural_work: b
 	return player_control.can_assign_work_area(person.id) and player_control.work_areas.get_area(person.work_area_id) != null
 
 func _setup_day_events() -> void:
-	day_events.setup(player_control, game_time)
+	day_events.setup(player_control, game_time, story_director)
 	day_events.event_committed.connect(chat_controller.publish)
 	day_events.processing_finished.connect(_process_lessons)
 	var parser := JSON.new()
@@ -211,11 +212,13 @@ func _setup_day_events() -> void:
 	var stories: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_mentorship.json"))
 	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_quarrel.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and story_event_catalog.configure(stories + lessons + quarrels)
+	var pride: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_pride.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and story_event_catalog.configure(stories + lessons + quarrels + pride)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 
 func _on_relationship_transition(receipt: RefCounted) -> void:
+	story_director.observe_relationship(receipt)
 	if is_instance_valid(chat_controller): chat_controller.publish_result(receipt)
 
 func _on_day_social_committed(result: RefCounted) -> void:
@@ -269,6 +272,7 @@ func _on_day_skill_raised(_transition: int, _skill: int, _previous: int, _new: i
 	if person == null or not player_control.is_resident_active(person): return
 	var fact: RefCounted = person.skill_result()
 	if fact == null or not fact.belongs_to(person): return
+	story_director.submit_skill_result(fact)
 	_handle_day_fact(fact, Balance.SKILL_RAISED_EVENT_CHANCE)
 
 func resident_card_view() -> Control: return $HUD/GameUI.resident_card

@@ -4,6 +4,7 @@ const Prof = preload("res://scripts/resident_profession.gd")
 func production_stories() -> Array:
 	var stories: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
 	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json")))
+	stories.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/pride.json")))
 	return stories
 
 func competition_events() -> Array:
@@ -221,7 +222,7 @@ func continuation_seed(choose_mentorship: bool) -> int:
 func rank_continuations() -> void:
 	var definitions := production_stories()
 	var options: Array = definitions[0].continuations
-	check(options.size() == 2 and options[0].weight == 1.0 and options[1].weight == 1.0, "The eligible continuation and the empty option have equal weights")
+	check(options.size() == 3 and options[0].weight == 1.0 and options[1].weight == 2.0 and options[2].weight == 1.0, "Mentorship has half the weight and Pride and the empty option each have a quarter")
 	for mode in ["a_promoted", "b_promoted", "both_unequal", "empty_draw", "both_tied", "no_work", "negative_link", "replacement", "different_professions", "no_profession", "no_rank_reason"]:
 		var f := competing()
 		var old: Dictionary = f.director.active_stories()[0]

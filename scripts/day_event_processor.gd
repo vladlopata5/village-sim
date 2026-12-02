@@ -18,11 +18,13 @@ var _registry_ref: WeakRef
 var _registry: RefCounted:
 	get:return _registry_ref.get_ref() if _registry_ref!=null else null
 var _clock: WeakRef
+var _director: RefCounted
 
 func _init() -> void:rng.randomize()
-func setup(registry: RefCounted,clock: Node) -> void:
+func setup(registry: RefCounted,clock: Node,director: RefCounted = null) -> void:
 	assert(_registry==null or _registry==registry,"One world per processor")
 	_registry_ref=weakref(registry);_clock=weakref(clock)
+	_director = director
 func _minute() -> int:
 	var clock: Node=_clock.get_ref() if _clock!=null else null
 	return clock.total_minutes if is_instance_valid(clock) else -1
@@ -79,12 +81,19 @@ static func valid_definition(value: Variant) -> bool:
 			if field not in ["mood","activity","traits"] and not (field.begins_with("need.") and field.trim_prefix("need.").to_upper() in Needs):return false
 		elif field not in ["type","minute"] and not (field.begins_with("context.") and field.split(".").size()<=3 and Array(field.split(".")).all(func(key):return key.is_valid_identifier())):return false
 	var has_pair_opinions := false
+	var has_state_increment := false
 	for effect in value.get("effects",[]):
 		if not effect is Dictionary or _has_chance(effect): return false
 		if effect.get("op") == "opinion.pair_delta":
-			if has_pair_opinions or value.trigger != "social.resolved" or not Data.only_keys(effect, ["op", "delta"]): return false
+			if has_pair_opinions or value.trigger != "social.resolved" or not Data.only_keys(effect, ["op", "delta", "direction"]): return false
 			if not Data.integer(effect.get("delta")) or effect.delta == 0 or effect.delta < -100 or effect.delta > 100: return false
+			if effect.get("direction", "both") not in ["both", "actor", "other"]: return false
 			has_pair_opinions = true
+			continue
+		if effect.get("op") == "state.increment":
+			if has_state_increment or not Data.only_keys(effect, ["op", "field", "amount"]): return false
+			if not Data.text(effect.get("field")) or not Data.integer(effect.get("amount")) or effect.amount <= 0: return false
+			has_state_increment = true
 			continue
 		if effect.get("op") != "moodlet.add" or not Data.text(effect.get("owner")): return false
 		var allowed: Array=["op","owner","target","tags","context","context_from_result"]
@@ -103,10 +112,13 @@ static func _has_chance(value: Variant) -> bool:
 			if _has_chance(item):return true
 	return false
 func _matches(fact: Result,snapshot: Dictionary,conditions: Array) -> bool:
+	return matches_conditions(fact, snapshot, conditions, _registry)
+
+static func matches_conditions(fact: Result,snapshot: Dictionary,conditions: Array, registry: RefCounted) -> bool:
 	for condition in conditions:
 		var known:=true;var value: Variant
 		if condition.has("role"):
-			var person:=fact.active_resident(condition.role,_registry)
+			var person:=fact.active_resident(condition.role,registry)
 			if person==null:return false
 			match condition.field:
 				"mood":value=person.mood
@@ -155,15 +167,15 @@ func _effect_resident(fact: Result, role: String, story_info: Dictionary) -> Ref
 	var person: RefCounted=_registry.get_resident(identity.id)
 	return person if person!=null and _registry.is_resident_active(person) and person.get_instance_id()==identity.instance else null
 
-func _prepare_pair_opinions(fact: Result, delta: int) -> Dictionary:
+func _prepare_pair_opinions(fact: Result, delta: int, direction: String) -> Dictionary:
 	var first := fact.active_resident("actor", _registry)
 	var second := fact.active_resident("other", _registry)
 	if first == null or second == null: return {}
 	var link: Dictionary = _registry.social_links.get_link(first, second)
 	if link.is_empty(): return {}
-	var left: Dictionary = first._prepare_opinion_change(second.id, delta, false)
-	var right: Dictionary = second._prepare_opinion_change(first.id, delta, false)
-	return {"first": first, "second": second, "revision": link.revision, "delta": delta,
+	var left: Dictionary = first._prepare_opinion_change(second.id, delta if direction != "other" else 0, false)
+	var right: Dictionary = second._prepare_opinion_change(first.id, delta if direction != "actor" else 0, false)
+	return {"first": first, "second": second, "revision": link.revision, "delta": delta, "direction": direction,
 		"before": Vector2i(left.before, right.before), "after": Vector2i(left.after, right.after)}
 
 func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: int,source: String,story_info: Dictionary,guard: Callable=Callable()) -> Dictionary:
@@ -174,9 +186,15 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	var effects: Array=definition.get("effects",[])
 	var effect_story: Dictionary=story_info if source=="story" and guard.is_valid() else {}
 	var opinions: Dictionary = {}
+	var increment: Dictionary = {}
 	for effect in effects:
+		if effect.op == "state.increment":
+			if _director == null or effect_story.is_empty(): return {"status":"prepare_failed"}
+			increment = _director.prepare_state_increment(effect_story.instance_id, effect.field, int(effect.amount))
+			if increment.is_empty(): return {"status":"prepare_failed"}
+			continue
 		if effect.op == "opinion.pair_delta":
-			opinions = _prepare_pair_opinions(fact, int(effect.delta))
+			opinions = _prepare_pair_opinions(fact, int(effect.delta), effect.get("direction", "both"))
 			if opinions.is_empty(): return {"status":"prepare_failed"}
 			continue
 		var person := _effect_resident(fact, effect.owner, effect_story)
@@ -209,9 +227,11 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		if write.person.moodlets!=write.store or write.store.get_entry(write.raw.id)!=write.previous:return {"status":"prepare_failed"}
 	# A selected story must still own these actors after effect preparation.
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
-	if not opinions.is_empty() and _prepare_pair_opinions(fact, opinions.delta) != opinions: return {"status":"prepare_failed"}
-	# Install both moodlets before the pair write can notify relationship listeners.
+	if not opinions.is_empty() and _prepare_pair_opinions(fact, opinions.delta, opinions.direction) != opinions: return {"status":"prepare_failed"}
+	if not increment.is_empty() and _director.prepare_state_increment(increment.instance_id, increment.field, increment.amount) != increment: return {"status":"prepare_failed"}
+	# Silent moodlet and state writes precede any opinion or relationship listener.
 	for write in writes:write.store._apply_event_add(write.prepared)
+	if not increment.is_empty(): _director._apply_state_increment(increment)
 	if not opinions.is_empty():
 		_registry.social_links._apply_pair_opinions(opinions.first, opinions.second, minute, opinions.before, opinions.after)
 	for write in writes:write.store.changed.emit(write.prepared.id)

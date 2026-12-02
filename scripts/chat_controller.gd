@@ -58,6 +58,14 @@ const EVENT_NAMES := {
 	"social.conversation_misunderstood_other":"Недопонимание",
 	"social.conversation_unpleasant":"Неприятный разговор",
 	"personal.skill_progress_advanced":"Повышение навыка",
+	"pride.boasting_actor":"Хвастовство",
+	"pride.boasting_other":"Хвастовство",
+	"pride.arrogance_actor":"Высокомерие",
+	"pride.arrogance_other":"Высокомерие",
+	"pride.argument_actor":"Перепалка",
+	"pride.argument_other":"Перепалка",
+	"pride.criticism_actor":"Отрезвляющая критика",
+	"pride.criticism_other":"Отрезвляющая критика",
 	"quarrel.conflict":"Конфликт",
 	"competition.barbs":"Колкость",
 	"competition.techniques":"Обсуждение приёмов",
@@ -71,7 +79,7 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]

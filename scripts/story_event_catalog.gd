@@ -15,7 +15,9 @@ func configure(definitions: Array) -> bool:
 		var roles: Variant = event.get("story_roles", {})
 		var pair: Variant = event.get("story_pair", [])
 		var professional_raise: Variant = event.get("professional_skill_raised", false)
-		for key in ["story_roles", "story_pair", "professional_skill_raised"]: event.erase(key)
+		var positive_link: Variant = event.get("positive_link", false)
+		for key in ["story_roles", "story_pair", "professional_skill_raised", "positive_link"]: event.erase(key)
+		if not positive_link is bool or (positive_link and event.get("trigger") != "social.resolved"): return false
 		if not roles is Dictionary or not Processor.valid_definition(event) or prepared.has(event.id): return false
 		if not pair is Array or not Data.tags(pair) or (not pair.is_empty() and (pair.size() != 2 or event.trigger != "social.resolved")): return false
 		if not professional_raise is bool or (professional_raise and event.trigger != "skill.raised"): return false
@@ -23,7 +25,7 @@ func configure(definitions: Array) -> bool:
 			if not role.is_valid_identifier(): return false
 		for result_role in roles:
 			if not Data.text(result_role) or not Data.text(roles[result_role]) or not roles[result_role].is_valid_identifier(): return false
-		prepared[event.id] = {"event": event, "roles": roles.duplicate(true), "pair": pair.duplicate(), "professional_raise": professional_raise}
+		prepared[event.id] = {"event": event, "roles": roles.duplicate(true), "pair": pair.duplicate(), "professional_raise": professional_raise, "positive_link": positive_link}
 	_index = prepared
 	_revision += 1
 	return true
@@ -33,25 +35,38 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 	if fact == null or director == null or registry == null: return empty
 	var actor := fact.active_resident("actor", registry)
 	if actor == null: return empty
-	var offer: Dictionary = director.events_for(actor)
-	if offer.is_empty(): return empty # No definition lookup or event checks without a story.
-	if not _current_story(fact, director, registry, offer): return empty
+	var offered := _prepare_for(fact, director, registry, actor, "actor")
+	if not offered.is_empty(): return offered
+	if fact.snapshot().type == "social.resolved":
+		var other := fact.active_resident("other", registry)
+		if other != null:
+			offered = _prepare_for(fact, director, registry, other, "other")
+			if not offered.is_empty(): return offered
+	return empty
+
+func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, person: RefCounted, participant_role: String) -> Dictionary:
+	var offer: Dictionary = director.events_for(person)
+	if offer.is_empty() or (participant_role == "other" and offer.definition_id != "pride"): return {}
+	if not _current_story(fact, director, registry, offer, participant_role): return {}
 	var definitions: Array = []
-	var kind: String = fact.snapshot().type
+	var packet := fact.snapshot()
+	var kind: String = packet.type
 	for id in offer.events:
 		var entry: Dictionary = _index.get(id, {})
 		if entry.is_empty() or entry.event.trigger != kind: continue
-		if _cast_matches(entry, fact, registry, offer): definitions.append(entry.event.duplicate(true))
-	if definitions.is_empty(): return empty
-	return {"definitions": definitions, "guard": _still_allowed.bind(fact, director, registry, offer, _revision), "story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}}
+		if not _cast_matches(entry, fact, registry, offer): continue
+		if not Processor.matches_conditions(fact, packet, entry.event.get("conditions", []), registry): continue
+		definitions.append(entry.event.duplicate(true))
+	if definitions.is_empty(): return {}
+	return {"definitions": definitions, "guard": _still_allowed.bind(fact, director, registry, offer, participant_role, _revision), "story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}}
 
-func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, revision: int) -> bool:
-	if revision != _revision or not _current_story(fact, director, registry, offer): return false
+func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, participant_role: String, revision: int) -> bool:
+	if revision != _revision or not _current_story(fact, director, registry, offer, participant_role): return false
 	var entry: Dictionary = _index.get(event.id, {})
 	return not entry.is_empty() and event.id in offer.events and entry.event == event and _cast_matches(entry, fact, registry, offer)
 
-func _current_story(fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary) -> bool:
-	var actor := fact.active_resident("actor", registry)
+func _current_story(fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, participant_role: String) -> bool:
+	var actor := fact.active_resident(participant_role, registry)
 	if actor == null: return false
 	var current: Dictionary = director.events_for(actor)
 	if current.is_empty() or current.instance_id != offer.instance_id or current.roles != offer.roles or current.events != offer.events or current.get("state", {}) != offer.get("state", {}): return false
@@ -70,6 +85,10 @@ func _cast_matches(entry: Dictionary, fact: Result, registry: RefCounted, offer:
 		if first == null or second == null: return false
 		var expected: Array = entry.pair.map(func(role): return offer.roles.get(role, {}).get("instance", 0))
 		if 0 in expected or first.get_instance_id() not in expected or second.get_instance_id() not in expected or first == second: return false
+	if entry.positive_link:
+		var first := fact.active_resident("actor", registry)
+		var second := fact.active_resident("other", registry)
+		if first == null or second == null or registry.social_links.get_level(first, second) <= 0: return false
 	if entry.professional_raise and not _professional_raise(fact, registry, offer): return false
 	for result_role in roles:
 		var expected: Dictionary = offer.roles.get(roles[result_role], {})

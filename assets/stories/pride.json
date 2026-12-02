@@ -1,0 +1,36 @@
+[
+  {
+    "id": "pride",
+    "weight": 1,
+    "roles": [
+      "hero"
+    ],
+    "max_days": 15,
+    "start_trigger": "skill.raised",
+    "requires_positive_link": true,
+    "state": {
+      "realization": 0
+    },
+    "solo_contact_modifiers": {
+      "hero_positive_shift": 20,
+      "other_negative_shift": 35,
+      "other_negative_opinion_delta": -2
+    },
+    "events": [
+      "pride.boasting_actor",
+      "pride.arrogance_actor",
+      "pride.argument_actor",
+      "pride.criticism_actor",
+      "pride.boasting_other",
+      "pride.arrogance_other",
+      "pride.argument_other",
+      "pride.criticism_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

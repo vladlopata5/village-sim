@@ -27,8 +27,13 @@
       },
       {
         "story": "mentorship",
-        "weight": 1,
+        "weight": 2,
         "same_pair_after_rank_raise": true
+      },
+      {
+        "story": "pride",
+        "weight": 1,
+        "raised_rival": true
       }
     ]
   }

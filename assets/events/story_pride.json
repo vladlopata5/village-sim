@@ -1,0 +1,248 @@
+[
+  {
+    "id": "pride.boasting_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "direction": "other",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "pride.arrogance_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "target": "actor",
+        "definition": "arrogance",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Высокомерие"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pride.argument_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "pride.criticism_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "positive_link": true,
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "realization",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "pride.boasting_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "direction": "actor",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "pride.arrogance_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "target": "other",
+        "definition": "arrogance",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Высокомерие"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pride.argument_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "pride.criticism_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "positive_link": true,
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "realization",
+        "amount": 1
+      }
+    ]
+  }
+]
