@@ -1,0 +1,37 @@
+[
+  {
+    "id": "fall",
+    "weight": 1,
+    "roles": [
+      "hero",
+      "friend"
+    ],
+    "max_days": 10,
+    "continuation_only": true,
+    "state": {
+      "responsibility": 0,
+      "last_work_day": -1
+    },
+    "events": [
+      "fall.support_actor",
+      "fall.rejected_actor",
+      "fall.blame_actor",
+      "fall.honesty_actor",
+      "fall.community_actor",
+      "fall.support_other",
+      "fall.rejected_other",
+      "fall.blame_other",
+      "fall.honesty_other",
+      "fall.community_other",
+      "fall.reconsider",
+      "fall.self_pity",
+      "fall.work"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

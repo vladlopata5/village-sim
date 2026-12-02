@@ -7,8 +7,10 @@ const NeedType = preload("res://scripts/need_type.gd")
 const Intent = preload("res://scripts/resident_intent.gd")
 const Choice = preload("res://scripts/weighted_choice.gd")
 const Balance = preload("res://scripts/balance_config.gd")
+const Result = preload("res://scripts/confirmed_game_result.gd")
 signal social_started(intent: Intent)
 signal social_ended
+signal leisure_completed(fact: RefCounted)
 signal conversation_position_requested(position: Vector2)
 var world: Node
 var runtime: Node
@@ -202,7 +204,11 @@ func _on_minute(minute: int) -> void:
 	if _active == null: return
 	var activity = runtime.data.activity
 	if _active.reason_id==&"leisure":
-		if activity==Activity.Type.RELAXING and _leisure_started and minute-_started_at>=Balance.RELAX_DURATION_MINUTES:_finish()
+		if activity==Activity.Type.RELAXING and _leisure_started and minute-_started_at>=Balance.RELAX_DURATION_MINUTES:
+			var fact := Result.new(self, "leisure.completed", str(_active.get_instance_id()), minute,
+				[Result.resident(runtime.data, "actor")], {"mood": runtime.data.mood})
+			_finish()
+			leisure_completed.emit(fact)
 		return
 	if activity == Activity.Type.MOVING:
 		if not world.valid_option(_option): _finish()

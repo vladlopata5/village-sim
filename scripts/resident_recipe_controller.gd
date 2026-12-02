@@ -9,9 +9,11 @@ const Profession = preload("res://scripts/resident_profession.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
+const Result = preload("res://scripts/confirmed_game_result.gd")
 enum Phase { NONE, GOING_TO_WORK, WORKING }
 signal work_cycle_started(building_id: StringName)
 signal result_committed(kind: String, operation: String, person: RefCounted, amount: int, snapshot: Dictionary)
+signal production_completed(fact: RefCounted)
 var logger: EventLog
 var position_provider: Callable
 var phase := Phase.NONE
@@ -140,7 +142,14 @@ func _on_minute(_minute: int) -> void:
 	var discoverer:=preload("res://scripts/building_unlocks.gd").identity(_runtime.data)
 	var completion_id: String="%d:%s"%[batch.get_instance_id(),batch.id]
 	var cloth: int=batch.outputs.get(preload("res://scripts/resource_type.gd").Type.WOOL_CLOTH,0)
+	var recipe_id := String(batch.recipe_id)
+	var producer := Result.resident(_runtime.data, "actor")
+	var workplace_id := String(building.id)
 	var done := batch.finish(_runtime.data.id)
+	var fact: RefCounted
+	if done:
+		fact = Result.new(self, "production.completed", completion_id, _minute,
+			[producer], {"recipe_id": recipe_id, "building_id": workplace_id})
 	if done: _runtime.data.award_skill_xp(preload("res://scripts/work_operation_skills.gd").for_operation(batch.recipe_id))
 	if done:result_committed.emit("cloth",completion_id,_runtime.data,cloth,discoverer)
 	_mutating = false
@@ -150,6 +159,7 @@ func _on_minute(_minute: int) -> void:
 	if previous != null and _runtime.intents.current_intent == previous:
 		if done and not interrupted: _runtime.intents.clear_completed(previous)
 		else: _runtime.intents.cancel_current(previous)
+	if fact != null: production_completed.emit(fact)
 	if not done: _runtime.decision.call_deferred("request_decision","recipe_unavailable")
 
 func _cleanup() -> Intent:

@@ -7,6 +7,7 @@ const Choice=preload("res://scripts/weighted_choice.gd")
 const Needs=preload("res://scripts/need_type.gd").Type
 const Traits=preload("res://scripts/trait_type.gd").Type
 const Activity=preload("res://scripts/resident_activity.gd").Type
+const Clock=preload("res://scripts/game_time.gd")
 signal event_committed(context: Dictionary,receipt: Result)
 signal processing_finished
 # One receipt-consumer identity for this channel, even across processor instances.
@@ -90,9 +91,11 @@ static func valid_definition(value: Variant) -> bool:
 			if effect.get("direction", "both") not in ["both", "actor", "other"]: return false
 			has_pair_opinions = true
 			continue
-		if effect.get("op") == "state.increment":
-			if has_state_increment or not Data.only_keys(effect, ["op", "field", "amount"]): return false
-			if not Data.text(effect.get("field")) or not Data.integer(effect.get("amount")) or effect.amount <= 0: return false
+		if effect.get("op") in ["state.increment", "state.mark_day"]:
+			var daily: bool = effect.op == "state.mark_day"
+			if has_state_increment or not Data.only_keys(effect, ["op", "field"] if daily else ["op", "field", "amount"]): return false
+			if not Data.text(effect.get("field")): return false
+			if not daily and (not Data.integer(effect.get("amount")) or effect.amount == 0): return false
 			has_state_increment = true
 			continue
 		if effect.get("op") != "moodlet.add" or not Data.text(effect.get("owner")): return false
@@ -187,10 +190,17 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	var effect_story: Dictionary=story_info if source=="story" and guard.is_valid() else {}
 	var opinions: Dictionary = {}
 	var increment: Dictionary = {}
+	var day_marker := false
 	for effect in effects:
-		if effect.op == "state.increment":
+		if effect.op in ["state.increment", "state.mark_day"]:
 			if _director == null or effect_story.is_empty(): return {"status":"prepare_failed"}
-			increment = _director.prepare_state_increment(effect_story.instance_id, effect.field, int(effect.amount))
+			day_marker = effect.op == "state.mark_day"
+			if day_marker:
+				@warning_ignore("integer_division")
+				var day: int = int(snapshot.minute) / Clock.MINUTES_PER_DAY
+				increment = _director.prepare_state_day(effect_story.instance_id, effect.field, day)
+			else:
+				increment = _director.prepare_state_increment(effect_story.instance_id, effect.field, int(effect.amount))
 			if increment.is_empty(): return {"status":"prepare_failed"}
 			continue
 		if effect.op == "opinion.pair_delta":
@@ -228,7 +238,13 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	# A selected story must still own these actors after effect preparation.
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
 	if not opinions.is_empty() and _prepare_pair_opinions(fact, opinions.delta, opinions.direction) != opinions: return {"status":"prepare_failed"}
-	if not increment.is_empty() and _director.prepare_state_increment(increment.instance_id, increment.field, increment.amount) != increment: return {"status":"prepare_failed"}
+	if not increment.is_empty():
+		var confirmed: Dictionary
+		if day_marker:
+			confirmed = _director.prepare_state_day(increment.instance_id, increment.field, increment.amount)
+		else:
+			confirmed = _director.prepare_state_increment(increment.instance_id, increment.field, increment.amount)
+		if confirmed != increment: return {"status":"prepare_failed"}
 	# Silent moodlet and state writes precede any opinion or relationship listener.
 	for write in writes:write.store._apply_event_add(write.prepared)
 	if not increment.is_empty(): _director._apply_state_increment(increment)

@@ -58,6 +58,19 @@ const EVENT_NAMES := {
 	"social.conversation_misunderstood_other":"Недопонимание",
 	"social.conversation_unpleasant":"Неприятный разговор",
 	"personal.skill_progress_advanced":"Повышение навыка",
+	"fall.support_actor":"Неожиданная поддержка",
+	"fall.support_other":"Неожиданная поддержка",
+	"fall.rejected_actor":"Отвергнутое примирение",
+	"fall.rejected_other":"Отвергнутое примирение",
+	"fall.blame_actor":"Взаимные обвинения",
+	"fall.blame_other":"Взаимные обвинения",
+	"fall.honesty_actor":"Откровенный разговор",
+	"fall.honesty_other":"Откровенный разговор",
+	"fall.community_actor":"Поддержка окружающих",
+	"fall.community_other":"Поддержка окружающих",
+	"fall.reconsider":"Переосмысление",
+	"fall.self_pity":"Жалость к себе",
+	"fall.work":"Уход в работу",
 	"pride.boasting_actor":"Хвастовство",
 	"pride.boasting_other":"Хвастовство",
 	"pride.arrogance_actor":"Высокомерие",
@@ -79,11 +92,12 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
 var background_interval_seconds: float = Balance.CHAT_BACKGROUND_INTERVAL_SECONDS
+var thought_provider: Callable
 var thought_min_seconds: float = Balance.CHAT_THOUGHT_MIN_SECONDS
 var thought_max_seconds: float = Balance.CHAT_THOUGHT_MAX_SECONDS
 var rng := RandomNumberGenerator.new()
@@ -190,6 +204,10 @@ func _try_thought() -> void:
 	var identity := Result.resident(person, "actor")
 	identity["name"] = person.resident_name
 	var context := {"source": "thought", "participants": [identity], "context": {"mood": mood}}
+	if thought_provider.is_valid():
+		var story: Dictionary = thought_provider.call(person)
+		if not story.is_empty():
+			text = "Повседневная мысль; %s; %s; responsibility=%d" % [STORY_NAMES[story.definition_id], story.topic, story.responsibility]
 	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
 
 func _background(context: Dictionary) -> bool:

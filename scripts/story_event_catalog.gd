@@ -3,6 +3,7 @@ extends RefCounted
 const Processor = preload("res://scripts/day_event_processor.gd")
 const Result = preload("res://scripts/confirmed_game_result.gd")
 const Data = preload("res://scripts/event_store_data.gd")
+const Clock = preload("res://scripts/game_time.gd")
 var _index: Dictionary = {}
 var _revision := 0
 
@@ -16,7 +17,9 @@ func configure(definitions: Array) -> bool:
 		var pair: Variant = event.get("story_pair", [])
 		var professional_raise: Variant = event.get("professional_skill_raised", false)
 		var positive_link: Variant = event.get("positive_link", false)
-		for key in ["story_roles", "story_pair", "professional_skill_raised", "positive_link"]: event.erase(key)
+		var outsider: Variant = event.get("outside_story", "")
+		for key in ["story_roles", "story_pair", "professional_skill_raised", "positive_link", "outside_story"]: event.erase(key)
+		if outsider not in ["", "actor", "other"] or (outsider != "" and event.get("trigger") != "social.resolved"): return false
 		if not positive_link is bool or (positive_link and event.get("trigger") != "social.resolved"): return false
 		if not roles is Dictionary or not Processor.valid_definition(event) or prepared.has(event.id): return false
 		if not pair is Array or not Data.tags(pair) or (not pair.is_empty() and (pair.size() != 2 or event.trigger != "social.resolved")): return false
@@ -25,7 +28,7 @@ func configure(definitions: Array) -> bool:
 			if not role.is_valid_identifier(): return false
 		for result_role in roles:
 			if not Data.text(result_role) or not Data.text(roles[result_role]) or not roles[result_role].is_valid_identifier(): return false
-		prepared[event.id] = {"event": event, "roles": roles.duplicate(true), "pair": pair.duplicate(), "professional_raise": professional_raise, "positive_link": positive_link}
+		prepared[event.id] = {"event": event, "roles": roles.duplicate(true), "pair": pair.duplicate(), "professional_raise": professional_raise, "positive_link": positive_link, "outsider": outsider}
 	_index = prepared
 	_revision += 1
 	return true
@@ -46,7 +49,7 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 
 func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, person: RefCounted, participant_role: String) -> Dictionary:
 	var offer: Dictionary = director.events_for(person)
-	if offer.is_empty() or (participant_role == "other" and offer.definition_id != "pride"): return {}
+	if offer.is_empty() or (participant_role == "other" and offer.definition_id not in ["pride", "fall"]): return {}
 	if not _current_story(fact, director, registry, offer, participant_role): return {}
 	var definitions: Array = []
 	var packet := fact.snapshot()
@@ -77,7 +80,8 @@ func _current_story(fact: Result, director: RefCounted, registry: RefCounted, of
 
 func _cast_matches(entry: Dictionary, fact: Result, registry: RefCounted, offer: Dictionary) -> bool:
 	var roles: Dictionary = entry.roles
-	var lesson: Dictionary = fact.snapshot().context.get("lesson", {})
+	var snapshot := fact.snapshot()
+	var lesson: Dictionary = snapshot.context.get("lesson", {})
 	if not lesson.is_empty() and lesson.get("instance_id") != offer.instance_id: return false
 	if not entry.pair.is_empty():
 		var first := fact.active_resident("actor", registry)
@@ -89,6 +93,15 @@ func _cast_matches(entry: Dictionary, fact: Result, registry: RefCounted, offer:
 		var first := fact.active_resident("actor", registry)
 		var second := fact.active_resident("other", registry)
 		if first == null or second == null or registry.social_links.get_level(first, second) <= 0: return false
+	if entry.outsider != "":
+		var person := fact.active_resident(entry.outsider, registry)
+		if person == null or offer.roles.values().any(func(identity): return identity.instance == person.get_instance_id()): return false
+	for effect in entry.event.get("effects", []):
+		if effect.op != "state.mark_day": continue
+		@warning_ignore("integer_division")
+		var day: int = int(snapshot.minute) / Clock.MINUTES_PER_DAY
+		var previous: Variant = offer.state.get(effect.field)
+		if not Data.integer(previous) or previous >= day: return false
 	if entry.professional_raise and not _professional_raise(fact, registry, offer): return false
 	for result_role in roles:
 		var expected: Dictionary = offer.roles.get(roles[result_role], {})

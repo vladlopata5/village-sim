@@ -1,0 +1,341 @@
+[
+  {
+    "id": "fall.support_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "fall.rejected_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "fall.blame_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -2
+      }
+    ]
+  },
+  {
+    "id": "fall.honesty_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero",
+      "other": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "fall.community_actor",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 1
+      }
+    ],
+    "outside_story": "other"
+  },
+  {
+    "id": "fall.support_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "fall.rejected_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "fall.blame_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -2
+      }
+    ]
+  },
+  {
+    "id": "fall.honesty_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero",
+      "actor": "friend"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "fall.community_other",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 1
+      }
+    ],
+    "outside_story": "actor"
+  },
+  {
+    "id": "fall.reconsider",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "fall.self_pity",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "lte",
+        "value": 30
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "responsibility",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "fall.work",
+    "trigger": "production.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  }
+]

@@ -39,6 +39,9 @@ func configure(definitions: Array) -> bool:
 		if not _valid_definition(definition) or prepared.has(definition.id): return false
 		prepared[definition.id] = definition.duplicate(true)
 	for definition in prepared.values():
+		if definition.has("fall_followup"):
+			var target: Dictionary = prepared.get(definition.fall_followup, {})
+			if target.is_empty() or target.id != "fall": return false
 		for continuation in definition.continuations:
 			if continuation.story == "": continue
 			if not prepared.has(continuation.story): return false
@@ -91,15 +94,26 @@ func observe_relationship(fact: Result) -> void:
 			break
 
 func prepare_state_increment(instance_id: String, field: String, amount: int) -> Dictionary:
-	if amount <= 0: return {}
+	if amount == 0: return {}
+	return _prepare_number_write(instance_id, field, amount, false)
+
+func prepare_state_day(instance_id: String, field: String, day: int) -> Dictionary:
+	if day < 0: return {}
+	return _prepare_number_write(instance_id, field, day, true)
+
+func _prepare_number_write(instance_id: String, field: String, amount: int, mark_day: bool) -> Dictionary:
 	for story in _active:
 		if story.instance_id != instance_id: continue
 		if not _definitions[story.definition_id].get("state", {}).has(field): return {}
 		var previous: Variant = story.state.get(field)
 		if not Data.number(previous): return {}
-		if previous is int and previous > 9223372036854775807 - amount: return {}
-		var after: Variant = previous + amount
-		if not Data.number(after) or after <= previous: return {}
+		if mark_day:
+			if not Data.integer(previous) or previous >= amount: return {}
+		elif previous is int:
+			if amount > 0 and previous > 9223372036854775807 - amount: return {}
+			if amount < 0 and previous < -9223372036854775807 - 1 - amount: return {}
+		var after: Variant = amount if mark_day else previous + amount
+		if not Data.number(after) or after == previous: return {}
 		return {"instance_id": instance_id, "field": field, "amount": amount, "before": previous, "after": after}
 	return {}
 
@@ -120,6 +134,15 @@ func events_for(person: RefCounted) -> Dictionary:
 			if identity.id == String(person.id) and identity.instance == person.get_instance_id():
 				return _readonly_copy({"instance_id": story.instance_id, "definition_id": story.definition_id, "roles": story.roles, "events": story.events, "state": story.state})
 	return _readonly_copy({})
+
+func thought_for(person: RefCounted) -> Dictionary:
+	var offer := events_for(person)
+	if offer.get("definition_id") != "fall" or offer.roles.hero.instance != person.get_instance_id(): return {}
+	var score := int(offer.state.responsibility)
+	var topic := "Сомнения"
+	if score > 0: topic = "Принятие ответственности"
+	if score < 0: topic = "Самооправдание"
+	return {"definition_id": "fall", "topic": topic, "responsibility": score}
 
 func conversation_weight(first: RefCounted, second: RefCounted) -> float:
 	for story in _active:
@@ -178,6 +201,7 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_has_work_context = has_work_context
 	var people: Array = registry.get_residents().filter(func(person): return _current(person, registry))
 	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": [], "triggers": []}
+	var fall_requests: Array = []
 	# A snapshot prevents a continuation from also finishing in this same pass.
 	# Earlier stories retain priority; actors of later active stories remain reserved.
 	for story in _active.duplicate():
@@ -185,8 +209,17 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 		var reasons := _finish_reasons(story, definition, registry, night)
 		if reasons.is_empty(): continue
 		_active.erase(story)
-		outcome.finished.append({"instance_id": story.instance_id, "definition_id": story.definition_id, "reasons": reasons, "state": story.state.duplicate(true)})
-		_continue_story(story, definition, reasons, people, registry, night, outcome)
+		outcome.finished.append({"instance_id": story.instance_id, "definition_id": story.definition_id, "reasons": reasons, "state": story.state.duplicate(true), "roles": story.roles.duplicate(true)})
+		if "fall" in reasons and definition.has("fall_followup"):
+			fall_requests.append(story)
+		else:
+			_continue_story(story, definition, reasons, people, registry, night, outcome)
+	# Evaluate the saved pair after all current endings, without evicting continuing stories.
+	for story in fall_requests:
+		var next: Dictionary = _definitions[_definitions[story.definition_id].fall_followup]
+		var saved: Dictionary = story.state.fall
+		var cast := {"hero": _person(story.roles.hero, registry), "friend": _person(saved, registry)}
+		_start(next, cast, registry, night, outcome, "continuation", story.definition_id, saved)
 	_run_triggers(registry, night, outcome)
 	# Five slots, at most two lead residents per free slot. No retries hidden in matching.
 	var slots: int = MAX_STORIES - _active.size()
@@ -200,7 +233,7 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 			row.resident = String(lead.id)
 			var candidates: Array = []
 			for definition in _definitions.values():
-				if definition.weight <= 0 or definition.has("start_trigger"): continue
+				if definition.weight <= 0 or definition.has("start_trigger") or definition.get("continuation_only", false): continue
 				var kept: Dictionary = {definition.roles[0]: lead}
 				if _can_assign(definition, people, kept, registry):
 					candidates.append({"option_weight": float(definition.weight), "definition": definition, "kept": kept})
@@ -330,13 +363,16 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 	if story.definition_id == "pride":
 		if story.state.has("fall"): reasons.append("fall")
 		if story.state.realization >= 3: reasons.append("realization")
+	if story.definition_id == "fall":
+		if story.state.responsibility >= 5: reasons.append("responsibility_accepted")
+		if story.state.responsibility <= -5: reasons.append("embitterment")
 	for index in definition.get("finish_conditions", []).size():
 		var condition: Dictionary = definition.finish_conditions[index]
 		var person: RefCounted = _person(story.roles.get(condition.get("role", ""), {}), registry)
 		if _test(condition, person, night - story.start_day): reasons.append("condition:%d" % index)
 	return reasons
 
-func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "") -> bool:
+func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "", saved_fall: Dictionary = {}) -> bool:
 	if _active.size() >= MAX_STORIES or cast.size() != definition.roles.size(): return false
 	var identities: Dictionary = {}
 	var used: Array = []
@@ -346,6 +382,10 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		used.append(person)
 		identities[role] = {"id": String(person.id), "instance": person.get_instance_id()}
 	var state: Dictionary = definition.get("state", {}).duplicate(true)
+	if definition.id == "fall":
+		if saved_fall.is_empty(): return false
+		state["lost_link_level"] = saved_fall.previous_level
+		state["lost_link"] = saved_fall.duplicate(true)
 	if definition.has("pair_rule"):
 		var first: RefCounted = cast[definition.roles[0]]
 		var second: RefCounted = cast[definition.roles[1]]
@@ -491,7 +531,7 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "continuation_only", "fall_followup"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
@@ -500,7 +540,9 @@ static func _valid_definition(value: Variant) -> bool:
 	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link"] or value.roles.size() != 2): return false
 	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false
 	if value.has("conversation_weight") and (value.roles.size()!=2 or not Data.number(value.conversation_weight) or value.conversation_weight<=0): return false
-	if not value.get("requires_positive_link", false) is bool: return false
+	if not value.get("requires_positive_link", false) is bool or not value.get("continuation_only", false) is bool: return false
+	if value.has("fall_followup") and (value.id != "pride" or not Data.text(value.fall_followup)): return false
+	if value.get("continuation_only", false) and value.has("start_trigger"): return false
 	if value.has("start_trigger") and (value.start_trigger != "skill.raised" or value.roles.size() != 1): return false
 	if value.has("solo_contact_modifiers"):
 		var solo: Variant = value.solo_contact_modifiers
@@ -532,6 +574,9 @@ static func _valid_definition(value: Variant) -> bool:
 		for condition in value.get(field, []):
 			if not _valid_condition(condition, value.roles, field == "finish_conditions"): return false
 	if value.id == "pride" and (value.roles != ["hero"] or not Data.number(value.get("state", {}).get("realization"))): return false
+	if value.id == "fall":
+		if value.roles != ["hero", "friend"] or not value.get("continuation_only", false): return false
+		if not Data.integer(value.state.get("responsibility")) or not Data.integer(value.state.get("last_work_day")): return false
 	if not value.get("continuations") is Array: return false
 	var seen: Dictionary = {}
 	for continuation in value.continuations:

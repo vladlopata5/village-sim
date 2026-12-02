@@ -102,8 +102,10 @@ func weighted_triggers() -> void:
 		definitions[0].weight = 3
 		var alternate: Dictionary = definitions[0].duplicate(true)
 		alternate.id = "test.alternate"
+		alternate.erase("fall_followup")
 		alternate.weight = 1
 		definitions.append(alternate)
+		definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/fall.json")))
 		check(world.story_director.configure(definitions), "Both weighted definitions can use a confirmed professional raise")
 		link(world,hero,world.residents[1],1)
 		cook(world,hero)
@@ -275,6 +277,6 @@ func ending_and_atomic_state() -> void:
 	var ended: Array = outcome.finished.filter(func(item):return item.instance_id==original.instance_id)
 	check(ended.size()==1 and ["duration","participant_unavailable:hero","fall","realization"].all(func(reason):return reason in ended[0].reasons), "Night retains simultaneous expiration, absence, fall and realization")
 	check(world.story_director.prepare_state_increment(original.instance_id,"realization",1).is_empty() and world.story_director.contact_modifiers(hero,other).is_empty(), "Ended instances no longer expose state writes or social modifiers")
-	check(outcome.started.all(func(item):return item.source!="continuation"), "Pride has no continuations")
+	check(outcome.started.all(func(item):return item.source!="continuation"), "An unavailable hero cannot continue into Fall")
 	world.free()
 	await process_frame
