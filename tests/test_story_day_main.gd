@@ -60,7 +60,7 @@ func actual_night_and_day() -> void:
 	world.social_events.rng.cursor = 0
 	world.social_events.rng.neutral_participants = [world.residents[2], world.residents[0]]
 	world.social_events.resolve(world.residents[2], world.residents[0], SocialResult.Context.WORK)
-	check(messages.size() == 3 and messages.back()[3].definition_id!="test.pair_chat", "Main3D uses the original actor A, never the other participant's story")
+	check(messages.size() == 3 and messages.back()[3].definition_id!="test.pair_chat", "The other participant's story still needs a matching result-role assignment")
 	world.residents[0].remove_trait(Traits.Type.GLUTTON)
 	world.game_time.debug_skip_minutes(960)
 	check(world.story_director.active_stories().is_empty(), "The next real night finishes the story before more day candidates are collected")

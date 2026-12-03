@@ -19,7 +19,10 @@ func competing(xp_a: int = 0, xp_b: int = 0) -> Dictionary:
 	f.b.profession = Prof.Type.COOK
 	if xp_a > 0: f.a.add_skill_xp(Skill.COOKING, xp_a)
 	if xp_b > 0: f.b.add_skill_xp(Skill.COOKING, xp_b)
-	launch(f, production_stories())
+	# Fix the role orientation for scenarios that follow one specific instance.
+	var definitions := production_stories()
+	definitions[0].start_conditions = [{"role": "rival_a", "field": "traits", "op": "has", "value": "GLUTTON"}]
+	launch(f, definitions)
 	check(f.catalog.configure(competition_events()), "All six production definitions configure from real JSON")
 	return f
 
@@ -43,8 +46,8 @@ func professions_and_casts() -> void:
 		var f := fixture()
 		f.a.profession = profession
 		f.b.profession = profession
-		launch(f, production_stories())
-		check(f.director.active_stories().size() == 1, "All fifteen existing professions can form a same-rank pair")
+		launch(f, production_stories(), 2)
+		check(f.director.active_stories().size() == 2, "All fifteen professions can form a pair in either authored role orientation")
 		cleanup(f)
 	for mode in ["different_profession", "different_rank", "no_profession"]:
 		var f := fixture()
@@ -167,7 +170,7 @@ func rank_results() -> void:
 	dual.a.add_skill_xp(Skill.WOODWORKING, 399)
 	dual.a.add_skill_xp(Skill.CRAFTING, 399)
 	dual.b.add_skill_xp(Skill.WOODWORKING, 350)
-	launch(dual, production_stories())
+	launch(dual, production_stories(), 2)
 	dual.catalog.configure(competition_events())
 	var ranks: Array = []
 	dual.a.skill_raised.connect(func(_id, _skill, _previous, _new): ranks.append(handle_link(dual, dual.a.skill_result())))
@@ -278,9 +281,7 @@ func continuation_at_capacity() -> void:
 	f.director.rng.seed = continuation_seed(true)
 	var outcome: Dictionary = f.director.process_night()
 	var active: Array = f.director.active_stories()
-	check(outcome.finished.size() == 1 and outcome.started.size() == 1 and outcome.started[0].source == "continuation", "At capacity exactly one finished arc is replaced by its continuation")
-	var occupied: Dictionary = {}
-	for story in active:
-		for identity in story.roles.values(): occupied[identity.instance] = true
-	check(active.size() == Night.MAX_STORIES and occupied.size() == 2 * Night.MAX_STORIES, "The continuation preserves the five-slot limit and each resident is cast once")
+	var followed: Array = outcome.started.filter(func(row): return row.source == "continuation")
+	check(not outcome.finished.is_empty() and followed.size() == 1, "At capacity a finished arc can be replaced without duplicating its continuation")
+	check(active.size() <= Night.MAX_STORIES and followed.size() == 1 and active.any(func(story): return story.instance_id == followed[0].instance_id), "The continuation keeps its slot within the five-story limit")
 	cleanup(f)

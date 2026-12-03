@@ -19,8 +19,7 @@ func _run() -> void:
 	quit(int(failures!=0))
 
 func fall(world: Node, hero: RefCounted) -> Dictionary:
-	var current: Dictionary = world.story_director.events_for(hero)
-	return current if current.get("definition_id") == "fall" else {}
+	return story_of(world, hero, "fall")
 
 func score(world: Node, hero: RefCounted) -> int:
 	return int(fall(world,hero).get("state",{}).get("responsibility",0))
@@ -57,9 +56,10 @@ func continuation() -> void:
 				if probe.randi_range(0,world.residents.size()-2) == 0:
 					world.story_director.rng.seed = candidate
 					break
-		setup_pride(world,mode=="both_prides")
-		var before: Dictionary = world.story_director.events_for(friend)
-		if mode == "busy": check(before.get("definition_id")=="quarrel","The original friend already has a different active story")
+		setup_pride(world, mode == "both_prides", mode == "busy")
+		var before: Array = world.story_director.stories_for(friend).filter(func(story):
+			return story.definition_id == "quarrel" and story.roles.values().any(func(role): return role.id == third.id))
+		if mode == "busy": check(not before.is_empty(), "The original friend already has a continuing story with someone else")
 		if mode in ["available","realization_only"]:
 			var active := pride(world,hero)
 			var change: Dictionary = world.story_director.prepare_state_increment(active.instance_id,"realization",3)
@@ -72,16 +72,17 @@ func continuation() -> void:
 			world.player_control.register_resident(Data.new(friend.id,"Друг с тем же ID",25))
 		var outcome := night(world,2)
 		var started: Array = outcome.started.filter(func(row):return row.definition_id=="fall")
-		var expected: bool = mode in ["available","both_prides"]
-		check(started.size()==int(expected), "Fall continues once only when the saved cast is available: "+mode)
+		var expected: bool = mode in ["available","both_prides","busy"]
+		var expected_count := 2 if mode == "both_prides" else int(expected)
+		check(started.size() == expected_count, "Every distinct available saved cast continues exactly once: " + mode)
 		check(world.story_director.active_stories().size()<=5,"Continuation respects the usual five-story limit")
 		if expected and not started.is_empty():
-			var current: Dictionary = world.story_director.events_for(hero)
+			var current := fall(world, hero)
 			check(started[0].source=="continuation" and started[0].predecessor=="pride","Fall never starts from ordinary casting")
 			check([current.roles.hero.instance,current.roles.friend.instance].has(hero.get_instance_id()) and [current.roles.hero.instance,current.roles.friend.instance].has(friend.get_instance_id()),"The exact saved residents occupy the two roles")
 			check(current.state.responsibility==0 and current.state.lost_link_level==1 and current.state.lost_link.new_level==0,"The original loss and zero counter initialize the continuation even after recovery")
 		if mode=="busy":
-			check(world.story_director.events_for(friend).get("instance_id")==before.get("instance_id"),"A continuing story is never evicted")
+			check(not before.is_empty() and not world.story_director.events_for(friend, before[0].instance_id).is_empty(), "The friend remains in their existing story during the guaranteed continuation")
 		world.free()
 		await process_frame
 

@@ -48,20 +48,22 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 	return empty
 
 func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, person: RefCounted, participant_role: String) -> Dictionary:
-	var offer: Dictionary = director.events_for(person)
-	if offer.is_empty() or (participant_role == "other" and offer.definition_id not in ["pride", "fall", "embitterment"]): return {}
-	if not _current_story(fact, director, registry, offer, participant_role): return {}
-	var definitions: Array = []
 	var packet := fact.snapshot()
 	var kind: String = packet.type
-	for id in offer.events:
-		var entry: Dictionary = _index.get(id, {})
-		if entry.is_empty() or entry.event.trigger != kind: continue
-		if not _cast_matches(entry, fact, registry, offer): continue
-		if not Processor.matches_conditions(fact, packet, entry.event.get("conditions", []), registry): continue
-		definitions.append(entry.event.duplicate(true))
-	if definitions.is_empty(): return {}
-	return {"definitions": definitions, "guard": _still_allowed.bind(fact, director, registry, offer, participant_role, _revision), "story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}}
+	for offer in director.stories_for(person):
+		if not _cast_current(offer, registry): continue
+		var definitions: Array = []
+		for id in offer.events:
+			var entry: Dictionary = _index.get(id, {})
+			if entry.is_empty() or entry.event.trigger != kind: continue
+			if not _cast_matches(entry, fact, registry, offer): continue
+			if not Processor.matches_conditions(fact, packet, entry.event.get("conditions", []), registry): continue
+			definitions.append(entry.event.duplicate(true))
+		if not definitions.is_empty():
+			var guard := _still_allowed.bind(fact, director, registry, offer, participant_role, _revision)
+			return {"definitions": definitions, "guard": guard,
+				"story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}}
+	return {}
 
 func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, participant_role: String, revision: int) -> bool:
 	if revision != _revision or not _current_story(fact, director, registry, offer, participant_role): return false
@@ -71,9 +73,11 @@ func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, regis
 func _current_story(fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, participant_role: String) -> bool:
 	var actor := fact.active_resident(participant_role, registry)
 	if actor == null: return false
-	var current: Dictionary = director.events_for(actor)
-	if current.is_empty() or current.instance_id != offer.instance_id or current.roles != offer.roles or current.events != offer.events or current.get("state", {}) != offer.get("state", {}): return false
-	for identity in current.roles.values():
+	var current: Dictionary = director.events_for(actor, offer.instance_id)
+	return current == offer and _cast_current(current, registry)
+
+static func _cast_current(offer: Dictionary, registry: RefCounted) -> bool:
+	for identity in offer.roles.values():
 		var person: RefCounted = registry.get_resident(identity.id)
 		if person == null or not registry.is_resident_active(person) or person.get_instance_id() != identity.instance: return false
 	return true

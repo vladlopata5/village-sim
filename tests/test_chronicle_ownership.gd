@@ -72,7 +72,7 @@ func no_legacy_main() -> void:
 			world.story_director.rng.seed = value; break
 	world.game_time.debug_skip_minutes(960)
 	var stories: Array = world.story_director.active_stories()
-	check(stories.size() == 1 and stories[0].definition_id == "competition", "Real night schedule launches Competition without a legacy service")
+	check(stories.any(func(story): return story.definition_id == "competition"), "Real night schedule launches Competition without a legacy service")
 	world.game_time.debug_skip_minutes(480)
 	resolve_pair(world, world.residents[0], world.residents[1], [0, 0])
 	check(messages.size() == 3 and messages.back()[3].definition_id == "competition.barbs" and world.residents[0].moodlets.is_active("irritation", world.game_time.total_minutes) and not world.residents[0].moodlets.is_active("angry", world.game_time.total_minutes), "Competition takes priority over the eligible anger background and applies its existing effects")

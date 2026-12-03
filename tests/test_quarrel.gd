@@ -69,7 +69,7 @@ func casting() -> void:
 		check((story.get("definition_id") == "quarrel") == (level > 0), "Only the positive links start a production Quarrel")
 		if level > 0 and not story.is_empty():
 			check(story.state.initial_link_level == level and story.instance_id == world.story_director.events_for(b).instance_id, "Both original actors share the same story and it captures the starting level")
-			check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].duration_days == 10, "The actors cannot enter another story and the default duration is ten days")
+			check(world.story_director.active_stories().all(func(active): return active.duration_days == 10), "Quarrel keeps its ten-day duration in all role orientations")
 			check(world.story_director.conversation_weight(a,b) == 1.0, "The Quarrel does not modify conversation selection")
 		world.free()
 		await process_frame
@@ -80,7 +80,8 @@ func casting() -> void:
 	set_link(world,first,outsider,1)
 	world.game_time.total_minutes = 2820
 	world._on_story_phase_changed("Ночь")
-	check(world.story_director.events_for(outsider).is_empty() and world.story_director.events_for(first).instance_id == original.instance_id, "A free resident cannot start a second story with an already occupied actor")
+	var overlapping: Array = world.story_director.stories_for(first)
+	check(not world.story_director.events_for(outsider).is_empty() and overlapping.size() > 1 and not world.story_director.events_for(first, original.instance_id).is_empty(), "A resident can enter a new Quarrel without ending an existing one")
 	world.free()
 	await process_frame
 
@@ -195,9 +196,10 @@ func nightly_endings() -> void:
 		if mode == "above_snapshot": set_link(world,a,b,3)
 		var outcome: Dictionary = world.story_director.process_night()
 		var ends: bool = mode in ["duration","departure","below_snapshot"]
-		check(outcome.finished.size()==int(ends), "Night compares the current state with the saved level: " + mode)
-		if ends and not outcome.finished.is_empty():
-			var finish: Dictionary = outcome.finished[0]
+		var completed: Array = outcome.finished.filter(func(row): return row.instance_id == story.instance_id)
+		check(completed.size()==int(ends), "Night compares the current state with the saved level: " + mode)
+		if ends and not completed.is_empty():
+			var finish: Dictionary = completed[0]
 			var expected_reason: String = {"duration":"duration", "departure":"participant_unavailable:second", "below_snapshot":"link_level_lowered"}[mode]
 			check(expected_reason in finish.reasons or (mode == "departure" and "participant_unavailable:first" in finish.reasons), "Night reports the actual completion reason")
 			check(finish.instance_id==story.instance_id and outcome.started.all(func(row): return row.source=="new"), "The old ID is retired and there is no continuation")

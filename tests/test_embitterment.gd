@@ -13,8 +13,7 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func embitterment(world: Node, hero: RefCounted) -> Dictionary:
-	var offer: Dictionary = world.story_director.events_for(hero)
-	return offer if offer.get("definition_id") == "embitterment" else {}
+	return story_of(world, hero, "embitterment")
 
 func resentment(world: Node, hero: RefCounted) -> int:
 	return int(embitterment(world, hero).state.resentment)

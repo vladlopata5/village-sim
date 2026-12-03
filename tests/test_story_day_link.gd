@@ -116,7 +116,7 @@ func casts_and_identities() -> void:
 	f.catalog.configure([story_event()])
 	check(handle_link(f, social_fact(f, f.a, outsider)).source == "background", "A specific-cast event requires the actual other participant to match the assigned partner")
 	check(handle_link(f, social_fact(f, f.b, f.a)).source == "background", "Roles are not silently swapped when the story partner becomes result actor")
-	check(f.catalog.prepare(social_fact(f, outsider, f.a), f.director, f.registry).definitions.is_empty(), "An outsider does not receive the other participant's story")
+	check(f.catalog.prepare(social_fact(f, outsider, f.a), f.director, f.registry).definitions.is_empty(), "The other participant's story still requires an explicitly matching cast")
 	check(handle_link(f, social_fact(f, outsider, f.a)).source == "background", "Residents without stories use only the background pool")
 	var reverse := story_event()
 	reverse.story_roles = {"actor": "partner", "other": "lead"}
@@ -151,7 +151,7 @@ func two_stories_actor_only() -> void:
 	second_event.erase("story_roles")
 	second_event.weight = 100000
 	f.catalog.configure([first_event, second_event])
-	check(handle_link(f, social_fact(f, f.a, c)).definition_id == "test.story", "Actor A's story alone participates, regardless of the other story's weight")
+	check(handle_link(f, social_fact(f, f.a, c)).definition_id == "test.story", "Actor A's eligible story has priority regardless of the other story's weight")
 	check(handle_link(f, social_fact(f, c, f.a)).definition_id == "test.second" and f.messages.size() == 2, "Reversing the actual initiator changes the one relevant story")
 	cleanup(f)
 

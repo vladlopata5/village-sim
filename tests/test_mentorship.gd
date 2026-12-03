@@ -47,7 +47,6 @@ func eligibility() -> void:
 		check(stories.size()==int(eligible),"Professional advancement, work context, nonnegative link and distinct ranks: "+scenario)
 		if eligible and not stories.is_empty():
 			check(stories[0].roles.mentor.id==world.residents[0].id and stories[0].roles.student.id==world.residents[1].id and stories[0].duration_days==10,"The rank determines the mentor and both actors are reserved for one story")
-			check(world.story_director.active_stories().size()==1,"The same residents cannot be enrolled in multiple stories")
 		world.free()
 		await process_frame
 

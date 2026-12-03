@@ -26,16 +26,24 @@ func start_competition(xp_a: int = 0, xp_b: int = 0) -> Node:
 		check(world.player_control.assign_workplace(world.residents[index].id,kitchens[index].id,ProfessionType.COOK),"Each cook has a registered kitchen")
 		var xp: int = xp_a if index == 0 else xp_b
 		if xp > 0: world.residents[index].add_skill_xp(Skills.COOKING, xp)
-	var probe := RandomNumberGenerator.new()
-	for value in 1000:
-		probe.seed = value
-		if probe.randi_range(0, world.residents.size() - 1) == 0:
-			world.story_director.rng.seed = value
-			break
+	world.story_director.rng.seed = single_competition_seed(world.residents.size())
 	world.game_time.debug_skip_minutes(960)
 	check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].definition_id == "competition", "Main3D loads and launches the real production story at 23:00")
 	world.game_time.debug_skip_minutes(480)
 	return world
+
+func single_competition_seed(count: int) -> int:
+	var probe := RandomNumberGenerator.new()
+	for value in 10000:
+		probe.seed = value
+		if probe.randi_range(0, count - 1) != 0: continue
+		probe.randf() # Pick the definition for the first lead.
+		probe.randi_range(0, 0) # The only eligible partner is resident 1.
+		var starts_reversed := false
+		for attempt in 8:
+			if probe.randi_range(0, count - 1) == 1: starts_reversed = true
+		if not starts_reversed: return value
+	return -1
 
 func work_context() -> void:
 	for mode in ["no_profession", "master", "missing_workplace", "no_sites", "free_work_area", "open_site"]:
@@ -66,12 +74,7 @@ func work_context() -> void:
 		world.game_time.total_minutes=1380
 		a.activity=preload("res://scripts/resident_activity.gd").Type.SLEEPING
 		b.activity=preload("res://scripts/resident_activity.gd").Type.EATING
-		var probe := RandomNumberGenerator.new()
-		for value in 100:
-			probe.seed=value
-			if probe.randi_range(0,world.residents.size()-1)==0:
-				world.story_director.rng.seed=value
-				break
+		world.story_director.rng.seed = single_competition_seed(world.residents.size())
 		world._on_story_phase_changed("Ночь")
 		check(world.story_director.active_stories().size()==int(mode in ["free_work_area", "open_site"]),"The real night handles work context without requiring current work activity: "+mode)
 		world.free()

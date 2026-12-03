@@ -10,8 +10,7 @@ func _run() -> void:
 	quit(int(failures!=0))
 
 func redemption(world: Node, person: RefCounted) -> Dictionary:
-	var offer: Dictionary = world.story_director.events_for(person)
-	return offer if offer.get("definition_id") == "redemption" else {}
+	return story_of(world, person, "redemption")
 
 func prepare_fall(world: Node, original_level: int, current_level: int) -> void:
 	setup_pride(world)

@@ -143,32 +143,54 @@ func _apply_state_increment(prepared: Dictionary) -> void:
 func active_stories() -> Array:
 	return _readonly_copy(_active)
 
-func events_for(person: RefCounted) -> Dictionary:
-	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
-	if registry == null or person == null or not registry.is_resident_active(person): return _readonly_copy({})
-	for story in _active:
-		for identity in story.roles.values():
-			if identity.id == String(person.id) and identity.instance == person.get_instance_id():
-				return _readonly_copy({"instance_id": story.instance_id, "definition_id": story.definition_id, "roles": story.roles, "events": story.events, "state": story.state})
+func stories_for(person: RefCounted) -> Array:
+	var offers: Array = []
+	if _is_active_resident(person):
+		for index in range(_active.size() - 1, -1, -1):
+			var story: Dictionary = _active[index]
+			if _has_role(story, person): offers.append(_event_offer(story))
+	return _readonly_copy(offers)
+
+func events_for(person: RefCounted, instance_id: String = "") -> Dictionary:
+	if _is_active_resident(person):
+		for index in range(_active.size() - 1, -1, -1):
+			var story: Dictionary = _active[index]
+			if not instance_id.is_empty() and story.instance_id != instance_id: continue
+			if _has_role(story, person): return _readonly_copy(_event_offer(story))
 	return _readonly_copy({})
 
+func _is_active_resident(person: RefCounted) -> bool:
+	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
+	return registry != null and _current(person, registry)
+
+static func _has_role(story: Dictionary, person: RefCounted) -> bool:
+	for identity in story.roles.values():
+		if identity.instance == person.get_instance_id() and identity.id == String(person.id): return true
+	return false
+
+static func _event_offer(story: Dictionary) -> Dictionary:
+	return {"instance_id": story.instance_id, "definition_id": story.definition_id,
+		"roles": story.roles, "events": story.events, "state": story.state}
+
 func thought_for(person: RefCounted) -> Dictionary:
-	var offer := events_for(person)
-	var story_id: String = offer.get("definition_id", "")
-	if story_id not in ["fall", "embitterment"] or offer.roles.hero.instance != person.get_instance_id(): return {}
-	var topic := "Сомнения"
-	if story_id == "fall":
-		var score := int(offer.state.responsibility)
-		if score > 0: topic = "Принятие ответственности"
-		if score < 0: topic = "Самооправдание"
-		return {"definition_id": story_id, "topic": topic, "counter": "responsibility", "value": score}
-	var score := int(offer.state.resentment)
-	if score >= 5: topic = "Обвинение окружающих"
-	if score <= 0: topic = "Принятие"
-	return {"definition_id": story_id, "topic": topic, "counter": "resentment", "value": score}
+	for offer in stories_for(person):
+		var story_id: String = offer.definition_id
+		if story_id not in ["fall", "embitterment"] or offer.roles.hero.instance != person.get_instance_id(): continue
+		var topic := "Сомнения"
+		if story_id == "fall":
+			var score := int(offer.state.responsibility)
+			if score > 0: topic = "Принятие ответственности"
+			if score < 0: topic = "Самооправдание"
+			return {"definition_id": story_id, "topic": topic, "counter": "responsibility", "value": score}
+		var score := int(offer.state.resentment)
+		if score >= 5: topic = "Обвинение окружающих"
+		if score <= 0: topic = "Принятие"
+		return {"definition_id": story_id, "topic": topic, "counter": "resentment", "value": score}
+	return {}
 
 func conversation_weight(first: RefCounted, second: RefCounted, include_conversation_weight: bool = true) -> float:
-	for story in _active:
+	for index in range(_active.size() - 1, -1, -1):
+		var story: Dictionary = _active[index]
 		var definition: Dictionary = _definitions[story.definition_id]
 		if not definition.has("conversation_weight") and not definition.has("hero_contact_modifiers"): continue
 		if not _matches_pair(story, first, second): continue
@@ -179,36 +201,52 @@ func conversation_weight(first: RefCounted, second: RefCounted, include_conversa
 
 func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
 	if first == null or second == null or first == second: return {}
-	var first_solo: Dictionary = {}
-	var second_solo: Dictionary = {}
-	for story in _active:
+	var actor: Dictionary = {}
+	var other: Dictionary = {}
+	var has_solo := false
+	for index in range(_active.size() - 1, -1, -1):
+		var story: Dictionary = _active[index]
 		var definition: Dictionary = _definitions[story.definition_id]
+		# The first value for each key wins independently in this direction.
 		if definition.has("contact_modifiers") and _matches_pair(story, first, second):
-			var pair: Dictionary = definition.contact_modifiers.duplicate()
-			pair["fixed_opinion"] = true
-			return {"actor": pair, "other": pair}
+			actor.merge(definition.contact_modifiers)
+			other.merge(definition.contact_modifiers)
+			actor["fixed_opinion"] = true
+			other["fixed_opinion"] = true
 		if definition.has("hero_contact_modifiers") and _matches_pair(story, first, second):
 			var hero := {"positive_to_negative": -float(definition.hero_contact_modifiers.positive_shift)}
-			return {"actor": hero} if story.roles.hero.instance == first.get_instance_id() else {"other": hero}
+			var direction := actor if story.roles.hero.instance == first.get_instance_id() else other
+			direction.merge(hero)
 		if not definition.has("solo_contact_modifiers"): continue
 		var identity: Dictionary = story.roles[definition.roles[0]]
-		if identity.instance == first.get_instance_id(): first_solo = definition.solo_contact_modifiers
-		if identity.instance == second.get_instance_id(): second_solo = definition.solo_contact_modifiers
-	if first_solo.is_empty() and second_solo.is_empty(): return {}
-	return {"actor": _directed_modifiers(first_solo, second_solo), "other": _directed_modifiers(second_solo, first_solo)}
-
-static func _directed_modifiers(own: Dictionary, partner: Dictionary) -> Dictionary:
-	var shift := float(own.get("hero_negative_shift", 0)) - float(own.get("hero_positive_shift", 0))
-	shift += float(partner.get("other_negative_shift", 0))
-	var result := {"positive_to_negative": shift}
-	if own.has("hero_negative_opinion_delta"):
-		result["negative_opinion_delta"] = int(own.hero_negative_opinion_delta)
-	elif partner.has("other_negative_opinion_delta"):
-		result["negative_opinion_delta"] = int(partner.other_negative_opinion_delta)
+		if identity.instance == first.get_instance_id():
+			_merge_solo_modifiers(definition.solo_contact_modifiers, actor, other)
+			has_solo = true
+		elif identity.instance == second.get_instance_id():
+			_merge_solo_modifiers(definition.solo_contact_modifiers, other, actor)
+			has_solo = true
+	# Preserve the neutral direction returned for a solo modifier, after all merges.
+	if has_solo:
+		actor.merge({"positive_to_negative": 0.0})
+		other.merge({"positive_to_negative": 0.0})
+	var result: Dictionary = {}
+	if not actor.is_empty(): result["actor"] = actor
+	if not other.is_empty(): result["other"] = other
 	return result
 
+static func _merge_solo_modifiers(modifiers: Dictionary, hero: Dictionary, partner: Dictionary) -> void:
+	if not hero.has("positive_to_negative") and (modifiers.has("hero_positive_shift") or modifiers.has("hero_negative_shift")):
+		hero["positive_to_negative"] = float(modifiers.get("hero_negative_shift", 0)) - float(modifiers.get("hero_positive_shift", 0))
+	if not hero.has("negative_opinion_delta") and modifiers.has("hero_negative_opinion_delta"):
+		hero["negative_opinion_delta"] = int(modifiers.hero_negative_opinion_delta)
+	if not partner.has("positive_to_negative") and modifiers.has("other_negative_shift"):
+		partner["positive_to_negative"] = float(modifiers.other_negative_shift)
+	if not partner.has("negative_opinion_delta") and modifiers.has("other_negative_opinion_delta"):
+		partner["negative_opinion_delta"] = int(modifiers.other_negative_opinion_delta)
+
 func lesson_for(first: RefCounted, second: RefCounted) -> Dictionary:
-	for story in _active:
+	for index in range(_active.size() - 1, -1, -1):
+		var story: Dictionary = _active[index]
 		if _definitions[story.definition_id].get("pair_rule") != "mentor_student" or not _matches_pair(story, first, second): continue
 		var mentor_first: bool = story.roles.mentor.instance == first.get_instance_id()
 		return {"instance_id": story.instance_id, "student": "other" if mentor_first else "actor", "skill": story.state.professional_skill}
@@ -235,9 +273,9 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_has_work_context = has_work_context
 	var people: Array = registry.get_residents().filter(func(person): return _current(person, registry))
 	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": [], "triggers": []}
+	var continuation_requests: Array = []
 	var saved_arc_requests: Array = []
-	# A snapshot prevents a continuation from also finishing in this same pass.
-	# Earlier stories retain priority; actors of later active stories remain reserved.
+	# Remove all finished casts before checking which continuations can start.
 	for story in _active.duplicate():
 		var definition: Dictionary = _definitions[story.definition_id]
 		var reasons := _finish_reasons(story, definition, registry, night)
@@ -249,10 +287,12 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 		elif "responsibility_accepted" in reasons: followup = definition.get("redemption_followup", "")
 		elif "embitterment" in reasons or "relapse" in reasons: followup = definition.get("embitterment_followup", "")
 		if followup.is_empty():
-			_continue_story(story, definition, reasons, people, registry, night, outcome)
+			continuation_requests.append({"story": story, "definition": definition, "reasons": reasons})
 		else:
 			saved_arc_requests.append({"story": story, "followup": followup})
-	# Evaluate saved pairs after all current endings, without evicting continuing stories.
+	for request in continuation_requests:
+		_continue_story(request.story, request.definition, request.reasons, people, registry, night, outcome)
+	# Saved arcs use the same slot and duplicate-cast checks as other starts.
 	for request in saved_arc_requests:
 		_continue_saved_arc(request.story, _definitions[request.followup], registry, night, outcome)
 	_run_triggers(registry, night, outcome)
@@ -260,11 +300,11 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	var slots: int = MAX_STORIES - _active.size()
 	for slot in slots:
 		for attempt in ATTEMPTS_PER_SLOT:
-			var free: Array = people.filter(func(person): return _current(person, registry) and not _occupied(person))
+			var available: Array = people.filter(func(person): return _current(person, registry))
 			var row: Dictionary = {"slot": slot, "attempt": attempt + 1, "resident": "", "status": "no_residents"}
 			outcome.attempts.append(row)
-			if free.is_empty(): break
-			var lead: RefCounted = free[rng.randi_range(0, free.size() - 1)]
+			if available.is_empty(): break
+			var lead: RefCounted = available[rng.randi_range(0, available.size() - 1)]
 			row.resident = String(lead.id)
 			var candidates: Array = []
 			for definition in _definitions.values():
@@ -330,7 +370,7 @@ func _continuation_casts(story: Dictionary, next: Dictionary, continuation: Dict
 	else:
 		for role in next.roles:
 			var person := _person(story.roles.get(role, {}), registry)
-			if person != null and not _occupied(person) and _fits(person, next, role, registry): kept[role] = person
+			if person != null and _fits(person, next, role, registry): kept[role] = person
 	return [kept] if _can_assign(next, people, kept, registry) else []
 
 func _run_triggers(registry: RefCounted, night: int, outcome: Dictionary) -> void:
@@ -344,7 +384,7 @@ func _run_triggers(registry: RefCounted, night: int, outcome: Dictionary) -> voi
 			var person := _person(row.resident, registry)
 			var status := ""
 			if person == null: status = "resident_unavailable"
-			elif _occupied(person): status = "occupied"
+			elif _has_active_cast(definition, {definition.roles[0]: person}): status = "duplicate_cast"
 			elif not _fits(person, definition, definition.roles[0], registry): status = "start_conditions"
 			elif _active.size() >= MAX_STORIES: status = "capacity"
 			if not status.is_empty():
@@ -434,7 +474,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 	var used: Array = []
 	for role in definition.roles:
 		var person: RefCounted = cast.get(role)
-		if not _current(person, registry) or _occupied(person) or person in used or not _fits(person, definition, role, registry): return false
+		if not _current(person, registry) or person in used or not _fits(person, definition, role, registry): return false
 		used.append(person)
 		identities[role] = {"id": String(person.id), "instance": person.get_instance_id()}
 	var state: Dictionary = definition.get("state", {}).duplicate(true)
@@ -449,6 +489,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 			var level: int = registry.social_links.get_level(cast.hero, cast.friend)
 			if level >= state.lost_link_level: return false
 			state["initial_link_level"] = level
+	if _has_active_cast(definition, cast): return false
 	if definition.has("pair_rule"):
 		var first: RefCounted = cast[definition.roles[0]]
 		var second: RefCounted = cast[definition.roles[1]]
@@ -476,10 +517,15 @@ func _person(identity: Dictionary, registry: RefCounted) -> RefCounted:
 	var person: RefCounted = registry.get_resident(identity.id)
 	return person if _current(person, registry) and person.get_instance_id() == identity.instance else null
 
-func _occupied(person: RefCounted) -> bool:
+func _has_active_cast(definition: Dictionary, cast: Dictionary) -> bool:
 	for story in _active:
-		for identity in story.roles.values():
-			if identity.instance == person.get_instance_id(): return true
+		if story.definition_id != definition.id: continue
+		var same := true
+		for role in definition.roles:
+			if story.roles[role].instance != cast[role].get_instance_id():
+				same = false
+				break
+		if same: return true
 	return false
 
 func _fits(person: RefCounted, definition: Dictionary, role: String, registry: RefCounted) -> bool:
@@ -493,10 +539,10 @@ func _pools(definition: Dictionary, people: Array, kept: Dictionary, registry: R
 	for role in definition.roles:
 		if kept.has(role):
 			var person: RefCounted = kept[role]
-			if not _current(person, registry) or _occupied(person) or not _fits(person, definition, role, registry): return {}
+			if not _current(person, registry) or not _fits(person, definition, role, registry): return {}
 			pools[role] = [person]
 		else:
-			pools[role] = people.filter(func(person): return _current(person, registry) and not _occupied(person) and person not in kept.values() and _fits(person, definition, role, registry))
+			pools[role] = people.filter(func(person): return _current(person, registry) and person not in kept.values() and _fits(person, definition, role, registry))
 		if pools[role].is_empty(): return {}
 	return pools
 
@@ -505,17 +551,36 @@ func _can_assign(definition: Dictionary, people: Array, kept: Dictionary, regist
 	var pools := _pools(definition, people, kept, registry)
 	if pools.size() != definition.roles.size(): return false
 	if definition.has("pair_rule"):
-		# The single approved binary rule is limited to two roles. One feasible pair
-		# gives one definition ticket; do not enumerate/count all possible casts.
-		for first in pools[definition.roles[0]]:
-			for second in pools[definition.roles[1]]:
-				if _pair_fits(first, second, definition.pair_rule, registry): return true
+		var first_role: String = definition.roles[0]
+		var second_role: String = definition.roles[1]
+		for first in pools[first_role]:
+			for second in pools[second_role]:
+				if _pair_fits(first, second, definition.pair_rule, registry) and not _has_active_cast(definition, {first_role: first, second_role: second}):
+					return true
 		return false
-	# Bipartite matching: only existence is needed, not a list of all combinations.
+	return _has_unused_matching(definition, pools)
+
+func _has_unused_matching(definition: Dictionary, pools: Dictionary) -> bool:
 	var assigned: Dictionary = {}
 	for role in definition.roles:
 		if not _augment(role, pools, assigned, {}): return false
-	return true
+	var cast: Dictionary = {}
+	for role in pools:
+		for person in pools[role]:
+			if assigned.get(person.get_instance_id()) == role:
+				cast[role] = person
+				break
+	if not _has_active_cast(definition, cast): return true
+	# Every different matching must change at least one of these assignments.
+	# Each branch rules out one more active cast before matching again.
+	for role in definition.roles:
+		if pools[role].size() < 2: continue
+		var alternative := pools.duplicate()
+		var candidates: Array = pools[role].duplicate()
+		candidates.erase(cast[role])
+		alternative[role] = candidates
+		if _has_unused_matching(definition, alternative): return true
+	return false
 
 func _augment(role: String, pools: Dictionary, assigned: Dictionary, visited: Dictionary) -> bool:
 	for person in pools[role]:
@@ -533,7 +598,7 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 		if cast.has(role): continue
 		var options: Array = []
 		for person in people:
-			if person in cast.values() or not _current(person, registry) or _occupied(person) or not _fits(person, definition, role, registry): continue
+			if person in cast.values() or not _current(person, registry) or not _fits(person, definition, role, registry): continue
 			var probe := cast.duplicate()
 			probe[role] = person
 			if _can_assign(definition, people, probe, registry): options.append(person)

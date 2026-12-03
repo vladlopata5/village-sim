@@ -28,8 +28,12 @@ func cook(world: Node, person: RefCounted) -> void:
 	check(world.player_control.assign_profession(person.id, ProfessionType.COOK), "The actor has a professional skill without needing a workplace")
 
 func pride(world: Node, person: RefCounted) -> Dictionary:
-	var offer: Dictionary = world.story_director.events_for(person)
-	return offer if offer.get("definition_id") == "pride" else {}
+	return story_of(world, person, "pride")
+
+func story_of(world: Node, person: RefCounted, id: String) -> Dictionary:
+	for story in world.story_director.stories_for(person):
+		if story.definition_id == id: return story
+	return {}
 
 func trigger_batch() -> void:
 	var world := prepare_main()
@@ -52,7 +56,7 @@ func trigger_batch() -> void:
 	b.add_skill_xp(Skills.COOKING,400)
 	link(world,b,c,0)
 	var outcome := night(world)
-	check(outcome.started[0].source=="trigger" and outcome.started[0].definition_id=="pride" and not pride(world,a).is_empty(), "The triggered Pride takes its actor before regular Quarrel casting")
+	check(outcome.started[0].source=="trigger" and outcome.started[0].definition_id=="pride" and not pride(world,a).is_empty(), "Triggered Pride is started before regular Quarrel casting")
 	check(outcome.triggers.size()==2 and outcome.triggers.any(func(t):return t.status=="start_conditions" and t.resident.id==b.id), "The other candidate is checked again and rejected without a current positive link")
 	check(world.story_director._pending_triggers.is_empty() and world.story_director.submit_skill_result(raised[0])=="duplicate_receipt", "The batch is cleared at night and rejected auxiliary facts cannot be reused")
 	check(pride(world,a).state.realization==0 and pride(world,a).roles.hero.instance==a.get_instance_id(), "Trigger selects the original hero and initializes zero realization")
@@ -115,8 +119,8 @@ func weighted_triggers() -> void:
 		world.story_director.rng.seed = choose_seed(0.72 if first_wins else 0.75,0.75 if first_wins else 0.79)
 		var outcome := night(world)
 		var winning_id: String = "pride" if first_wins else "test.alternate"
-		check(outcome.started.size()==1 and outcome.started[0].definition_id==winning_id, "The weighted trigger choice has the expected boundary")
-		check(outcome.triggers.any(func(row):return row.status=="occupied"), "The losing story cannot reuse a chosen actor")
+		check(outcome.started.size()==2 and outcome.started[0].definition_id==winning_id, "The weighted trigger order has the expected boundary")
+		check(outcome.triggers.all(func(row): return row.status == "started"), "Two distinct trigger definitions can cast the same hero")
 		world.free()
 		await process_frame
 
@@ -146,7 +150,8 @@ func continuation_weights() -> void:
 		check(follow.size()==int(not scenario.want.is_empty()), "Explicit continuation and empty buckets keep their probabilities: "+scenario.name)
 		if not follow.is_empty():
 			check(follow[0].definition_id==scenario.want and follow[0].predecessor=="competition", "The authored branch was selected: "+scenario.name)
-			check(outcome.triggers.any(func(t):return t.status=="occupied"), "Continuation casting happens before the trigger batch")
+			var expected_trigger := "duplicate_cast" if scenario.want == "pride" else "started"
+			check(outcome.started[0] == follow[0] and outcome.triggers.any(func(t):return t.status==expected_trigger), "A preceding continuation blocks only an identical trigger cast")
 			if scenario.want=="pride":
 				var expected_id: String = a.id if not scenario.get("two",false) else initial.roles[["rival_a","rival_b"][scenario.draw]].id
 				var winner: RefCounted = world.player_control.get_resident(expected_id)
@@ -156,7 +161,13 @@ func continuation_weights() -> void:
 		world.free()
 		await process_frame
 
-func setup_pride(world: Node, both: bool = false) -> Dictionary:
+func setup_pride(world: Node, both: bool = false, with_quarrel: bool = false) -> Dictionary:
+	var definitions: Array = []
+	var ids := ["pride", "fall", "redemption", "embitterment"]
+	if with_quarrel: ids.append("quarrel")
+	for id in ids:
+		definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/%s.json" % id)))
+	check(world.story_director.configure(definitions), "Load the unchanged arc definitions for this fixture")
 	var a: RefCounted = world.residents[0]
 	var b: RefCounted = world.residents[1]
 	link(world,a,b,1)
@@ -230,7 +241,10 @@ func two_heroes() -> void:
 	check(pride(world,a).instance_id!=pride(world,b).instance_id, "Both actors have distinct active instances")
 	var pair: Dictionary = world.story_director.contact_modifiers(a,b)
 	var solo: Dictionary = world.story_director.contact_modifiers(a,c)
-	check(pair.actor.positive_to_negative==15 and pair.other.positive_to_negative==15 and pair.actor.negative_opinion_delta==-2 and pair.other.negative_opinion_delta==-2, "Two heroes compose opposite shifts before clipping and both can react negatively at -2")
+	var newest: Dictionary = world.story_director.active_stories().back()
+	var shift_from_a := -20 if newest.roles.hero.instance == a.get_instance_id() else 35
+	var shift_from_b := 35 if shift_from_a == -20 else -20
+	check(pair.actor.positive_to_negative==shift_from_a and pair.other.positive_to_negative==shift_from_b and pair.actor.negative_opinion_delta==-2 and pair.other.negative_opinion_delta==-2, "The newer Pride sets both directional shifts while compatible opinion modifiers still apply")
 	check(solo.actor.positive_to_negative==-20 and solo.other.positive_to_negative==35 and not solo.actor.has("negative_opinion_delta"), "Each direction gets only the applicable single-hero rules")
 	for value in range(-100,101):
 		var base := SocialService.reaction_probabilities(value)

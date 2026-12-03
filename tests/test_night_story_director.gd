@@ -72,15 +72,15 @@ func capacity_and_attempts() -> void:
 	var result: Dictionary = f.director.process_night()
 	var active: Array = f.director.active_stories()
 	check(active.size() == 5 and result.started.size() == 5 and result.attempts.size() == 5, "Five slots maximum, stop retrying a slot after success")
-	var actors: Array = []
+	var casts: Array = []
 	var ids: Array = []
 	for story in active:
 		check(story.roles.size() == 2 and story.start_day == 1 and story.duration_days == 3, "Every story stores its cast and absolute start day")
 		check(story.instance_id not in ids, "Runtime instance IDs are unique")
 		ids.append(story.instance_id)
-		for identity in story.roles.values():
-			check(identity.instance not in actors, "One resident cannot occupy two roles or stories")
-			actors.append(identity.instance)
+		var cast: Array = [story.roles.actor.instance, story.roles.other.instance]
+		check(cast[0] != cast[1] and cast not in casts, "Roles have distinct residents and ordered casts cannot repeat")
+		casts.append(cast)
 	next_night(f)
 	check(f.director.process_night().attempts.is_empty() and f.director.active_stories().size() == 5, "A full director does not attempt more starts")
 	f.clock.free()
@@ -156,7 +156,7 @@ func weighted_definitions() -> void:
 		director.configure([rare, common])
 		director.rng.seed = value
 		var result: Dictionary = director.process_night()
-		check(result.started.size() == 1 and result.started[0].definition_id == expected, "One ticket per feasible definition, with exact author weights, regardless of cast count")
+		check(not result.started.is_empty() and result.started[0].definition_id == expected, "One ticket per feasible definition, with exact author weights, regardless of cast count")
 		if expected == "many_casts": companions[director.active_stories()[0].roles.other.id] = true
 		counts[int(expected == "many_casts")] += 1
 		samples += 1
@@ -237,7 +237,8 @@ func continuations() -> void:
 		branch_follow.weight = 0 # Continuation-only; never an ordinary start ticket.
 		branch_follow.events = ["test.follow"]
 		branch_fixture.people[0].add_trait(Trait.GLUTTON)
-		branch_fixture.people[1].add_trait(Trait.GLUTTON)
+		branch_first.start_conditions.append(condition("other", "traits", "has", "SOCIABLE"))
+		branch_fixture.people[1].add_trait(Trait.SOCIABLE)
 		branch_fixture.director.configure([branch_first, branch_follow])
 		branch_fixture.director.process_night()
 		var old: Dictionary = branch_fixture.director.active_stories()[0]
