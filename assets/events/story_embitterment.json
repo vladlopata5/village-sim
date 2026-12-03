@@ -1,23 +1,10 @@
 [
   {
     "id": "embitterment.kindness_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -25,7 +12,9 @@
         "amount": -2
       }
     ],
-    "outside_story": "other"
+    "outside_story": "other",
+    "shared": "kindness",
+    "perspective": "actor"
   },
   {
     "id": "embitterment.pleasant_actor",
@@ -85,23 +74,10 @@
   },
   {
     "id": "embitterment.kindness_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -109,7 +85,9 @@
         "amount": -2
       }
     ],
-    "outside_story": "actor"
+    "outside_story": "actor",
+    "shared": "kindness",
+    "perspective": "other"
   },
   {
     "id": "embitterment.pleasant_other",
@@ -169,46 +147,32 @@
   },
   {
     "id": "embitterment.reconsider",
-    "trigger": "leisure.completed",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.mood",
-        "op": "gte",
-        "value": 70
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "resentment",
         "amount": -1
       }
-    ]
+    ],
+    "shared": "reconsideration"
   },
   {
     "id": "embitterment.self_pity",
-    "trigger": "leisure.completed",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.mood",
-        "op": "lte",
-        "value": 30
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "resentment",
         "amount": 1
       }
-    ]
+    ],
+    "shared": "self_pity"
   }
 ]

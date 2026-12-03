@@ -58,14 +58,10 @@ const EVENT_NAMES := {
 	"social.conversation_misunderstood_other":"Недопонимание",
 	"social.conversation_unpleasant":"Неприятный разговор",
 	"personal.skill_progress_advanced":"Повышение навыка",
-	"embitterment.kindness_actor":"Неожиданная доброта",
-	"embitterment.kindness_other":"Неожиданная доброта",
 	"embitterment.pleasant_actor":"Приятное общение",
 	"embitterment.pleasant_other":"Приятное общение",
 	"embitterment.blame_actor":"Взаимные обвинения",
 	"embitterment.blame_other":"Взаимные обвинения",
-	"embitterment.reconsider":"Переосмысление",
-	"embitterment.self_pity":"Жалость к себе",
 	"redemption.reconciliation_actor":"Искреннее примирение",
 	"redemption.reconciliation_other":"Искреннее примирение",
 	"redemption.amends_actor":"Попытка загладить вину",
@@ -82,14 +78,10 @@ const EVENT_NAMES := {
 	"fall.blame_other":"Взаимные обвинения",
 	"fall.honesty_actor":"Откровенный разговор",
 	"fall.honesty_other":"Откровенный разговор",
-	"fall.community_actor":"Поддержка окружающих",
-	"fall.community_other":"Поддержка окружающих",
 	"fall.condemnation_actor":"Осуждение окружающих",
 	"fall.condemnation_other":"Осуждение окружающих",
 	"fall.alienation_actor":"Нарастающее отчуждение",
 	"fall.alienation_other":"Нарастающее отчуждение",
-	"fall.reconsider":"Переосмысление",
-	"fall.self_pity":"Жалость к себе",
 	"fall.work":"Уход в работу",
 	"pride.boasting_actor":"Хвастовство",
 	"pride.boasting_other":"Хвастовство",
@@ -112,7 +104,7 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление","loneliness":"Одиночество"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
@@ -304,7 +296,7 @@ func format_context(context: Dictionary) -> String:
 		var name: Variant=person.get("name")
 		names.append(name if Data.text(name) else person.id)
 	if names.is_empty(): return ""
-	var parts: PackedStringArray = ["Реплика для чата", EVENT_NAMES.get(context.definition_id,context.definition_id), ", ".join(names)]
+	var parts: PackedStringArray = ["Реплика для чата", context.get("event_title", EVENT_NAMES.get(context.definition_id,context.definition_id)), ", ".join(names)]
 	var result: Dictionary = context.context
 	if Data.text(result.get("interaction")): parts.append("Рабочие вопросы" if result.interaction=="WORK_QUESTIONS" else result.interaction)
 	if result.get("reaction_1") in REACTIONS and result.get("reaction_2") in REACTIONS:
@@ -434,7 +426,7 @@ func _current_resident(identity: Dictionary, registry: RefCounted) -> RefCounted
 func _discussion(context: Dictionary) -> Dictionary:
 	var details: Dictionary = context.get("context", {})
 	var definition: String = context.get("definition_id", "Сообщение")
-	var topic: String = EVENT_NAMES.get(definition, definition)
+	var topic: String = context.get("event_title", EVENT_NAMES.get(definition, definition))
 	if context.get("source") == "thought": topic = "Повседневная мысль"
 	var professions: Array = []
 	var skill := -1

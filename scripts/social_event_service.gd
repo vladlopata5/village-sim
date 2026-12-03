@@ -57,13 +57,16 @@ static func reaction(value: float, roll: float, positive_to_negative: float = 0.
 	if roll < chances[0]: return Event.Reaction.NEGATIVE
 	if roll >= 100.0 - chances[2]: return Event.Reaction.POSITIVE
 	return Event.Reaction.NEUTRAL
-static func delta(value: Event.Reaction, negative_delta: int = Balance.SOCIAL_EVENT_NEGATIVE_DELTA) -> int:
+static func delta(value: Event.Reaction, negative_delta: int = Balance.SOCIAL_EVENT_NEGATIVE_DELTA, positive_delta: int = Balance.SOCIAL_EVENT_POSITIVE_DELTA) -> int:
 	match value:
 		Event.Reaction.NEGATIVE: return negative_delta
-		Event.Reaction.POSITIVE: return Balance.SOCIAL_EVENT_POSITIVE_DELTA
+		Event.Reaction.POSITIVE: return positive_delta
 		_: return Balance.SOCIAL_EVENT_NEUTRAL_DELTA
 static func _use_opinion_traits(modifier: Dictionary, outcome: Event.Reaction) -> bool:
-	return not modifier.get("fixed_opinion", false) and (outcome != Event.Reaction.NEGATIVE or not modifier.has("negative_opinion_delta"))
+	if modifier.get("fixed_opinion", false): return false
+	if outcome == Event.Reaction.NEGATIVE: return not modifier.has("negative_opinion_delta")
+	if outcome == Event.Reaction.POSITIVE: return not modifier.has("positive_opinion_delta")
+	return true
 
 func presence(runtime: Node) -> Dictionary:
 	if runtime.data.activity == Activity.Type.EATING and not runtime.needs.meal_location_id().is_empty():
@@ -141,8 +144,10 @@ func resolve(a: RefCounted, b: RefCounted, context: Event.Context, tags_a: Array
 	result.roll_2 = rng.randf_range(0.0, 100.0)
 	result.reaction_1 = reaction(result.attitude_1_to_2, result.roll_1, shift_actor)
 	result.reaction_2 = reaction(result.attitude_2_to_1, result.roll_2, shift_other)
-	result.opinion_delta_1 = delta(result.reaction_1, int(actor.get("negative_opinion_delta", Balance.SOCIAL_EVENT_NEGATIVE_DELTA)))
-	result.opinion_delta_2 = delta(result.reaction_2, int(other.get("negative_opinion_delta", Balance.SOCIAL_EVENT_NEGATIVE_DELTA)))
+	result.opinion_delta_1 = delta(result.reaction_1, int(actor.get("negative_opinion_delta", Balance.SOCIAL_EVENT_NEGATIVE_DELTA)),
+		int(actor.get("positive_opinion_delta", Balance.SOCIAL_EVENT_POSITIVE_DELTA)))
+	result.opinion_delta_2 = delta(result.reaction_2, int(other.get("negative_opinion_delta", Balance.SOCIAL_EVENT_NEGATIVE_DELTA)),
+		int(other.get("positive_opinion_delta", Balance.SOCIAL_EVENT_POSITIVE_DELTA)))
 	if result.cancelled or not _active_pair(a, b):
 		_finish_resolution(result)
 		return null

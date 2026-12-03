@@ -113,23 +113,10 @@
   },
   {
     "id": "fall.community_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -137,7 +124,9 @@
         "amount": 1
       }
     ],
-    "outside_story": "other"
+    "outside_story": "other",
+    "shared": "community_support",
+    "perspective": "actor"
   },
   {
     "id": "fall.condemnation_actor",
@@ -309,23 +298,10 @@
   },
   {
     "id": "fall.community_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -333,7 +309,9 @@
         "amount": 1
       }
     ],
-    "outside_story": "actor"
+    "outside_story": "actor",
+    "shared": "community_support",
+    "perspective": "other"
   },
   {
     "id": "fall.condemnation_other",
@@ -393,47 +371,33 @@
   },
   {
     "id": "fall.reconsider",
-    "trigger": "leisure.completed",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.mood",
-        "op": "gte",
-        "value": 70
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": 1
       }
-    ]
+    ],
+    "shared": "reconsideration"
   },
   {
     "id": "fall.self_pity",
-    "trigger": "leisure.completed",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.mood",
-        "op": "lte",
-        "value": 30
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": -1
       }
-    ]
+    ],
+    "shared": "self_pity"
   },
   {
     "id": "fall.work",

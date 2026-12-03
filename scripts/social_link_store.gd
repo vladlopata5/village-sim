@@ -119,10 +119,10 @@ func _commit_transition(prepared: Dictionary, minute: int, contact_before: Varia
 	if not _can_transition(link, level, minute, special): return false
 	if not _within_limits(first, second, link.link_level, level, allow_soft_limit_override): return false
 	_sequence += 1
-	_pairs[_pair_key(first_id, second_id)] = {
-		"link_level": level,
-		"revision": _sequence,
-	}
+	var updated := {"link_level": level, "revision": _sequence}
+	if level > 0:
+		updated["positive_since_revision"] = link.get("positive_since_revision", _sequence)
+	_pairs[_pair_key(first_id, second_id)] = updated
 	if not _neighbors.has(first_id): _neighbors[first_id] = {}
 	if not _neighbors.has(second_id): _neighbors[second_id] = {}
 	_neighbors[first_id][second_id] = true
@@ -178,6 +178,20 @@ func has_positive_link(resident: RefCounted) -> bool:
 	for other in _neighbors.get(resident.id, {}):
 		if get_level(resident, resident_for(other)) > 0: return true
 	return false
+
+func first_positive_link_since(resident: RefCounted, revision: int, is_active: Callable) -> RefCounted:
+	if resident == null or resident_for(resident.id) != resident: return null
+	var earliest := _sequence + 1
+	var friend: RefCounted = null
+	for id in _neighbors.get(resident.id, {}):
+		var pair: Dictionary = _pairs[_pair_key(resident.id, id)]
+		var formed: int = pair.get("positive_since_revision", 0)
+		if formed <= revision or formed >= earliest: continue
+		var candidate := resident_for(id)
+		if not is_active.call(candidate): continue
+		earliest = formed
+		friend = candidate
+	return friend
 
 func counts_for(resident: RefCounted) -> Dictionary:
 	if resident == null or resident_for(resident.id) != resident: return {}

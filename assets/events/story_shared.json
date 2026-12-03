@@ -1,0 +1,53 @@
+[
+  {
+    "id": "kindness",
+    "title": "Неожиданная доброта",
+    "trigger": "social.resolved",
+    "reactions": [
+      "NEGATIVE",
+      "POSITIVE"
+    ]
+  },
+  {
+    "id": "community_support",
+    "title": "Поддержка окружающих",
+    "trigger": "social.resolved",
+    "reactions": [
+      "POSITIVE",
+      "POSITIVE"
+    ]
+  },
+  {
+    "id": "rejected_connection",
+    "title": "Отвергнутая попытка сближения",
+    "trigger": "social.resolved",
+    "reactions": [
+      "POSITIVE",
+      "NEGATIVE"
+    ]
+  },
+  {
+    "id": "self_pity",
+    "title": "Жалость к себе",
+    "trigger": "leisure.completed",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "lte",
+        "value": 30
+      }
+    ]
+  },
+  {
+    "id": "reconsideration",
+    "title": "Переосмысление",
+    "trigger": "leisure.completed",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ]
+  }
+]

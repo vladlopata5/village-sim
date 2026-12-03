@@ -7,12 +7,20 @@ const Clock = preload("res://scripts/game_time.gd")
 var _index: Dictionary = {}
 var _revision := 0
 
-func configure(definitions: Array) -> bool:
-	if not Data.json_value(definitions): return false
+func configure(definitions: Array, shared_definitions: Array = []) -> bool:
+	if not Data.json_value(definitions) or not Data.json_value(shared_definitions): return false
+	var shared: Dictionary = {}
+	for definition in shared_definitions:
+		if not _valid_shared_definition(definition) or shared.has(definition.id): return false
+		shared[definition.id] = definition
 	var prepared: Dictionary = {}
 	for value in definitions:
 		if not value is Dictionary: return false
 		var event: Dictionary = value.duplicate(true)
+		if event.has("shared"):
+			if not _expand_shared(event, shared): return false
+		elif event.has("perspective"):
+			return false
 		var roles: Variant = event.get("story_roles", {})
 		var pair: Variant = event.get("story_pair", [])
 		var professional_raise: Variant = event.get("professional_skill_raised", false)
@@ -31,6 +39,41 @@ func configure(definitions: Array) -> bool:
 		prepared[event.id] = {"event": event, "roles": roles.duplicate(true), "pair": pair.duplicate(), "professional_raise": professional_raise, "positive_link": positive_link, "outsider": outsider}
 	_index = prepared
 	_revision += 1
+	return true
+
+static func _valid_shared_definition(definition: Variant) -> bool:
+	if not definition is Dictionary or not Data.only_keys(definition, ["id", "title", "trigger", "conditions", "reactions"]): return false
+	if not Data.text(definition.get("title")): return false
+	var base: Dictionary = definition.duplicate(true)
+	if base.has("reactions"):
+		var reactions: Variant = base.reactions
+		if base.get("trigger") != "social.resolved" or not reactions is Array or reactions.size() != 2: return false
+		for reaction in reactions:
+			if reaction not in ["POSITIVE", "NEUTRAL", "NEGATIVE"]: return false
+		base.erase("reactions")
+	return Processor.valid_definition(base)
+
+static func _expand_shared(event: Dictionary, shared: Dictionary) -> bool:
+	var reference: Variant = event.shared
+	if not Data.text(reference) or not shared.has(reference) or event.has("trigger") or event.has("title"): return false
+	var extra: Variant = event.get("conditions", [])
+	if not extra is Array: return false
+	var common: Dictionary = shared[reference]
+	var conditions: Array = common.get("conditions", []).duplicate(true)
+	if common.has("reactions"):
+		var perspective: Variant = event.get("perspective")
+		if perspective not in ["actor", "other"]: return false
+		var first := 0 if perspective == "actor" else 1
+		conditions.append({"field": "context.reaction_1", "op": "eq", "value": common.reactions[first]})
+		conditions.append({"field": "context.reaction_2", "op": "eq", "value": common.reactions[1 - first]})
+	elif event.has("perspective"):
+		return false
+	conditions.append_array(extra)
+	event["conditions"] = conditions
+	event["trigger"] = common.trigger
+	event["title"] = common.title
+	event.erase("shared")
+	event.erase("perspective")
 	return true
 
 func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictionary:

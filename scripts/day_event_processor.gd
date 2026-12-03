@@ -68,8 +68,9 @@ func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
 	return result
 
 static func valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects"]):return false
+	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","title"]):return false
 	if not Data.text(value.get("id")) or not Data.text(value.get("trigger")) or not Data.number(value.get("weight",1)) or value.get("weight",1)<0:return false
+	if value.has("title") and not Data.text(value.title): return false
 	if not value.get("conditions",[]) is Array or not value.get("effects",[]) is Array:return false
 	for condition in value.get("conditions",[]):
 		if not condition is Dictionary or not Data.only_keys(condition,["role","field","op","value"]):return false
@@ -160,6 +161,7 @@ func _event_context(fact: Result,snapshot: Dictionary,definition: Dictionary,sou
 				identity["name"]=person.resident_name
 				people.append(identity)
 	var context: Dictionary={"event_id":token,"definition_id":definition.id,"source":source,"result_type":snapshot.type,"result_id":snapshot.id,"minute":snapshot.minute,"execution_minute":minute,"participants":people,"context":snapshot.context.duplicate(true) if Facts.plain(snapshot.context) else {},"story":story}
+	if definition.has("title"): context["event_title"] = definition.title
 	Result._freeze(context) # Reuse the receipt's recursive JSON protection, not a second context system.
 	return context
 

@@ -1,0 +1,31 @@
+[
+  {
+    "id": "loneliness",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "requires_no_positive_link": true,
+    "solo_contact_modifiers": {
+      "hero_positive_shift": 20,
+      "hero_positive_opinion_delta": 2
+    },
+    "events": [
+      "loneliness.kindness_actor",
+      "loneliness.community_actor",
+      "loneliness.rejected_actor",
+      "loneliness.kindness_other",
+      "loneliness.community_other",
+      "loneliness.rejected_other",
+      "loneliness.self_pity",
+      "loneliness.reconsider"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

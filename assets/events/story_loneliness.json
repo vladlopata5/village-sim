@@ -1,0 +1,216 @@
+[
+  {
+    "id": "loneliness.kindness_actor",
+    "shared": "kindness",
+    "story_roles": {
+      "actor": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_kindness",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Неожиданная доброта"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "loneliness.community_actor",
+    "shared": "community_support",
+    "story_roles": {
+      "actor": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "loneliness.rejected_actor",
+    "shared": "rejected_connection",
+    "story_roles": {
+      "actor": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_rejected",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Отвергнутая попытка сближения"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "loneliness.kindness_other",
+    "shared": "kindness",
+    "story_roles": {
+      "other": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_kindness",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Неожиданная доброта"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "loneliness.community_other",
+    "shared": "community_support",
+    "story_roles": {
+      "other": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "loneliness.rejected_other",
+    "shared": "rejected_connection",
+    "story_roles": {
+      "other": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_rejected",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Отвергнутая попытка сближения"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "loneliness.self_pity",
+    "shared": "self_pity",
+    "story_roles": {
+      "actor": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_self_pity",
+        "tags": [
+          "social",
+          "negative"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Жалость к себе"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "loneliness.reconsider",
+    "shared": "reconsideration",
+    "story_roles": {
+      "actor": "hero"
+    },
+    "weight": 1,
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "story.hero",
+        "definition": "loneliness_reconsider",
+        "tags": [
+          "social",
+          "positive"
+        ],
+        "duration_minutes": 120,
+        "context": {
+          "display_name": "Переосмысление"
+        },
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ]
+  }
+]

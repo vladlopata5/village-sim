@@ -166,7 +166,11 @@ func setup_pride(world: Node, both: bool = false, with_quarrel: bool = false) ->
 	var ids := ["pride", "fall", "redemption", "embitterment"]
 	if with_quarrel: ids.append("quarrel")
 	for id in ids:
-		definitions.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/%s.json" % id)))
+		var entries: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/%s.json" % id))
+		if id == "quarrel":
+			entries[0].continuations = entries[0].continuations.filter(
+				func(option): return not option.get("lost_last_positive_link", false))
+		definitions.append_array(entries)
 	check(world.story_director.configure(definitions), "Load the unchanged arc definitions for this fixture")
 	var a: RefCounted = world.residents[0]
 	var b: RefCounted = world.residents[1]

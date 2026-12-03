@@ -28,6 +28,7 @@ func test_definition() -> Dictionary:
 
 func empty_catalog_and_calendar() -> void:
 	var world := prepare_main()
+	check(world.story_director.configure([]), "This calendar fixture uses an explicitly empty catalog")
 	var lines := trace_director(world)
 	check(world.story_director.get_script() == Night and world.story_director.active_stories().is_empty(), "The real scene creates its one empty director")
 	check(not world.game_logger.debug_enabled, "Night diagnostics are disabled by the existing default debug flag")
@@ -131,8 +132,9 @@ func start_inside_night() -> void:
 	root.add_child(world)
 	world.game_time.set_process(false)
 	check(processed(lines).size() == 1 and "night=1" in processed(lines)[0], "A scene initialized at 01:00 processes the current night once")
+	var stories: Array = world.story_director.active_stories()
 	world.game_time.phase_changed.emit("Ночь")
-	check(processed(lines).size() == 1 and world.story_director.active_stories().is_empty(), "A repeated night signal after startup is still harmless")
+	check(processed(lines).size() == 1 and world.story_director.active_stories() == stories, "A repeated night signal after startup is still harmless")
 	world.game_logger.debug_enabled = false
 	var count: int = lines.size()
 	world.game_time.phase_changed.emit("Ночь")

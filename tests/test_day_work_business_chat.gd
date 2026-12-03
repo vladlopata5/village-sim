@@ -32,8 +32,16 @@ func contact(world: Node, context: int, reactions: Array) -> RefCounted:
 	world.social_events.rng.neutral_participants = [a, b]
 	return world.social_events.resolve(a, b, context)
 
-func prepare_main() -> Node:
+func prepare_main(with_loneliness: bool = false) -> Node:
 	var world := live_scene()
+	if not with_loneliness:
+		# Keep the original casts in tests for mechanics outside the new storyline.
+		var definitions: Array = world.story_director._definitions.values().duplicate(true)
+		definitions = definitions.filter(func(definition): return definition.id != "loneliness")
+		for definition in definitions:
+			definition.continuations = definition.get("continuations", []).filter(
+				func(option): return not option.get("lost_last_positive_link", false))
+		check(world.story_director.configure(definitions), "Legacy story fixtures isolate the original catalog")
 	world.social_events.enabled = true
 	world.social_events.rng = SocialRng.new()
 	world.chat_controller.setup(world.social_feed) # Deterministic manual chat clock.
