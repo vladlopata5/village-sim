@@ -49,5 +49,23 @@
         "value": 70
       }
     ]
+  },
+  {
+    "id": "pleasant_exchange",
+    "title": "Приятное общение",
+    "trigger": "social.resolved",
+    "reactions": [
+      "POSITIVE",
+      "POSITIVE"
+    ]
+  },
+  {
+    "id": "mutual_blame",
+    "title": "Взаимные обвинения",
+    "trigger": "social.resolved",
+    "reactions": [
+      "NEGATIVE",
+      "NEGATIVE"
+    ]
   }
 ]

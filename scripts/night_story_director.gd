@@ -56,6 +56,7 @@ func configure(definitions: Array) -> bool:
 			if continuation.get("lost_last_positive_link", false):
 				var target: Dictionary = prepared[continuation.story]
 				if target.roles.size() != 1 or not target.get("requires_no_positive_link", false): return false
+			if continuation.get("new_friend_pair", false) and prepared[continuation.story].get("pair_rule") != "acquaintance_link": return false
 	_definitions = prepared
 	_trigger_definitions = prepared.values().filter(func(definition): return definition.get("start_trigger") == "skill.raised" and definition.weight > 0)
 	_pending_triggers.clear()
@@ -214,8 +215,9 @@ func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
 		if definition.has("contact_modifiers") and _matches_pair(story, first, second):
 			actor.merge(definition.contact_modifiers)
 			other.merge(definition.contact_modifiers)
-			actor["fixed_opinion"] = true
-			other["fixed_opinion"] = true
+			if definition.contact_modifiers.has("negative_opinion_delta"):
+				actor["fixed_opinion"] = true
+				other["fixed_opinion"] = true
 		if definition.has("hero_contact_modifiers") and _matches_pair(story, first, second):
 			var hero := {"positive_to_negative": -float(definition.hero_contact_modifiers.positive_shift)}
 			var direction := actor if story.roles.hero.instance == first.get_instance_id() else other
@@ -350,7 +352,7 @@ func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, 
 		var casts := _continuation_casts(story, next, continuation, reasons, people, registry)
 		if not casts.is_empty():
 			var option := {"option_weight": float(continuation.weight), "definition": next, "casts": casts}
-			if continuation.get("lost_last_positive_link", false):
+			if continuation.get("lost_last_positive_link", false) or continuation.get("new_friend_pair", false):
 				guaranteed = option
 				break
 			options.append(option)
@@ -367,6 +369,13 @@ func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, 
 	_start(selected.definition, cast, registry, night, outcome, "continuation", story.definition_id)
 
 func _continuation_casts(story: Dictionary, next: Dictionary, continuation: Dictionary, reasons: Array, people: Array, registry: RefCounted) -> Array:
+	if continuation.get("new_friend_pair", false):
+		if "positive_link_formed" not in reasons: return []
+		var cast := {
+			next.roles[0]: _person(story.roles.hero, registry),
+			next.roles[1]: _person(story.state.get("new_friend", {}), registry),
+		}
+		return [cast] if _can_assign(next, people, cast, registry) else []
 	var raised_rival: bool = continuation.get("raised_rival", false)
 	var lost_last_link: bool = continuation.get("lost_last_positive_link", false)
 	if raised_rival or lost_last_link:
@@ -442,11 +451,17 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 			if participant == null: continue
 			if participant.profession != story.state.profession: reasons.append("profession_changed:" + role)
 			if participant.get_skill_rank(skill as Skill.Type) > story.state["rank_" + role]: reasons.append("professional_rank_raised:" + role)
-	if definition.get("pair_rule") == "positive_link":
+	var pair_rule: String = definition.get("pair_rule", "")
+	if pair_rule in ["positive_link", "acquaintance_link"]:
 		var first := _person(story.roles[definition.roles[0]], registry)
 		var second := _person(story.roles[definition.roles[1]], registry)
-		if first != null and second != null and registry.social_links.get_level(first, second) < story.state.initial_link_level:
-			reasons.append("link_level_lowered")
+		if first != null and second != null:
+			var level: int = registry.social_links.get_level(first, second)
+			if pair_rule == "positive_link":
+				if level < story.state.initial_link_level: reasons.append("link_level_lowered")
+			elif level >= 2: reasons.append("new_friendship")
+			elif level <= 0: reasons.append("disappointment")
+			elif "duration" in reasons: reasons.append("stayed_acquaintances")
 	if definition.get("pair_rule") == "mentor_student":
 		var mentor := _person(story.roles.mentor, registry)
 		var student := _person(story.roles.student, registry)
@@ -521,7 +536,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		if not _pair_fits(first, second, definition.pair_rule, registry): return false
 		if definition.pair_rule == "positive_link":
 			state["initial_link_level"] = registry.social_links.get_level(first, second)
-		else:
+		elif definition.pair_rule in ["same_profession_rank", "mentor_student"]:
 			var skill: int = Profession.professional_skill(first.profession)
 			state["profession"] = first.profession
 			state["professional_skill"] = Skill.Type.keys()[skill].to_lower()
@@ -643,6 +658,7 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 func _pair_fits(first: RefCounted, second: RefCounted, rule: String, registry: RefCounted) -> bool:
 	if first == second: return false
 	if rule == "positive_link": return registry.social_links.get_level(first, second) > 0
+	if rule == "acquaintance_link": return registry.social_links.get_level(first, second) == 1
 	if first.profession != second.profession: return false
 	var skill: int = Profession.professional_skill(first.profession)
 	if skill < 0: return false
@@ -700,7 +716,7 @@ static func _valid_definition(value: Variant) -> bool:
 		if not role.is_valid_identifier(): return false
 	if not value.get("symmetric_roles", false) is bool: return false
 	if not value.get("state", {}) is Dictionary: return false
-	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link"] or value.roles.size() != 2): return false
+	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link","acquaintance_link"] or value.roles.size() != 2): return false
 	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false
 	if value.has("conversation_weight") and (value.roles.size()!=2 or not Data.number(value.conversation_weight) or value.conversation_weight<=0): return false
 	if not value.get("requires_positive_link", false) is bool or not value.get("requires_no_positive_link", false) is bool or not value.get("continuation_only", false) is bool: return false
@@ -734,13 +750,15 @@ static func _valid_definition(value: Variant) -> bool:
 		var modifiers: Variant = value.contact_modifiers
 		if value.roles.size() != 2 or not modifiers is Dictionary or not Data.only_keys(modifiers, ["positive_to_negative", "negative_opinion_delta"]): return false
 		var shift: Variant = modifiers.get("positive_to_negative")
-		var delta: Variant = modifiers.get("negative_opinion_delta")
-		if not Data.number(shift) or shift < 0 or shift > 70 or not Data.integer(delta) or delta < -100 or delta >= 0: return false
+		if not Data.number(shift) or absf(shift) > 70: return false
+		if modifiers.has("negative_opinion_delta"):
+			var delta: Variant = modifiers.negative_opinion_delta
+			if not Data.integer(delta) or delta < -100 or delta >= 0: return false
 	if not value.get("finish_on_pair_change", false) is bool: return false
 	if value.get("finish_on_pair_change", false) and value.get("pair_rule") != "same_profession_rank": return false
 	if value.get("pair_rule") == "positive_link":
 		if value.get("state", {}).has("initial_link_level") or value.get("state", {}).size() >= 32: return false
-	elif value.has("pair_rule"):
+	elif value.get("pair_rule") in ["same_profession_rank", "mentor_student"]:
 		if value.get("state", {}).size() > 28: return false
 		for key in ["profession", "professional_skill", "rank_" + value.roles[0], "rank_" + value.roles[1]]:
 			if value.get("state", {}).has(key): return false
@@ -763,12 +781,17 @@ static func _valid_definition(value: Variant) -> bool:
 	if not value.get("continuations") is Array: return false
 	var seen: Dictionary = {}
 	var has_lost_link_followup := false
+	var has_new_friend_followup := false
 	for continuation in value.continuations:
-		if not continuation is Dictionary or not Data.only_keys(continuation, ["story", "weight", "same_pair_after_rank_raise", "raised_rival", "lost_last_positive_link"]): return false
+		if not continuation is Dictionary or not Data.only_keys(continuation, ["story", "weight", "same_pair_after_rank_raise", "raised_rival", "lost_last_positive_link", "new_friend_pair"]): return false
 		if not continuation.get("same_pair_after_rank_raise", false) is bool or not continuation.get("raised_rival", false) is bool: return false
 		if continuation.get("raised_rival", false) and (continuation.get("same_pair_after_rank_raise", false) or continuation.get("story", "") == "" or not value.get("finish_on_pair_change", false)): return false
 		if not continuation.get("story") is String or not Data.number(continuation.get("weight")) or continuation.weight < 0 or seen.has(continuation.story): return false
 		if not continuation.get("lost_last_positive_link", false) is bool: return false
+		if not continuation.get("new_friend_pair", false) is bool: return false
+		if continuation.get("new_friend_pair", false):
+			if has_new_friend_followup or value.id != "loneliness" or continuation.story.is_empty() or continuation.weight <= 0: return false
+			has_new_friend_followup = true
 		if continuation.get("lost_last_positive_link", false):
 			if has_lost_link_followup or value.get("pair_rule") != "positive_link" or continuation.story.is_empty() or continuation.weight <= 0: return false
 			if continuation.get("same_pair_after_rank_raise", false) or continuation.get("raised_rival", false): return false

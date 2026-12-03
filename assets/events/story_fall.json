@@ -1,31 +1,21 @@
 [
   {
     "id": "fall.support_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero",
       "other": "friend"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": 2
       }
-    ]
+    ],
+    "shared": "kindness",
+    "perspective": "actor",
+    "title": "Неожиданная поддержка"
   },
   {
     "id": "fall.rejected_actor",
@@ -57,31 +47,20 @@
   },
   {
     "id": "fall.blame_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero",
       "other": "friend"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": -2
       }
-    ]
+    ],
+    "shared": "mutual_blame",
+    "perspective": "actor"
   },
   {
     "id": "fall.honesty_actor",
@@ -186,31 +165,21 @@
   },
   {
     "id": "fall.support_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero",
       "actor": "friend"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": 2
       }
-    ]
+    ],
+    "shared": "kindness",
+    "perspective": "other",
+    "title": "Неожиданная поддержка"
   },
   {
     "id": "fall.rejected_other",
@@ -242,31 +211,20 @@
   },
   {
     "id": "fall.blame_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero",
       "actor": "friend"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
         "field": "responsibility",
         "amount": -2
       }
-    ]
+    ],
+    "shared": "mutual_blame",
+    "perspective": "other"
   },
   {
     "id": "fall.honesty_other",

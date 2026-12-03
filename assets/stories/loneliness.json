@@ -25,6 +25,11 @@
       {
         "story": "",
         "weight": 1
+      },
+      {
+        "story": "rapprochement",
+        "weight": 1,
+        "new_friend_pair": true
       }
     ]
   }

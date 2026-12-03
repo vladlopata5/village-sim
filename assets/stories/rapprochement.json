@@ -1,0 +1,29 @@
+[
+  {
+    "id": "rapprochement",
+    "roles": [
+      "first",
+      "second"
+    ],
+    "symmetric_roles": true,
+    "pair_rule": "acquaintance_link",
+    "weight": 1,
+    "max_days": 15,
+    "conversation_weight": 3,
+    "contact_modifiers": {
+      "positive_to_negative": -20
+    },
+    "events": [
+      "rapprochement.pleasant",
+      "rapprochement.kindness_actor",
+      "rapprochement.kindness_other",
+      "rapprochement.blame"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

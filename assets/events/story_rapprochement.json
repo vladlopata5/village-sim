@@ -1,0 +1,68 @@
+[
+  {
+    "id": "rapprochement.pleasant",
+    "shared": "pleasant_exchange",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ]
+  },
+  {
+    "id": "rapprochement.kindness_actor",
+    "shared": "kindness",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "actor"
+      }
+    ]
+  },
+  {
+    "id": "rapprochement.kindness_other",
+    "shared": "kindness",
+    "perspective": "other",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "other"
+      }
+    ]
+  },
+  {
+    "id": "rapprochement.blame",
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  }
+]

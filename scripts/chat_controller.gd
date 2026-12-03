@@ -58,10 +58,6 @@ const EVENT_NAMES := {
 	"social.conversation_misunderstood_other":"Недопонимание",
 	"social.conversation_unpleasant":"Неприятный разговор",
 	"personal.skill_progress_advanced":"Повышение навыка",
-	"embitterment.pleasant_actor":"Приятное общение",
-	"embitterment.pleasant_other":"Приятное общение",
-	"embitterment.blame_actor":"Взаимные обвинения",
-	"embitterment.blame_other":"Взаимные обвинения",
 	"redemption.reconciliation_actor":"Искреннее примирение",
 	"redemption.reconciliation_other":"Искреннее примирение",
 	"redemption.amends_actor":"Попытка загладить вину",
@@ -70,12 +66,8 @@ const EVENT_NAMES := {
 	"redemption.rejected_other":"Отвергнутые извинения",
 	"redemption.grudges_actor":"Возвращение старых обид",
 	"redemption.grudges_other":"Возвращение старых обид",
-	"fall.support_actor":"Неожиданная поддержка",
-	"fall.support_other":"Неожиданная поддержка",
 	"fall.rejected_actor":"Отвергнутое примирение",
 	"fall.rejected_other":"Отвергнутое примирение",
-	"fall.blame_actor":"Взаимные обвинения",
-	"fall.blame_other":"Взаимные обвинения",
 	"fall.honesty_actor":"Откровенный разговор",
 	"fall.honesty_other":"Откровенный разговор",
 	"fall.condemnation_actor":"Осуждение окружающих",
@@ -104,7 +96,7 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление","loneliness":"Одиночество"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление","loneliness":"Одиночество","rapprochement":"Сближение"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]

@@ -55,7 +55,7 @@ static func _valid_shared_definition(definition: Variant) -> bool:
 
 static func _expand_shared(event: Dictionary, shared: Dictionary) -> bool:
 	var reference: Variant = event.shared
-	if not Data.text(reference) or not shared.has(reference) or event.has("trigger") or event.has("title"): return false
+	if not Data.text(reference) or not shared.has(reference) or event.has("trigger"): return false
 	var extra: Variant = event.get("conditions", [])
 	if not extra is Array: return false
 	var common: Dictionary = shared[reference]
@@ -71,7 +71,7 @@ static func _expand_shared(event: Dictionary, shared: Dictionary) -> bool:
 	conditions.append_array(extra)
 	event["conditions"] = conditions
 	event["trigger"] = common.trigger
-	event["title"] = common.title
+	if not event.has("title"): event["title"] = common.title
 	event.erase("shared")
 	event.erase("perspective")
 	return true

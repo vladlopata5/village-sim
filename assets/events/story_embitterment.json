@@ -18,23 +18,10 @@
   },
   {
     "id": "embitterment.pleasant_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -42,27 +29,16 @@
         "amount": -1
       }
     ],
-    "outside_story": "other"
+    "outside_story": "other",
+    "shared": "pleasant_exchange",
+    "perspective": "actor"
   },
   {
     "id": "embitterment.blame_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -70,7 +46,9 @@
         "amount": 1
       }
     ],
-    "outside_story": "other"
+    "outside_story": "other",
+    "shared": "mutual_blame",
+    "perspective": "actor"
   },
   {
     "id": "embitterment.kindness_other",
@@ -91,23 +69,10 @@
   },
   {
     "id": "embitterment.pleasant_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -115,27 +80,16 @@
         "amount": -1
       }
     ],
-    "outside_story": "actor"
+    "outside_story": "actor",
+    "shared": "pleasant_exchange",
+    "perspective": "other"
   },
   {
     "id": "embitterment.blame_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -143,7 +97,9 @@
         "amount": 1
       }
     ],
-    "outside_story": "actor"
+    "outside_story": "actor",
+    "shared": "mutual_blame",
+    "perspective": "other"
   },
   {
     "id": "embitterment.reconsider",

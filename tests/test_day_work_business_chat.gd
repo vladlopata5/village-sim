@@ -32,16 +32,20 @@ func contact(world: Node, context: int, reactions: Array) -> RefCounted:
 	world.social_events.rng.neutral_participants = [a, b]
 	return world.social_events.resolve(a, b, context)
 
-func prepare_main(with_loneliness: bool = false) -> Node:
+func prepare_main(with_loneliness: bool = false, with_rapprochement: bool = false) -> Node:
 	var world := live_scene()
-	if not with_loneliness:
-		# Keep the original casts in tests for mechanics outside the new storyline.
+	if not with_loneliness or not with_rapprochement:
+		# Keep each older fixture focused on its own casts.
 		var definitions: Array = world.story_director._definitions.values().duplicate(true)
-		definitions = definitions.filter(func(definition): return definition.id != "loneliness")
+		definitions = definitions.filter(func(definition):
+			if definition.id == "loneliness": return with_loneliness
+			if definition.id == "rapprochement": return with_rapprochement
+			return true)
+		var retained: Array = definitions.map(func(definition): return definition.id)
 		for definition in definitions:
 			definition.continuations = definition.get("continuations", []).filter(
-				func(option): return not option.get("lost_last_positive_link", false))
-		check(world.story_director.configure(definitions), "Legacy story fixtures isolate the original catalog")
+				func(option): return option.story.is_empty() or option.story in retained)
+		check(world.story_director.configure(definitions), "The fixture isolates the story catalog for its scenario")
 	world.social_events.enabled = true
 	world.social_events.rng = SocialRng.new()
 	world.chat_controller.setup(world.social_feed) # Deterministic manual chat clock.
