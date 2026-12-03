@@ -6,6 +6,7 @@
       "rival_a",
       "rival_b"
     ],
+    "symmetric_roles": true,
     "pair_rule": "same_profession_rank",
     "finish_on_pair_change": true,
     "max_days": 10,

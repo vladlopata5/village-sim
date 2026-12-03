@@ -518,8 +518,14 @@ func _person(identity: Dictionary, registry: RefCounted) -> RefCounted:
 	return person if _current(person, registry) and person.get_instance_id() == identity.instance else null
 
 func _has_active_cast(definition: Dictionary, cast: Dictionary) -> bool:
+	var members: Dictionary = {}
+	if definition.get("symmetric_roles", false):
+		for person in cast.values(): members[person.get_instance_id()] = true
 	for story in _active:
 		if story.definition_id != definition.id: continue
+		if not members.is_empty():
+			if story.roles.values().all(func(identity): return members.has(identity.instance)): return true
+			continue
 		var same := true
 		for role in definition.roles:
 			if story.roles[role].instance != cast[role].get_instance_id():
@@ -571,13 +577,15 @@ func _has_unused_matching(definition: Dictionary, pools: Dictionary) -> bool:
 				cast[role] = person
 				break
 	if not _has_active_cast(definition, cast): return true
-	# Every different matching must change at least one of these assignments.
-	# Each branch rules out one more active cast before matching again.
+	# A different symmetric cast must include someone outside this matching.
+	# For ordered roles it is enough to change one role's assignment.
+	var symmetric: bool = definition.get("symmetric_roles", false)
 	for role in definition.roles:
 		if pools[role].size() < 2: continue
+		var excluded := assigned if symmetric else {cast[role].get_instance_id(): true}
+		var candidates: Array = pools[role].filter(func(person): return not excluded.has(person.get_instance_id()))
+		if candidates.is_empty(): continue
 		var alternative := pools.duplicate()
-		var candidates: Array = pools[role].duplicate()
-		candidates.erase(cast[role])
 		alternative[role] = candidates
 		if _has_unused_matching(definition, alternative): return true
 	return false
@@ -659,11 +667,12 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
 		if not role.is_valid_identifier(): return false
+	if not value.get("symmetric_roles", false) is bool: return false
 	if not value.get("state", {}) is Dictionary: return false
 	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link"] or value.roles.size() != 2): return false
 	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false

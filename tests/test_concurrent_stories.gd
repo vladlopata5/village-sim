@@ -2,6 +2,7 @@ extends "res://tests/test_story_day_link.gd"
 
 func run() -> void:
 	ordinary_casts()
+	symmetric_casts()
 	directed_modifiers()
 	event_priority()
 	print("Concurrent stories: %d checks, %d failures" % [checks, failures])
@@ -53,6 +54,46 @@ func ordinary_casts() -> void:
 	check(fill == {"lead":f.a,"partner":c}, "Matching searches past an occupied exact assignment for another feasible cast")
 	check(start(f, pair, fill, outcome), "Changing one role makes a distinct cast")
 	check(not f.director._can_assign(pair, [f.a,f.b,c], {"lead":f.a}, f.registry), "Matching rejects a story when all feasible casts are already active")
+	cleanup(f)
+
+func symmetric_casts() -> void:
+	var f := fixture()
+	var pair := arc("symmetric_pair", ["lead", "partner"], 1)
+	pair["symmetric_roles"] = true
+	pair.weight = 1
+	var invalid := pair.duplicate(true)
+	invalid["symmetric_roles"] = "true"
+	check(not Night.new().configure([invalid]), "Symmetry is a boolean definition property")
+	setup_night(f, [pair])
+	var outcome: Dictionary = f.director.process_night()
+	var started: Array = outcome.started
+	check(started.size() == 1 and f.director.active_stories().size() == 1, "Ordinary matching rejects the mirrored pair while it is active")
+	var original: Dictionary = f.director.active_stories()[0]
+	var reversed := {"lead": f.registry.get_resident(original.roles.partner.id),
+		"partner": f.registry.get_resident(original.roles.lead.id)}
+	check(not start(f, pair, reversed, {"started": []}), "Final validation also rejects the reverse cast")
+	f.clock.total_minutes = 2820
+	outcome = f.director.process_night()
+	check(outcome.finished.size() == 1 and outcome.started.size() == 1, "The same pair can immediately start again after the old instance ends")
+	check(outcome.started[0].instance_id != started[0].instance_id, "The repeated pair receives a new runtime identity")
+	cleanup(f)
+
+	f = fixture()
+	var c := Person.new("c", "C", 25)
+	var d := Person.new("d", "D", 25)
+	for person in [c, d]: f.registry.register_resident(person)
+	var trio := arc("symmetric_trio", ["lead", "middle", "last"])
+	trio["symmetric_roles"] = true
+	var ordered := arc("ordered", ["lead", "partner"])
+	setup_night(f, [trio, ordered])
+	var direct := {"started": []}
+	check(start(f, trio, {"lead": f.a, "middle": f.b, "last": c}, direct), "An authored symmetric definition can have three residents")
+	check(not start(f, trio, {"lead": c, "middle": f.a, "last": f.b}, direct), "A rotation of the same three roles is a duplicate")
+	check(not f.director._can_assign(trio, [f.a, f.b, c], {"lead": f.a}, f.registry), "Permutations alone cannot give the symmetric definition another ticket")
+	var kept := {"lead": f.a, "middle": f.b}
+	var other_cast: Dictionary = f.director._random_cast(trio, [f.a, f.b, c, d], kept, f.registry)
+	check(other_cast.size() == 3 and other_cast.last == d and start(f, trio, other_cast, direct), "Matching can replace one partner and keep overlapping residents in distinct casts")
+	check(start(f, ordered, {"lead": f.a, "partner": f.b}, direct) and start(f, ordered, {"lead": f.b, "partner": f.a}, direct), "Ordered roles can still start in either assignment")
 	cleanup(f)
 
 func _reversed_ids(started: Array) -> Array:

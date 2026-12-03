@@ -69,7 +69,7 @@ func casting() -> void:
 		check((story.get("definition_id") == "quarrel") == (level > 0), "Only the positive links start a production Quarrel")
 		if level > 0 and not story.is_empty():
 			check(story.state.initial_link_level == level and story.instance_id == world.story_director.events_for(b).instance_id, "Both original actors share the same story and it captures the starting level")
-			check(world.story_director.active_stories().all(func(active): return active.duration_days == 10), "Quarrel keeps its ten-day duration in all role orientations")
+			check(world.story_director.active_stories().size() == 1 and world.story_director.active_stories()[0].duration_days == 10, "The initial pair starts one ten-day Quarrel regardless of role order")
 			check(world.story_director.conversation_weight(a,b) == 1.0, "The Quarrel does not modify conversation selection")
 		world.free()
 		await process_frame

@@ -6,6 +6,7 @@
       "first",
       "second"
     ],
+    "symmetric_roles": true,
     "pair_rule": "positive_link",
     "contact_modifiers": {
       "positive_to_negative": 35,

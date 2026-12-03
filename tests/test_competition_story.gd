@@ -19,10 +19,7 @@ func competing(xp_a: int = 0, xp_b: int = 0) -> Dictionary:
 	f.b.profession = Prof.Type.COOK
 	if xp_a > 0: f.a.add_skill_xp(Skill.COOKING, xp_a)
 	if xp_b > 0: f.b.add_skill_xp(Skill.COOKING, xp_b)
-	# Fix the role orientation for scenarios that follow one specific instance.
-	var definitions := production_stories()
-	definitions[0].start_conditions = [{"role": "rival_a", "field": "traits", "op": "has", "value": "GLUTTON"}]
-	launch(f, definitions)
+	launch(f, production_stories())
 	check(f.catalog.configure(competition_events()), "All six production definitions configure from real JSON")
 	return f
 
@@ -46,8 +43,8 @@ func professions_and_casts() -> void:
 		var f := fixture()
 		f.a.profession = profession
 		f.b.profession = profession
-		launch(f, production_stories(), 2)
-		check(f.director.active_stories().size() == 2, "All fifteen professions can form a pair in either authored role orientation")
+		launch(f, production_stories())
+		check(f.director.active_stories().size() == 1, "All fifteen professions can form one active story per symmetric pair")
 		cleanup(f)
 	for mode in ["different_profession", "different_rank", "no_profession"]:
 		var f := fixture()
@@ -170,7 +167,7 @@ func rank_results() -> void:
 	dual.a.add_skill_xp(Skill.WOODWORKING, 399)
 	dual.a.add_skill_xp(Skill.CRAFTING, 399)
 	dual.b.add_skill_xp(Skill.WOODWORKING, 350)
-	launch(dual, production_stories(), 2)
+	launch(dual, production_stories())
 	dual.catalog.configure(competition_events())
 	var ranks: Array = []
 	dual.a.skill_raised.connect(func(_id, _skill, _previous, _new): ranks.append(handle_link(dual, dual.a.skill_result())))
