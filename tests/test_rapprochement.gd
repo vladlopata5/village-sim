@@ -2,9 +2,11 @@ extends "res://tests/test_loneliness.gd"
 
 func _run() -> void:
 	await ordinary_starts()
+	await ordinary_start_capacity()
 	await loneliness_followup()
 	await pair_modifiers()
 	await pair_events()
+	await capacity_after_start()
 	await pair_endings()
 	print("Rapprochement: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
@@ -42,8 +44,42 @@ func ordinary_starts() -> void:
 		world.free()
 		await process_frame
 
+func fill_friend_slots(world: Node, owner: RefCounted) -> RefCounted:
+	var first_friend: RefCounted
+	for index in Config.SOCIAL_LINK_POSITIVE_LIMITS[1]:
+		var peer := Data.new("%s_friend_%d" % [owner.id, index], "Приятель", 25)
+		world.player_control.register_resident(peer)
+		link(world, owner, peer, 3 if index == 0 else 2)
+		if index == 0: first_friend = peer
+	return first_friend
+
+func ordinary_start_capacity() -> void:
+	for blocked_side in [0, 1, 2]:
+		var world := prepare_main(true, true)
+		var director: RefCounted = world.story_director
+		var definition: Dictionary = director._definitions.rapprochement
+		check(director.configure([definition]), "Use only the production Rapprochement definition")
+		var first: RefCounted = world.residents[0]
+		var second: RefCounted = world.residents[1]
+		link(world, first, second, 1)
+		var owner := second if blocked_side == 1 else first
+		var friend := fill_friend_slots(world, owner)
+		if blocked_side == 2: link(world, owner, friend, 0)
+		var probe := RandomNumberGenerator.new()
+		for seed_value in 100:
+			probe.seed = seed_value
+			if probe.randi_range(0, world.player_control.get_residents().size() - 1) == 0:
+				director.rng.seed = seed_value
+				break
+		var result := night(world)
+		check(result.started.size() == int(blocked_side == 2), "Ordinary casting requires an open friend slot on each side")
+		if blocked_side != 2:
+			check(not director._start(definition, pair_cast(first, second), world.player_control, 1, {"started":[]}, "new"), "The final start rechecks either participant's capacity")
+		world.free()
+		await process_frame
+
 func loneliness_followup() -> void:
-	for scenario in ["success", "friend_at_level_two", "friend_departed", "duplicate", "deadline_success", "timeout"]:
+	for scenario in ["success", "friend_at_level_two", "friend_departed", "duplicate", "deadline_success", "timeout", "hero_full", "friend_full"]:
 		var world := prepare_main(true, true)
 		var director: RefCounted = world.story_director
 		var loneliness: Dictionary = director._definitions.loneliness.duplicate(true)
@@ -62,6 +98,8 @@ func loneliness_followup() -> void:
 			link(world, hero, world.residents[2], 1)
 			if scenario == "duplicate":
 				check(director._start(next, pair_cast(friend, hero), world.player_control, 1, {"started":[]}, "new"), "The reversed pair already has a valid story")
+		elif scenario in ["hero_full", "friend_full"]:
+			fill_friend_slots(world, hero if scenario == "hero_full" else friend)
 		var outcome := night(world, 16 if scenario in ["deadline_success", "timeout"] else 2)
 		var expected: bool = scenario in ["success", "deadline_success"]
 		check(outcome.started.size() == int(expected), "Continuation availability: " + scenario)
@@ -69,6 +107,8 @@ func loneliness_followup() -> void:
 			var offer := story_of(world, hero, "rapprochement")
 			check(outcome.started[0].source == "continuation" and outcome.started[0].predecessor == "loneliness", "Success always takes the continuation without a probability gate")
 			check(offer.roles.first.instance == hero.get_instance_id() and offer.roles.second.instance == friend.get_instance_id(), "The original hero and first new friend fill the matching roles")
+		if scenario in ["hero_full", "friend_full"]:
+			check(outcome.finished.size() == 1 and outcome.finished[0].reasons == ["positive_link_formed"] and outcome.finished[0].state.new_friend.id == friend.id, "A full quota blocks only the sequel and preserves the successful original outcome")
 		world.free()
 		await process_frame
 
@@ -142,6 +182,29 @@ func pair_events() -> void:
 	second.set_opinion(first.id,41)
 	meet(world, first, second, "POSITIVE", "POSITIVE")
 	check(world.player_control.social_links.get_level(first,second) == 2, "The atomic opinion effect can produce a natural transition")
+	world.free()
+	await process_frame
+
+func capacity_after_start() -> void:
+	var world := prepare_main(true, true)
+	var director: RefCounted = world.story_director
+	check(director.configure([director._definitions.rapprochement]), "Isolate the running pair")
+	cast_acquaintances(world)
+	var first: RefCounted = world.residents[0]
+	var second: RefCounted = world.residents[1]
+	var friend := fill_friend_slots(world, first)
+	var links: RefCounted = world.player_control.social_links
+	first.set_opinion(second.id,41)
+	second.set_opinion(first.id,41)
+	meet(world, first, second, "POSITIVE", "POSITIVE")
+	check(links.get_level(first,second) == 1 and first.get_opinion(second.id) == 45 and second.get_opinion(first.id) == 45, "An event still applies opinion while the full quota prevents a promotion")
+	var result := night(world, 2)
+	check(result.finished.is_empty() and director.conversation_weight(first, second) == 3 and not story_of(world, first, "rapprochement").is_empty(), "Filling a quota after start neither ends the story nor removes its modifier")
+	link(world, first, friend, 1)
+	meet(world, first, second, "POSITIVE", "POSITIVE")
+	check(links.get_level(first,second) == 2, "The pair can become friends after a slot frees up")
+	result = night(world, 3)
+	check(result.finished.size() == 1 and result.finished[0].reasons == ["new_friendship"], "The same story ends through its original friendship outcome")
 	world.free()
 	await process_frame
 

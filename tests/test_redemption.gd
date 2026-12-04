@@ -149,11 +149,11 @@ func link_limits() -> void:
 		var friend: RefCounted = world.residents[1]
 		var links: RefCounted = world.player_control.social_links
 		if capped:
-			for index in Config.SOCIAL_LINK_POSITIVE_SOFT_LIMITS[0]:
+			for index in Config.SOCIAL_LINK_POSITIVE_LIMITS[0]:
 				var person := Data.new("redemption_limit_%d"%index,"Житель",25)
 				world.player_control.register_resident(person)
 				link(world,hero,person,1)
-			check(links.counts_for(hero).positive_1==Config.SOCIAL_LINK_POSITIVE_SOFT_LIMITS[0] and links.counts_for(hero).positive_1<Config.SOCIAL_LINK_POSITIVE_HARD_LIMITS[0],"The hero fills only the soft quota")
+			check(links.counts_for(hero).positive_1==Config.SOCIAL_LINK_POSITIVE_LIMITS[0],"The hero fills the acquaintance quota")
 		hero.set_opinion(friend.id,16)
 		friend.set_opinion(hero.id,16)
 		var transitions: Array = []
@@ -162,7 +162,7 @@ func link_limits() -> void:
 		var base: Dictionary = contact.confirmed_result().snapshot().context
 		check(base.opinion_after_1==17 and base.opinion_after_2==17,"Ordinary reactions alone do not meet the natural threshold")
 		check(hero.get_opinion(friend.id)==20 and friend.get_opinion(hero.id)==20,"The event still grants the opinion bonus at a filled quota")
-		check(links.get_level(hero,friend)==int(not capped) and transitions.size()==int(not capped),"Reconciliation advances only through normal soft-limited relationship rules")
+		check(links.get_level(hero,friend)==int(not capped) and transitions.size()==int(not capped),"Reconciliation obeys the shared relationship limits")
 		world.free()
 		await process_frame
 

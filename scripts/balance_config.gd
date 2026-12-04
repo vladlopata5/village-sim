@@ -191,10 +191,8 @@ const OPINION_NEUTRAL = 0
 const OPINION_LINK_STEP = 25
 const SOCIAL_LINK_STRENGTHEN_OPINION := [20, 45, 70]
 const SOCIAL_LINK_WEAKEN_OPINION := [5, 30, 55]
-const SOCIAL_LINK_POSITIVE_SOFT_LIMITS := [10, 4, 2]
-const SOCIAL_LINK_POSITIVE_HARD_LIMITS := [12, 5, 3]
-const SOCIAL_LINK_NEGATIVE_SOFT_LIMITS := [5, 3, 1]
-const SOCIAL_LINK_NEGATIVE_HARD_LIMITS := [7, 4, 2]
+const SOCIAL_LINK_POSITIVE_LIMITS := [10, 4, 2]
+const SOCIAL_LINK_NEGATIVE_LIMITS := [5, 3, 1]
 
 # Permanent personal tastes; derived contribution only, no social gameplay effect yet.
 const LIKED_TRAITS_PER_RESIDENT = 2

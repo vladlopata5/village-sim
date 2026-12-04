@@ -658,7 +658,8 @@ func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, regis
 func _pair_fits(first: RefCounted, second: RefCounted, rule: String, registry: RefCounted) -> bool:
 	if first == second: return false
 	if rule == "positive_link": return registry.social_links.get_level(first, second) > 0
-	if rule == "acquaintance_link": return registry.social_links.get_level(first, second) == 1
+	if rule == "acquaintance_link":
+		return registry.social_links.get_level(first, second) == 1 and registry.social_links.has_capacity_for_transition(first, second, 2)
 	if first.profession != second.profession: return false
 	var skill: int = Profession.professional_skill(first.profession)
 	if skill < 0: return false

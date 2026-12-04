@@ -33,7 +33,6 @@ func _run() -> void:
 	reactions()
 	natural_transitions()
 	cumulative_limits()
-	explicit_limit_overrides()
 	multi_stage_limits()
 	competing_transitions()
 	print("Social links: %d checks, %d failures" % [checks, failures])
@@ -190,7 +189,7 @@ func neutral_contact(service: Node, a: RefCounted, b: RefCounted) -> void:
 	check(result != null and rolls.draws == 2, "An ordinary contact uses exactly the two existing reaction draws")
 
 func set_level(links: Store, a: RefCounted, b: RefCounted, level: int) -> void:
-	check(level == 0 or links.commit_transition(links.prepare_transition(a, b, level, 635, true), 635), "Fixture link level")
+	check(links.get_level(a, b) == level or links.commit_transition(links.prepare_transition(a, b, level, 635, true), 635), "Fixture link level")
 
 func natural_transitions() -> void:
 	for direction in [1, -1]:
@@ -250,9 +249,10 @@ func cumulative_limits() -> void:
 				neutral_contact(fixture.social, a, b)
 				check(links.get_level(a,b)==level and fixture.facts.is_empty(), "A full cumulative tier on either side blocks promotion")
 				var before := transition_state(links, a, b)
+				check(not links.has_capacity_for_transition(a,b,next), "The shared capacity query rejects a full tier on either side")
 				for special in [false, true]:
 					var prepared := links.prepare_transition(a,b,next,635,special)
-					check(not prepared.is_empty() and not links.commit_transition(prepared,635), "Both modes of explicit preparation use soft limits by default")
+					check(not prepared.is_empty() and not links.commit_transition(prepared,635), "Every explicit transition mode obeys the same limits")
 				check(transition_state(links,a,b)==before and fixture.facts.is_empty(), "Rejected explicit promotion leaves both opinions, the revision, counts and notices intact")
 				check(links.get_level(full,neighbors[0])==direction*mini(3,depth+2), "No existing connection is displaced, including a stronger link")
 				var last: RefCounted = neighbors.back()
@@ -260,6 +260,7 @@ func cumulative_limits() -> void:
 				last.set_opinion(full.id, direction * (depth + 1) * 25)
 				neutral_contact(fixture.social, full, last)
 				check(links.get_level(full,last)==level, "Weakening succeeds at full capacity and frees the target tier")
+				check(links.has_capacity_for_transition(a,b,next), "The shared capacity query sees the freed slot")
 				neutral_contact(fixture.social, a, b)
 				check(links.get_level(a,b)==next and fixture.facts.size()==2, "The freed tier can be used in another contact at the same minute")
 				close_fixture(fixture)
@@ -267,48 +268,12 @@ func cumulative_limits() -> void:
 func transition_state(links: Store, a: RefCounted, b: RefCounted) -> Array:
 	return [links.get_link(a,b), a.get_opinion(b.id), b.get_opinion(a.id), links.counts_for(a), links.counts_for(b)]
 
-func add_neighbor(links: Store, owner: RefCounted, neighbors: Array, level: int, override_soft: bool = false) -> void:
+func add_neighbor(links: Store, owner: RefCounted, neighbors: Array, level: int) -> void:
 	var neighbor := Data.new("neighbor-%d" % neighbors.size(), "Neighbor", 25)
 	neighbors.append(neighbor)
 	links.register_resident(neighbor)
 	var prepared := links.prepare_transition(owner,neighbor,level,635,true)
-	check(links.commit_transition(prepared,635,override_soft), "Fixture peer occupies an available cumulative slot")
-
-func explicit_limit_overrides() -> void:
-	for direction in [1, -1]:
-		for depth in range(3):
-			for block_second in [false, true]:
-				var fixture := contact_fixture()
-				var links: Store = fixture.links
-				var a := Data.new("a","A",25)
-				var b := Data.new("b","B",25)
-				var c := Data.new("c","C",25)
-				for person in [a,b,c]: links.register_resident(person)
-				var full := b if block_second else a
-				var spare := a if block_second else b
-				var old: int = direction * depth
-				var next: int = old + direction
-				var soft: int = ([10,4,2] if direction>0 else [5,3,1])[depth]
-				var hard: int = ([12,5,3] if direction>0 else [7,4,2])[depth]
-				var tier := ("positive_" if direction>0 else "negative_") + str(depth+1)
-				set_level(links,a,b,old)
-				var neighbors: Array = []
-				for index in soft: add_neighbor(links,full,neighbors,next)
-				fixture.facts.clear()
-				var prepared := links.prepare_transition(a,b,next,635)
-				check(links.commit_transition(prepared,635,true) and links.counts_for(full)[tier]==soft+1 and fixture.facts.size()==1, "An explicit adjacent override works without special=true")
-				for index in range(soft+1,hard): add_neighbor(links,full,neighbors,next,true)
-				var first := c if block_second else full
-				var second := full if block_second else c
-				set_level(links,first,second,old)
-				fixture.facts.clear()
-				var before := transition_state(links,first,second)
-				for special in [false,true]:
-					var blocked := links.prepare_transition(first,second,next,635,special)
-					check(not blocked.is_empty() and not links.commit_transition(blocked,635,true), "The hard limit rejects overrides in either preparation mode")
-				check(links.counts_for(full)[tier]==hard and transition_state(links,first,second)==before and fixture.facts.is_empty(), "Hard-limit refusal is atomic and silent")
-				check(links.commit_transition(links.prepare_transition(full,spare,old,635),635) and links.counts_for(full)[tier]==hard-1 and fixture.facts.size()==1, "Weakening succeeds even when the tier was over its soft limit")
-				close_fixture(fixture)
+	check(links.commit_transition(prepared,635), "Fixture peer occupies an available cumulative slot")
 
 func multi_stage_limits() -> void:
 	var fixture := contact_fixture()
@@ -327,13 +292,13 @@ func multi_stage_limits() -> void:
 	var jump := links.prepare_transition(a,b,3,635,true)
 	check(links.prepare_transition(a,b,3,635).is_empty() and not links.commit_transition(jump,635), "A cross-sign jump requires special and also checks the lowest newly added tier")
 	check(transition_state(links,a,b)==before and fixture.facts.is_empty(), "A rejected cross-sign jump also preserves the old side and opinions")
-	check(links.commit_transition(jump,635,true), "A cross-sign jump succeeds with both independent permissions and room in every hard tier")
+	set_level(links,a,neighbors[9],0)
+	check(links.commit_transition(jump,635), "A cross-sign jump succeeds once all newly entered tiers have room")
 	var after := links.counts_for(a)
-	check(after.positive_1==11 and after.positive_2==1 and after.positive_3==1 and after.negative_1==0, "A jump accounts for all its additions and removals")
-	add_neighbor(links,a,neighbors,1,true)
+	check(after.positive_1==10 and after.positive_2==1 and after.positive_3==1 and after.negative_1==0, "A jump accounts for all its additions and removals")
 	fixture.facts.clear()
-	check(not links.commit_transition(links.prepare_transition(a,c,3,635,true),635,true), "A jump is blocked by a full lower hard tier even if its target tier is free")
-	check(links.commit_transition(links.prepare_transition(a,neighbors[0],2,635),635) and links.counts_for(a).positive_1==12 and fixture.facts.size()==1, "A retained lower tier at its hard limit cannot block strengthening into an available higher tier")
+	check(not links.commit_transition(links.prepare_transition(a,c,3,635,true),635), "A jump is blocked by a full lower tier even if its target tier is free")
+	check(links.commit_transition(links.prepare_transition(a,neighbors[0],2,635),635) and links.counts_for(a).positive_1==10 and fixture.facts.size()==1, "A retained full lower tier cannot block strengthening into an available higher tier")
 	close_fixture(fixture)
 
 	fixture=contact_fixture()
@@ -346,28 +311,27 @@ func multi_stage_limits() -> void:
 	for index in 3: add_neighbor(links,b,neighbors,-2)
 	fixture.facts.clear()
 	jump=links.prepare_transition(a,b,-3,635,true)
-	check(not links.commit_transition(jump,635), "A negative jump also checks the intermediate tier when the deepest and shallowest tiers have room")
-	check(links.commit_transition(jump,635,true) and links.counts_for(b).negative_2==4 and fixture.facts.size()==1, "A permitted negative jump fills the intermediate hard tier")
-	var middle := transition_state(links,c,b)
-	check(not links.commit_transition(links.prepare_transition(c,b,-3,635,true),635,true) and transition_state(links,c,b)==middle and fixture.facts.size()==1, "The intermediate hard tier can reject a permitted jump without changes")
+	var middle := transition_state(links,a,b)
+	check(not links.commit_transition(jump,635) and transition_state(links,a,b)==middle and fixture.facts.is_empty(), "A full intermediate tier rejects the entire negative jump even when the other tiers have room")
+	set_level(links,b,neighbors[0],-1)
+	check(links.commit_transition(jump,635) and links.counts_for(b).negative_2==3 and fixture.facts.size()==2, "The same preparation succeeds after a slot is freed")
 	close_fixture(fixture)
 
 func competing_transitions() -> void:
-	for override_soft in [false,true]:
-		var fixture := contact_fixture()
-		var links: Store = fixture.links
-		var a := Data.new("a","A",25)
-		var b := Data.new("b","B",25)
-		var c := Data.new("c","C",25)
-		for person in [a,b,c]: links.register_resident(person)
-		var neighbors: Array = []
-		var limit := 12 if override_soft else 10
-		for index in range(limit-1): add_neighbor(links,a,neighbors,1,override_soft)
-		fixture.facts.clear()
-		var first := links.prepare_transition(a,b,1,635)
-		var second := links.prepare_transition(c,a,1,635)
-		check(not first.is_empty() and not second.is_empty() and links.commit_transition(first,635,override_soft), "Two preparations share one remaining slot; the first commit takes it")
-		var before := transition_state(links,c,a)
-		check(not links.commit_transition(second,635,override_soft) and transition_state(links,c,a)==before and fixture.facts.size()==1 and links.counts_for(a).positive_1==limit, "The competing pair is rejected by live counts at commit")
-		check(links.commit_transition(links.prepare_transition(a,b,0,635),635) and links.commit_transition(second,635,override_soft) and fixture.facts.size()==3, "Weakening returns the slot and the unchanged second preparation can then commit")
-		close_fixture(fixture)
+	var fixture := contact_fixture()
+	var links: Store = fixture.links
+	var a := Data.new("a","A",25)
+	var b := Data.new("b","B",25)
+	var c := Data.new("c","C",25)
+	for person in [a,b,c]: links.register_resident(person)
+	var neighbors: Array = []
+	for index in range(9): add_neighbor(links,a,neighbors,1)
+	fixture.facts.clear()
+	var first := links.prepare_transition(a,b,1,635)
+	var second := links.prepare_transition(c,a,1,635)
+	check(links.has_capacity_for_transition(a,b,1) and links.has_capacity_for_transition(c,a,1), "Capacity queries leave the last place available to both pairs")
+	check(not first.is_empty() and not second.is_empty() and links.commit_transition(first,635), "Two preparations share one remaining slot; the first commit takes it")
+	var before := transition_state(links,c,a)
+	check(not links.commit_transition(second,635) and transition_state(links,c,a)==before and fixture.facts.size()==1 and links.counts_for(a).positive_1==10, "The competing pair is rejected by live counts at commit")
+	check(links.commit_transition(links.prepare_transition(a,b,0,635),635) and links.commit_transition(second,635) and fixture.facts.size()==3, "Weakening returns the slot and the unchanged second preparation can then commit")
+	close_fixture(fixture)
