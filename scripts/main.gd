@@ -174,7 +174,8 @@ func _setup_story_director() -> void:
 	var embitterment: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/embitterment.json"))
 	var loneliness: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/loneliness.json"))
 	var rapprochement: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/rapprochement.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement)
+	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/understanding.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -225,8 +226,9 @@ func _setup_day_events() -> void:
 	var embitterment: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_embitterment.json"))
 	var loneliness: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_loneliness.json"))
 	var rapprochement: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_rapprochement.json"))
+	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_understanding.json"))
 	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_shared.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement, shared)
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding, shared)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 

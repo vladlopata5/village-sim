@@ -1,0 +1,262 @@
+[
+  {
+    "id": "feud.kindness_actor",
+    "shared": "kindness",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reconsideration",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "feud.kindness_other",
+    "shared": "kindness",
+    "perspective": "other",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reconsideration",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "feud.pleasant",
+    "shared": "pleasant_exchange",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reconsideration",
+        "amount": 2
+      }
+    ]
+  },
+  {
+    "id": "feud.blame",
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reconsideration",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "obsession.kindness_actor",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "actor"
+  },
+  {
+    "id": "obsession.pleasant_actor",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": -1
+      }
+    ],
+    "shared": "pleasant_exchange",
+    "perspective": "actor"
+  },
+  {
+    "id": "obsession.blame_actor",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": 1
+      }
+    ],
+    "shared": "mutual_blame",
+    "perspective": "actor"
+  },
+  {
+    "id": "obsession.kindness_other",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "other"
+  },
+  {
+    "id": "obsession.pleasant_other",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": -1
+      }
+    ],
+    "shared": "pleasant_exchange",
+    "perspective": "other"
+  },
+  {
+    "id": "obsession.blame_other",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": 1
+      }
+    ],
+    "shared": "mutual_blame",
+    "perspective": "other"
+  },
+  {
+    "id": "obsession.reconsider",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": -1
+      }
+    ],
+    "shared": "reconsideration"
+  },
+  {
+    "id": "obsession.self_pity",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resentment",
+        "amount": 1
+      }
+    ],
+    "shared": "self_pity"
+  },
+  {
+    "id": "truce.pleasant",
+    "shared": "pleasant_exchange",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 8
+      }
+    ]
+  },
+  {
+    "id": "truce.kindness_actor",
+    "shared": "kindness",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 5,
+        "direction": "actor"
+      }
+    ]
+  },
+  {
+    "id": "truce.kindness_other",
+    "shared": "kindness",
+    "perspective": "other",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 5,
+        "direction": "other"
+      }
+    ]
+  },
+  {
+    "id": "truce.blame",
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "weight": 1,
+    "story_pair": [
+      "first",
+      "second"
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  }
+]

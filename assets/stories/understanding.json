@@ -1,0 +1,99 @@
+[
+  {
+    "id": "feud",
+    "roles": [
+      "first",
+      "second"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "symmetric_roles": true,
+    "pair_rule": "feuding_link",
+    "state": {
+      "reconsideration": 0
+    },
+    "contact_modifiers": {
+      "positive_to_negative": -15
+    },
+    "truce_followup": "truce",
+    "obsession_followup": "obsession",
+    "events": [
+      "feud.kindness_actor",
+      "feud.kindness_other",
+      "feud.pleasant",
+      "feud.blame"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "obsession",
+    "roles": [
+      "hero",
+      "opponent"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "continuation_only": true,
+    "pair_rule": "negative_link",
+    "state": {
+      "resentment": 5
+    },
+    "solo_contact_modifiers": {
+      "hero_negative_shift": 15
+    },
+    "opponent_contact_modifiers": {
+      "conversation_weight": 3,
+      "negative_shift": 25
+    },
+    "truce_followup": "truce",
+    "events": [
+      "obsession.kindness_actor",
+      "obsession.pleasant_actor",
+      "obsession.blame_actor",
+      "obsession.kindness_other",
+      "obsession.pleasant_other",
+      "obsession.blame_other",
+      "obsession.reconsider",
+      "obsession.self_pity"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "truce",
+    "roles": [
+      "first",
+      "second"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "symmetric_roles": true,
+    "pair_rule": "negative_link",
+    "continuation_only": true,
+    "conversation_weight": 3,
+    "contact_modifiers": {
+      "positive_to_negative": -35
+    },
+    "events": [
+      "truce.pleasant",
+      "truce.kindness_actor",
+      "truce.kindness_other",
+      "truce.blame"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

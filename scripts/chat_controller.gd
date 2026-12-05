@@ -96,7 +96,7 @@ const EVENT_NAMES := {
 	"mentorship.both_frustrated":"Непонятное объяснение и бестолковый ученик",
 	"mentorship.pride":"Гордость за ученика"
 }
-const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление","loneliness":"Одиночество","rapprochement":"Сближение"}
+const STORY_NAMES := {"competition":"Конкуренция","mentorship":"Наставничество","quarrel":"Ссора","pride":"Гордыня","fall":"Падение","redemption":"Искупление","embitterment":"Озлобление","loneliness":"Одиночество","rapprochement":"Сближение","feud":"Вражда","obsession":"Одержимость","truce":"Перемирие"}
 const Balance = preload("res://scripts/balance_config.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
 const SYSTEM_EVENTS := ["personal.skill_progress_advanced"]
