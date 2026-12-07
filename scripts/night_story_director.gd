@@ -66,7 +66,7 @@ func configure(definitions: Array) -> bool:
 	return true
 
 func submit_skill_result(fact: Result) -> String:
-	if _busy or fact == null or _trigger_definitions.is_empty(): return "ignored"
+	if _busy or fact == null: return "ignored"
 	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
 	var packet := fact.snapshot()
 	if registry == null or packet.type != "skill.raised" or not packet.time_known: return "ignored"
@@ -75,6 +75,11 @@ func submit_skill_result(fact: Result) -> String:
 	if not fact.take_once(_input_consumer): return "duplicate_receipt"
 	var skill: int = Profession.professional_skill(hero.profession)
 	if skill < 0 or Skill.Type.keys()[skill].to_lower() != packet.context.get("skill"): return "non_professional_skill"
+	for story in _active:
+		if story.definition_id in CAREER_TOPICS and _has_role(story,hero) and _career_current(story,hero):
+			if skill == story.state.career_skill and int(packet.context.get("new_rank",-1)) > story.state.rank_hero:
+				story.state["career_rank_raised"] = true
+	if _trigger_definitions.is_empty(): return "ignored"
 	var added := false
 	for definition in _trigger_definitions:
 		var identity := Result.resident(hero, definition.roles[0])
@@ -156,7 +161,7 @@ func stories_for(person: RefCounted) -> Array:
 	if _is_active_resident(person):
 		for index in range(_active.size() - 1, -1, -1):
 			var story: Dictionary = _active[index]
-			if _has_role(story, person): offers.append(_event_offer(story))
+			if _has_role(story, person) and _career_current(story, person): offers.append(_event_offer(story))
 	return _readonly_copy(offers)
 
 func events_for(person: RefCounted, instance_id: String = "") -> Dictionary:
@@ -164,7 +169,7 @@ func events_for(person: RefCounted, instance_id: String = "") -> Dictionary:
 		for index in range(_active.size() - 1, -1, -1):
 			var story: Dictionary = _active[index]
 			if not instance_id.is_empty() and story.instance_id != instance_id: continue
-			if _has_role(story, person): return _readonly_copy(_event_offer(story))
+			if _has_role(story, person) and _career_current(story, person): return _readonly_copy(_event_offer(story))
 	return _readonly_copy({})
 
 func _is_active_resident(person: RefCounted) -> bool:
@@ -180,9 +185,33 @@ static func _event_offer(story: Dictionary) -> Dictionary:
 	return {"instance_id": story.instance_id, "definition_id": story.definition_id,
 		"roles": story.roles, "events": story.events, "state": story.state}
 
+const CAREER_TOPICS := {
+	"insecurity": ["Уверенность в профессии","confidence"],
+	"perseverance": ["Упорство в работе","rank"],
+	"disappointment": ["Мотивация к работе","motivation"],
+	"inspiration": ["Вдохновение в работе","rank"],
+}
+
+static func _career_current(story: Dictionary, person: RefCounted) -> bool:
+	return story.definition_id not in CAREER_TOPICS or story.state.career_profession_revision == person.profession_revision
+
+func professional_xp_bonus(person: RefCounted, skill: int) -> float:
+	if not _is_active_resident(person): return 0.0
+	for index in range(_active.size() - 1, -1, -1):
+		var story: Dictionary = _active[index]
+		var bonus: float = _definitions[story.definition_id].get("professional_xp_bonus",0.0)
+		if bonus > 0.0 and story.state.career_skill == skill and _has_role(story,person) and _career_current(story,person):
+			return bonus
+	return 0.0
+
 func thought_for(person: RefCounted) -> Dictionary:
 	for offer in stories_for(person):
 		var story_id: String = offer.definition_id
+		if story_id in CAREER_TOPICS:
+			var topic: Array = CAREER_TOPICS[story_id]
+			var field: String = topic[1]
+			var value: int = person.get_skill_rank(offer.state.career_skill) if field == "rank" else int(offer.state[field])
+			return {"definition_id":story_id,"topic":topic[0],"counter":field,"value":value}
 		if story_id == "feud":
 			var score := int(offer.state.reconsideration)
 			return {"definition_id": story_id, "topic": "Переосмысление вражды", "counter": "reconsideration", "value": score}
@@ -379,6 +408,9 @@ func _continue_saved_arc(story: Dictionary, next: Dictionary, registry: RefCount
 	_start(next, cast, registry, night, outcome, "continuation", story.definition_id, saved)
 
 func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, people: Array, registry: RefCounted, night: int, outcome: Dictionary) -> void:
+	if story.definition_id in CAREER_TOPICS:
+		_continue_career(story,reasons,people,registry,night,outcome)
+		return
 	var options: Array = []
 	var no_continuation: Dictionary = {}
 	var unused_weight := 0.0
@@ -408,6 +440,31 @@ func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, 
 	var kept: Dictionary = casts[0] if casts.size() == 1 else casts[rng.randi_range(0, casts.size() - 1)]
 	var cast := _random_cast(selected.definition, people, kept, registry)
 	_start(selected.definition, cast, registry, night, outcome, "continuation", story.definition_id)
+
+func _continue_career(story: Dictionary, reasons: Array, people: Array, registry: RefCounted, night: int, outcome: Dictionary) -> void:
+	var hero := _person(story.roles.hero, registry)
+	if hero == null or not _career_current(story,hero): return
+	var target := ""
+	if "career_rank_raised" in reasons: target = "inspiration"
+	elif "career_discouraged" in reasons or (story.definition_id == "perseverance" and "duration" in reasons):
+		target = "disappointment"
+	var retry_used: bool = story.state.career_retry_used
+	var cast := {"hero":hero}
+	if "career_ready" in reasons:
+		var perseverance: Dictionary = _definitions.get("perseverance",{})
+		var mentorship: Dictionary = _definitions.get("mentorship",{})
+		var student := {"student":hero}
+		var can_continue := not retry_used and not perseverance.is_empty() and _can_assign(perseverance,people,cast,registry)
+		var has_mentor := not mentorship.is_empty() and _can_assign(mentorship,people,student,registry)
+		if has_mentor and (not can_continue or rng.randi_range(0,1) == 0):
+			target = "mentorship"
+			cast = _random_cast(mentorship,people,student,registry)
+		elif can_continue:
+			target = "perseverance"
+			retry_used = story.definition_id == "disappointment"
+	if not target.is_empty() and _definitions.has(target):
+		_start(_definitions[target],cast,registry,night,outcome,"continuation",story.definition_id,
+			{"career_retry_used":retry_used,"career_arc":story.state.career_arc})
 
 func _continuation_casts(story: Dictionary, next: Dictionary, continuation: Dictionary, reasons: Array, people: Array, registry: RefCounted) -> Array:
 	if continuation.get("new_friend_pair", false):
@@ -485,6 +542,8 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 	if night - story.start_day >= story.duration_days: reasons.append("duration")
 	for role in story.roles:
 		if _person(story.roles[role], registry) == null: reasons.append("participant_unavailable:" + role)
+	if story.definition_id in CAREER_TOPICS:
+		_finish_career(story,registry,reasons)
 	if definition.get("finish_on_pair_change", false):
 		var skill: int = Skill.Type[story.state.professional_skill.to_upper()]
 		for role in story.roles:
@@ -563,6 +622,26 @@ func _finish_reasons(story: Dictionary, definition: Dictionary, registry: RefCou
 		if _test(condition, person, night - story.start_day): reasons.append("condition:%d" % index)
 	return reasons
 
+func _finish_career(story: Dictionary, registry: RefCounted, reasons: Array) -> void:
+	var hero := _person(story.roles.hero,registry)
+	if hero == null: return
+	if not _career_current(story,hero):
+		reasons.append("profession_changed:hero")
+		return
+	if story.definition_id == "inspiration":
+		if hero.get_skill_rank(story.state.career_skill) == Skill.Rank.MASTER: reasons.append("career_mastered")
+		return
+	if story.state.get("career_rank_raised",false):
+		reasons.append("career_rank_raised")
+		return
+	if "duration" in reasons: return
+	if story.definition_id == "insecurity":
+		if story.state.confidence >= 3: reasons.append("career_ready")
+		elif story.state.confidence <= -3: reasons.append("career_discouraged")
+	elif story.definition_id == "disappointment":
+		if story.state.motivation >= 3: reasons.append("career_ready")
+		elif story.state.motivation <= -3: reasons.append("career_lost_interest")
+
 func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "", saved_loss: Dictionary = {}) -> bool:
 	if _active.size() >= MAX_STORIES or cast.size() != definition.roles.size(): return false
 	var identities: Dictionary = {}
@@ -573,6 +652,12 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		used.append(person)
 		identities[role] = {"id": String(person.id), "instance": person.get_instance_id()}
 	var state: Dictionary = definition.get("state", {}).duplicate(true)
+	if definition.id in CAREER_TOPICS:
+		var skill := Profession.professional_skill(cast.hero.profession)
+		state["career_skill"] = skill
+		state["career_profession_revision"] = cast.hero.profession_revision
+		state["rank_hero"] = cast.hero.get_skill_rank(skill)
+		state["career_retry_used"] = saved_loss.get("career_retry_used",false)
 	if definition.get("continuation_only", false) and definition.id in ["obsession", "truce"] and source != "continuation": return false
 	if definition.id == "obsession":
 		state["tragedy"] = false
@@ -604,6 +689,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 			for role in definition.roles: state["rank_" + role] = cast[role].get_skill_rank(skill as Skill.Type)
 	_sequence += 1
 	var story: Dictionary = {"definition_id": definition.id, "instance_id": JSON.stringify([get_instance_id(), _sequence]), "roles": identities, "start_day": night, "duration_days": int(definition.max_days), "state": state, "events": definition.events.duplicate()}
+	if definition.id in CAREER_TOPICS: state["career_arc"] = saved_loss.get("career_arc",story.instance_id)
 	_active.append(story)
 	var announcement := {"instance_id": story.instance_id, "definition_id": story.definition_id, "source": source}
 	if not predecessor.is_empty(): announcement["predecessor"] = predecessor
@@ -636,6 +722,14 @@ func _has_active_cast(definition: Dictionary, cast: Dictionary) -> bool:
 	return false
 
 func _fits(person: RefCounted, definition: Dictionary, role: String, registry: RefCounted) -> bool:
+	if definition.id in CAREER_TOPICS:
+		var skill := Profession.professional_skill(person.profession)
+		if skill < 0: return false
+		if definition.id in ["insecurity","perseverance"]:
+			if _has_work_context.is_valid() and not _has_work_context.call(person): return false
+			var rank: int = person.get_skill_rank(skill)
+			if definition.id == "insecurity" and rank != Skill.Rank.PROFANE: return false
+			if definition.id == "perseverance" and rank == Skill.Rank.MASTER: return false
 	if definition.get("requires_positive_link", false) and not registry.social_links.has_positive_link(person): return false
 	if definition.get("requires_no_positive_link", false) and registry.social_links.has_positive_link(person): return false
 	for condition in definition.get("start_conditions", []):
@@ -773,13 +867,21 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers", "professional_xp_bonus"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
 		if not role.is_valid_identifier(): return false
 	if not value.get("symmetric_roles", false) is bool: return false
 	if not value.get("state", {}) is Dictionary: return false
+	if value.id in CAREER_TOPICS:
+		if value.roles != ["hero"] or value.get("continuation_only",false) != (value.id != "insecurity"): return false
+		if not Data.integer(value.get("state",{}).get("last_work_day")): return false
+		if value.id == "insecurity" and not Data.integer(value.state.get("confidence")): return false
+		if value.id == "disappointment" and not Data.integer(value.state.get("motivation")): return false
+	if value.has("professional_xp_bonus"):
+		var bonus: Variant = value.professional_xp_bonus
+		if value.id not in ["perseverance","inspiration"] or not Data.number(bonus) or bonus <= 0.0 or bonus > 1.0: return false
 	if value.has("pair_rule") and (value.pair_rule not in ["same_profession_rank","mentor_student","positive_link","acquaintance_link","feuding_link","negative_link"] or value.roles.size() != 2): return false
 	if value.get("pair_rule") == "mentor_student" and value.roles != ["mentor","student"]: return false
 	if value.has("conversation_weight") and (value.roles.size()!=2 or not Data.number(value.conversation_weight) or value.conversation_weight<=0): return false

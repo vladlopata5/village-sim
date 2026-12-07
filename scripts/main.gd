@@ -175,7 +175,8 @@ func _setup_story_director() -> void:
 	var loneliness: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/loneliness.json"))
 	var rapprochement: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/rapprochement.json"))
 	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/understanding.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding)
+	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/career.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -228,7 +229,8 @@ func _setup_day_events() -> void:
 	var rapprochement: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_rapprochement.json"))
 	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_understanding.json"))
 	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_shared.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding, shared)
+	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_career.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career, shared)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 
@@ -281,6 +283,7 @@ func _sync_day_skill_sources() -> void:
 		_day_skill_sources.erase(id)
 	for person in player_control.get_residents():
 		person.bind_result_clock(game_time)
+		person.professional_story_xp_bonus = story_director.professional_xp_bonus
 		if _day_skill_sources.has(person.id): continue
 		var reference: WeakRef = weakref(person)
 		var callback := _on_day_skill_raised.bind(reference)

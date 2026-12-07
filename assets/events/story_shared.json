@@ -41,14 +41,7 @@
   {
     "id": "reconsideration",
     "title": "Переосмысление",
-    "trigger": "leisure.completed",
-    "conditions": [
-      {
-        "field": "context.mood",
-        "op": "gte",
-        "value": 70
-      }
-    ]
+    "trigger": "leisure.completed"
   },
   {
     "id": "pleasant_exchange",
@@ -65,6 +58,30 @@
     "trigger": "social.resolved",
     "reactions": [
       "NEGATIVE",
+      "NEGATIVE"
+    ]
+  },
+  {
+    "id": "small_victory",
+    "title": "Маленькая победа",
+    "trigger": "production.completed"
+  },
+  {
+    "id": "self_doubt",
+    "title": "Сомнения в себе",
+    "trigger": "production.completed"
+  },
+  {
+    "id": "productive_work",
+    "title": "Плодотворная работа",
+    "trigger": "production.completed"
+  },
+  {
+    "id": "community_condemnation",
+    "title": "Осуждение окружающих",
+    "trigger": "social.resolved",
+    "reactions": [
+      "POSITIVE",
       "NEGATIVE"
     ]
   }

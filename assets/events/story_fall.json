@@ -109,23 +109,10 @@
   },
   {
     "id": "fall.condemnation_actor",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "actor": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "POSITIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "NEGATIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -133,7 +120,9 @@
         "amount": -1
       }
     ],
-    "outside_story": "other"
+    "outside_story": "other",
+    "shared": "community_condemnation",
+    "perspective": "actor"
   },
   {
     "id": "fall.alienation_actor",
@@ -273,23 +262,10 @@
   },
   {
     "id": "fall.condemnation_other",
-    "trigger": "social.resolved",
     "weight": 1,
     "story_roles": {
       "other": "hero"
     },
-    "conditions": [
-      {
-        "field": "context.reaction_1",
-        "op": "eq",
-        "value": "NEGATIVE"
-      },
-      {
-        "field": "context.reaction_2",
-        "op": "eq",
-        "value": "POSITIVE"
-      }
-    ],
     "effects": [
       {
         "op": "state.increment",
@@ -297,7 +273,9 @@
         "amount": -1
       }
     ],
-    "outside_story": "actor"
+    "outside_story": "actor",
+    "shared": "community_condemnation",
+    "perspective": "other"
   },
   {
     "id": "fall.alienation_other",
@@ -340,7 +318,14 @@
         "amount": 1
       }
     ],
-    "shared": "reconsideration"
+    "shared": "reconsideration",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ]
   },
   {
     "id": "fall.self_pity",

@@ -32,14 +32,15 @@ func contact(world: Node, context: int, reactions: Array) -> RefCounted:
 	world.social_events.rng.neutral_participants = [a, b]
 	return world.social_events.resolve(a, b, context)
 
-func prepare_main(with_loneliness: bool = false, with_rapprochement: bool = false) -> Node:
+func prepare_main(with_loneliness: bool = false, with_rapprochement: bool = false, with_career: bool = false) -> Node:
 	var world := live_scene()
-	if not with_loneliness or not with_rapprochement:
+	if not with_loneliness or not with_rapprochement or not with_career:
 		# Keep each older fixture focused on its own casts.
 		var definitions: Array = world.story_director._definitions.values().duplicate(true)
 		definitions = definitions.filter(func(definition):
 			if definition.id == "loneliness": return with_loneliness
 			if definition.id == "rapprochement": return with_rapprochement
+			if definition.id in ["insecurity","perseverance","disappointment","inspiration"]: return with_career
 			return true)
 		var retained: Array = definitions.map(func(definition): return definition.id)
 		for definition in definitions:

@@ -211,6 +211,13 @@
           }
         ]
       }
+    ],
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
     ]
   }
 ]

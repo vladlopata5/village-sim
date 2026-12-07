@@ -1,0 +1,549 @@
+[
+  {
+    "id": "insecurity.win",
+    "shared": "small_victory",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": 1
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "insecurity.doubt",
+    "shared": "self_doubt",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": -1
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "insecurity.support_actor",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": 1
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "insecurity.support_other",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": 1
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "insecurity.condemnation_actor",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": -1
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "insecurity.condemnation_other",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": -1
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "insecurity.reflection",
+    "shared": "reconsideration",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "confidence",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "perseverance.work",
+    "shared": "productive_work",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_productive_work",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "perseverance.doubt",
+    "shared": "self_doubt",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_self_doubt",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "perseverance.support_actor",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_support",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "perseverance.support_other",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_support",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "perseverance.condemnation_actor",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_condemnation",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "perseverance.condemnation_other",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_condemnation",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ]
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "disappointment.win",
+    "shared": "small_victory",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 1
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "disappointment.kindness_actor",
+    "shared": "kindness",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 2
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "disappointment.kindness_other",
+    "shared": "kindness",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 2
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "disappointment.support_actor",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 1
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "disappointment.support_other",
+    "shared": "community_support",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 1
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "disappointment.condemnation_actor",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": -1
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "disappointment.condemnation_other",
+    "shared": "community_condemnation",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": -1
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "disappointment.reflection",
+    "shared": "reconsideration",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": 1
+      }
+    ],
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ]
+  },
+  {
+    "id": "disappointment.pity",
+    "shared": "self_pity",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "motivation",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "inspiration.work",
+    "shared": "productive_work",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_productive_work",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "state.mark_day",
+        "field": "last_work_day"
+      }
+    ]
+  },
+  {
+    "id": "inspiration.pleasant_actor",
+    "shared": "pleasant_exchange",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_pleasant",
+        "owner": "actor",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "career_pleasant",
+        "owner": "other",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "actor",
+    "outside_story": "other"
+  },
+  {
+    "id": "inspiration.pleasant_other",
+    "shared": "pleasant_exchange",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_pleasant",
+        "owner": "actor",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "op": "moodlet.add",
+        "definition": "career_pleasant",
+        "owner": "other",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ],
+    "perspective": "other",
+    "outside_story": "actor"
+  },
+  {
+    "id": "inspiration.reflection",
+    "shared": "reconsideration",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "definition": "career_reflection",
+        "owner": "story.hero",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ]
+      }
+    ]
+  }
+]

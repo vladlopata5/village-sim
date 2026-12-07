@@ -4,6 +4,7 @@ const Processor = preload("res://scripts/day_event_processor.gd")
 const Result = preload("res://scripts/confirmed_game_result.gd")
 const Data = preload("res://scripts/event_store_data.gd")
 const Clock = preload("res://scripts/game_time.gd")
+const WorkOperations = preload("res://scripts/work_operation_skills.gd")
 var _index: Dictionary = {}
 var _revision := 0
 
@@ -128,6 +129,9 @@ static func _cast_current(offer: Dictionary, registry: RefCounted) -> bool:
 func _cast_matches(entry: Dictionary, fact: Result, registry: RefCounted, offer: Dictionary) -> bool:
 	var roles: Dictionary = entry.roles
 	var snapshot := fact.snapshot()
+	if snapshot.type == "production.completed" and offer.state.has("career_skill"):
+		var recipe: Array = WorkOperations.RECIPES.get(StringName(snapshot.context.get("recipe_id","")),[])
+		if recipe.is_empty() or recipe[0] != offer.state.career_skill: return false
 	var lesson: Dictionary = snapshot.context.get("lesson", {})
 	if not lesson.is_empty() and lesson.get("instance_id") != offer.instance_id: return false
 	if not entry.pair.is_empty():

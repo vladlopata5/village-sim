@@ -1,0 +1,111 @@
+[
+  {
+    "id": "insecurity",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "state": {
+      "confidence": 0,
+      "last_work_day": -1
+    },
+    "events": [
+      "insecurity.win",
+      "insecurity.doubt",
+      "insecurity.support_actor",
+      "insecurity.support_other",
+      "insecurity.condemnation_actor",
+      "insecurity.condemnation_other",
+      "insecurity.reflection"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "perseverance",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "continuation_only": true,
+    "professional_xp_bonus": 0.2,
+    "state": {
+      "last_work_day": -1
+    },
+    "events": [
+      "perseverance.work",
+      "perseverance.doubt",
+      "perseverance.support_actor",
+      "perseverance.support_other",
+      "perseverance.condemnation_actor",
+      "perseverance.condemnation_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "disappointment",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "continuation_only": true,
+    "state": {
+      "motivation": 0,
+      "last_work_day": -1
+    },
+    "events": [
+      "disappointment.win",
+      "disappointment.kindness_actor",
+      "disappointment.kindness_other",
+      "disappointment.support_actor",
+      "disappointment.support_other",
+      "disappointment.condemnation_actor",
+      "disappointment.condemnation_other",
+      "disappointment.reflection",
+      "disappointment.pity"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "inspiration",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 7,
+    "continuation_only": true,
+    "professional_xp_bonus": 0.3,
+    "state": {
+      "last_work_day": -1
+    },
+    "events": [
+      "inspiration.work",
+      "inspiration.pleasant_actor",
+      "inspiration.pleasant_other",
+      "inspiration.reflection"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

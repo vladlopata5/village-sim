@@ -50,10 +50,12 @@ func event_text_projection() -> Dictionary:
 	return {"name": resident_name, "gender": gender, "name_forms": NameGrammar.forms(resident_name, gender, _name_forms, name_indeclinable)}
 var age: int
 const Profession = preload("res://scripts/resident_profession.gd")
+var profession_revision := 0
 var profession: Profession.Type:
 	set(value):
 		if profession == value: return
 		profession = value
+		profession_revision += 1
 		work_assignment_revision += 1
 const Inventory = preload("res://scripts/resident_inventory.gd")
 const Assignment = preload("res://scripts/resident_assignment.gd")
@@ -189,9 +191,13 @@ signal skill_changed(skill: Skill.Type, amount: int, previous_rank: int)
 signal skill_raised(transition_id: int, skill: Skill.Type, previous_rank: int, new_rank: int)
 # The only skill state. Ranks and efficiency are derived, without legacy levels.
 var xp_rng: RefCounted = RandomNumberGenerator.new()
+var professional_story_xp_bonus: Callable
 var _skill_xp: Dictionary = {}
 func _xp_multiplier(chance: float) -> int:
 	return 2 if chance>0.0 and xp_rng.randf()<chance else 1
+
+func _story_xp_bonus(skill: int) -> float:
+	return float(professional_story_xp_bonus.call(self, skill)) if professional_story_xp_bonus.is_valid() else 0.0
 var _skill_raise_sequence := 0
 var _skill_change_depth := 0
 var _publishing_skill_raises := false
@@ -202,7 +208,7 @@ func get_skill_rank(skill: Skill.Type) -> Skill.Rank:
 	return Skill.rank_for_xp(get_skill_xp(skill))
 func add_skill_xp(skill: Skill.Type, amount: int, training_cap: int = Balance.MAX_SKILL_XP) -> bool:
 	if not _skill_xp.has(skill): return false
-	var chance:=moodlets.xp_double_chance()
+	var chance:=minf(1.0, moodlets.xp_double_chance() + _story_xp_bonus(skill))
 	var gain := Skill.xp_gain(get_skill_xp(skill), amount, training_cap)
 	if gain<=0:return false
 	var multiplier:=_xp_multiplier(chance)
@@ -211,8 +217,18 @@ func add_skill_xp(skill: Skill.Type, amount: int, training_cap: int = Balance.MA
 func award_skill_xp(rules: SkillRules) -> bool:
 	if rules == null or not rules.is_valid(): return false
 	var chance:=moodlets.xp_double_chance()
-	if rules.reward_deltas(self).is_empty():return false
-	return _commit_skill_gains(rules.reward_deltas(self,_xp_multiplier(chance)))
+	var base := rules.reward_deltas(self)
+	if base.is_empty():return false
+	var skill := Profession.professional_skill(profession)
+	var bonus := _story_xp_bonus(skill) if base.has(skill) else 0.0
+	if bonus <= 0.0:
+		return _commit_skill_gains(rules.reward_deltas(self,_xp_multiplier(chance)))
+	# Preserve the shared roll for the bundle. Only the professional reward
+	# uses the expanded chance, and every reward still passes its training cap.
+	var roll: float = xp_rng.randf()
+	if roll < chance: return _commit_skill_gains(rules.reward_deltas(self,2))
+	if roll < minf(1.0,chance+bonus): base[skill] = rules.reward_deltas(self,2)[skill]
+	return _commit_skill_gains(base)
 
 func credit_construction_minutes(minutes: int) -> void:
 	if minutes <= 0: return

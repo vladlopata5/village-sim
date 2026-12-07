@@ -114,7 +114,14 @@
         "amount": -1
       }
     ],
-    "shared": "reconsideration"
+    "shared": "reconsideration",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ]
   },
   {
     "id": "embitterment.self_pity",
