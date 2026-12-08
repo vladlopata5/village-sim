@@ -49,17 +49,30 @@ func _run(fact: Result,admission: float,story: Array,background: Array,story_gua
 	for definition in stories+backgrounds:
 		if not valid_definition(definition) or ids.has(definition.id):return {"status":"invalid_definition"}
 		ids[definition.id]=true
-	var options:=_eligible(fact,snapshot,stories);var source: String="story"
-	if options.is_empty():options=_eligible(fact,snapshot,backgrounds);source="background"
-	if options.is_empty():return {"status":"no_match"}
-	# Reuse the ordinary positive-weight picker; there is no empty/none ticket.
-	var maximum:=0.0
-	for option in options:maximum=maxf(maximum,option.option_weight)
-	for option in options:option.option_weight/=maximum
-	var selected: Dictionary=Choice.pick(options,rng).definition
+	var options := _eligible(fact,snapshot,stories)
+	var selected: Dictionary = {}
+	var source := "story"
+	if not options.is_empty():
+		selected = _pick_event(options)
+		if snapshot.type == "social.resolved":
+			var chance: float = story_info.get("social_event_chance", 1.0)
+			if chance <= 0.0 or (chance < 1.0 and rng.randf() >= chance): selected = {}
+	if selected.is_empty():
+		options = _eligible(fact,snapshot,backgrounds)
+		if options.is_empty(): return {"status":"no_match"}
+		source = "background"
+		selected = _pick_event(options)
 	var outcome:=_commit(fact,snapshot,selected,minute,source,story_info,story_guard if source=="story" else Callable())
 	outcome["source"]=source
 	return outcome
+
+func _pick_event(options: Array) -> Dictionary:
+	# Reuse the ordinary positive-weight picker; there is no empty/none ticket.
+	var maximum := 0.0
+	for option in options: maximum = maxf(maximum,option.option_weight)
+	for option in options: option.option_weight /= maximum
+	return Choice.pick(options,rng).definition
+
 func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
 	var result: Array=[]
 	for definition in definitions:

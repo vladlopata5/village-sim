@@ -51,11 +51,15 @@ func event_text_projection() -> Dictionary:
 var age: int
 const Profession = preload("res://scripts/resident_profession.gd")
 var profession_revision := 0
+var _last_professional_xp_minute := -1
+var last_professional_xp_minute: int:
+	get: return _last_professional_xp_minute
 var profession: Profession.Type:
 	set(value):
 		if profession == value: return
 		profession = value
 		profession_revision += 1
+		_last_professional_xp_minute = -1
 		work_assignment_revision += 1
 const Inventory = preload("res://scripts/resident_inventory.gd")
 const Assignment = preload("res://scripts/resident_assignment.gd")
@@ -239,16 +243,20 @@ func credit_construction_minutes(minutes: int) -> void:
 func _commit_skill_gains(gains: Dictionary) -> bool:
 	if gains.is_empty(): return false
 	var changes: Array = []
+	var professional_skill := Profession.professional_skill(profession)
+	var minute := _result_minute()
 	# Commit every skill before publishing any callback. A nested award observes
 	# the whole reward, and all rank facts retain their original commit order.
 	for skill in gains:
 		var previous_rank := get_skill_rank(skill)
 		_skill_xp[skill] += gains[skill]
+		if skill == professional_skill and gains[skill] > 0 and minute >= 0:
+			_last_professional_xp_minute = minute
 		var new_rank := get_skill_rank(skill)
 		changes.append([skill, gains[skill], previous_rank])
 		if new_rank > previous_rank:
 			_skill_raise_sequence += 1
-			var fact:=ConfirmedResult.new(self,"skill.raised",str(_skill_raise_sequence),_result_minute(),[ConfirmedResult.resident(self,"actor")],{"skill":Skill.Type.keys()[skill].to_lower(),"previous_rank":previous_rank,"new_rank":new_rank})
+			var fact:=ConfirmedResult.new(self,"skill.raised",str(_skill_raise_sequence),minute,[ConfirmedResult.resident(self,"actor")],{"skill":Skill.Type.keys()[skill].to_lower(),"previous_rank":previous_rank,"new_rank":new_rank})
 			_pending_skill_raises.append([_skill_raise_sequence, skill, previous_rank, new_rank,fact])
 	_skill_change_depth += 1
 	for change in changes: skill_changed.emit(change[0] as Skill.Type, change[1], change[2])

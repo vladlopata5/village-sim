@@ -52,6 +52,13 @@ func starts_at_night() -> void:
 	link(world, first, second, 1)
 	link(world, first, hero, -1)
 	MoodSetup.set_value(hero, 90)
+	# Visit the hero first and choose Loneliness ahead of the eligible Feud.
+	var probe := RandomNumberGenerator.new()
+	for seed_value in 100:
+		probe.seed = seed_value
+		if probe.randi_range(0,world.residents.size()-1) == 2 and probe.randf() < 0.5:
+			world.story_director.rng.seed = seed_value
+			break
 	var outcome := night(world)
 	var story := story_of(world, hero, "loneliness")
 	check(not story.is_empty() and story.roles.keys() == ["hero"], "The ordinary production night can cast a high-mood hero with a negative tie")

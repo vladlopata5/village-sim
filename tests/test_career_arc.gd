@@ -13,6 +13,9 @@ class ExperienceRoll extends RefCounted:
 
 func _run() -> void:
 	await casting()
+	await recent_experience()
+	await inactivity()
+	await production_social_gate()
 	await work_events()
 	await social_and_leisure_events()
 	await routes()
@@ -21,10 +24,11 @@ func _run() -> void:
 	print("Career arc: %d checks, %d failures" % [checks, failures])
 	quit(int(failures != 0))
 
-func career_world(natural_weight: int = 0, retain_pride: bool = false) -> Node:
+func career_world(natural_weight: int = 0, retain_pride: bool = false, keep_social_chance: bool = false) -> Node:
 	var world := prepare_main(true,true,true)
 	var definitions: Array = world.story_director._definitions.values().duplicate(true)
 	for definition in definitions:
+		if not keep_social_chance and definition.has("social_event_chance"): definition.social_event_chance = 1.0
 		if definition.id == "insecurity": definition.weight = natural_weight
 		elif not retain_pride or definition.id != "pride": definition.weight = 0
 	check(world.story_director.configure(definitions), "The production career definitions load in Main3D")
@@ -39,9 +43,15 @@ func advance_night(world: Node, number: int, employed: Callable = Callable()) ->
 func start_career(world: Node, id: String, hero: RefCounted, saved: Dictionary = {}) -> String:
 	var director: RefCounted = world.story_director
 	var source := "new" if id == "insecurity" else "continuation"
-	check(director._start(director._definitions[id],{"hero":hero},world.player_control,1,
+	world.game_time.total_minutes = maxi(world.game_time.total_minutes,1380)
+	if id in ["insecurity","perseverance"] and hero.last_professional_xp_minute < 0:
+		var skill: int = preload("res://scripts/resident_profession.gd").professional_skill(hero.profession)
+		check(hero.add_skill_xp(skill,1), "The hero received a real professional XP award")
+	@warning_ignore("integer_division")
+	var night: int = (world.game_time.total_minutes + 60) / 1440
+	check(director._start(director._definitions[id],{"hero":hero},world.player_control,night,
 		{"started":[]},source,"",saved),"Start a fixture with the actual authored definition")
-	world.game_time.total_minutes = 1860
+	world.game_time.total_minutes = maxi(world.game_time.total_minutes,1860)
 	return story_of(world,hero,id).instance_id
 
 func casting() -> void:
@@ -50,6 +60,8 @@ func casting() -> void:
 	var experienced: RefCounted = world.residents[1]
 	var idle: RefCounted = world.residents[2]
 	for person in [hero,experienced,idle]: cook(world,person)
+	hero.add_skill_xp(Skills.COOKING,1)
+	idle.add_skill_xp(Skills.COOKING,1)
 	experienced.add_skill_xp(Skills.COOKING,400)
 	var result := advance_night(world,1,func(person): return person in [hero,experienced])
 	var story := story_of(world,hero,"insecurity")
@@ -210,6 +222,10 @@ func routes() -> void:
 				set_counter(world,setback.instance_id,"motivation",3)
 				advance_night(world,3)
 				check(story_of(world,hero,"perseverance").state.career_retry_used,"One return consumes the arc's retry")
+				for work_night in [7,11,15]:
+					world.game_time.total_minutes = (work_night-1)*1440+600
+					hero.add_skill_xp(Skills.COOKING,1)
+					check(advance_night(world,work_night).finished.is_empty(),"Recent awards keep the stage active")
 				advance_night(world,18)
 				var repeated := story_of(world,hero,"disappointment")
 				check(repeated.state.career_retry_used and repeated.state.career_arc == instance,"A new setback preserves the exhausted retry")
@@ -239,6 +255,8 @@ func professional_progress() -> void:
 		var roll := ExperienceRoll.new()
 		roll.value = 0.99
 		hero.xp_rng = roll
+		var final_night := 16 if scenario == "perseverance" else 11
+		world.game_time.total_minutes = (final_night-1)*1440+1379
 		hero.add_skill_xp(Skills.COOKING,400)
 		check(story_of(world,hero,scenario).state.career_rank_raised,"The ordinary rank receipt records the original professional promotion")
 		var result := advance_night(world,16 if scenario == "perseverance" else 11)
@@ -262,11 +280,11 @@ func professional_xp() -> void:
 	hero.xp_rng = roll
 	var award := WorkExperience.for_operation(&"sawmill_plank")
 	roll.value = 0.19
-	check(hero.award_skill_xp(award) and hero.get_skill_xp(Skills.WOODWORKING) == 6
+	check(hero.award_skill_xp(award) and hero.get_skill_xp(Skills.WOODWORKING) == 7
 		and hero.get_skill_xp(Skills.CRAFTING) == 1 and roll.calls == 1,"One ordinary roll doubles only the professional part of the work award")
 	roll.value = 0.21
 	hero.award_skill_xp(award)
-	check(hero.get_skill_xp(Skills.WOODWORKING) == 9 and hero.get_skill_xp(Skills.CRAFTING) == 2,
+	check(hero.get_skill_xp(Skills.WOODWORKING) == 10 and hero.get_skill_xp(Skills.CRAFTING) == 2,
 		"Outside the extra interval the same batch gains its ordinary XP")
 	start_career(world,"inspiration",hero)
 	roll.value = 0.29
@@ -277,6 +295,8 @@ func professional_xp() -> void:
 	hero.add_skill_xp(Skills.WOODWORKING,10)
 	check(hero.get_skill_xp(Skills.WOODWORKING) == 36,"The overlapping 20 and 30 percentage points do not sum")
 	var director: RefCounted = world.story_director
+	world.game_time.total_minutes = 1380+5*1440-1
+	hero.add_skill_xp(Skills.WOODWORKING,1)
 	check(advance_night(world,8).finished.any(func(row): return row.definition_id == "inspiration")
 		and director.professional_xp_bonus(hero,Skills.WOODWORKING) == 0.20,
 		"The earlier bonus resumes after the newer story expires")
@@ -289,5 +309,123 @@ func professional_xp() -> void:
 	start_career(world,"perseverance",hero)
 	check(director.professional_xp_bonus(hero,Skills.WOODWORKING) == 0.20,
 		"The newest modifier wins even when it is smaller")
+	world.free()
+	await process_frame
+
+func recent_experience() -> void:
+	var world := career_world()
+	var hero: RefCounted = world.residents[0]
+	var director: RefCounted = world.story_director
+	cook(world,hero)
+	var definitions := [director._definitions.insecurity,director._definitions.perseverance]
+	var start_minute: int = world.game_time.total_minutes
+	for definition in definitions:
+		check(not director._fits(hero,definition,"hero",world.player_control),"No award means no professional story")
+	hero.add_skill_xp(Skills.CRAFTING,15)
+	check(hero.last_professional_xp_minute == -1, "Secondary XP cannot satisfy professional eligibility")
+	hero.add_skill_xp(Skills.COOKING,1)
+	check(hero.last_professional_xp_minute == start_minute,"The ordinary award records the confirmed clock time")
+	world.game_time.total_minutes = start_minute + 3*1440
+	for definition in definitions:
+		check(director._fits(hero,definition,"hero",world.player_control),"Exactly three days old is still within the window")
+	world.game_time.total_minutes += 1
+	hero.add_skill_xp(Skills.COOKING,1,1)
+	for definition in definitions:
+		check(not director._fits(hero,definition,"hero",world.player_control),"A capped award cannot refresh an expired window")
+	hero.award_skill_xp(WorkExperience.for_operation(&"fried_mushroom"))
+	check(hero.last_professional_xp_minute == world.game_time.total_minutes,"A successful production award refreshes the window")
+	world.player_control.assign_profession(hero.id,ProfessionType.SAWYER)
+	cook(world,hero)
+	check(hero.last_professional_xp_minute == -1,"A profession change ends the previous period of employment")
+	var instance := start_career(world,"disappointment",hero)
+	set_counter(world,instance,"motivation",3)
+	var ending := advance_night(world,5)
+	check(ending.finished.size() == 1 and ending.started.is_empty(),
+		"A ready Disappointment hero without current professional XP cannot start Perseverance")
+	world.free()
+	await process_frame
+
+func inactivity() -> void:
+	for refreshed in [false,true]:
+		var world := career_world()
+		var hero: RefCounted = world.residents[0]
+		cook(world,hero)
+		world.game_time.total_minutes = 420 # The admission award predates the active story.
+		hero.add_skill_xp(Skills.COOKING,1)
+		start_career(world,"perseverance",hero)
+		check(advance_night(world,5).finished.is_empty(),"Four full days do not end Perseverance")
+		if refreshed:
+			world.game_time.total_minutes = 1380+5*1440-1
+			hero.award_skill_xp(WorkExperience.for_operation(&"fried_mushroom"))
+		else:
+			hero.add_skill_xp(Skills.CRAFTING,1)
+		var outcome := advance_night(world,6)
+		if refreshed:
+			check(outcome.finished.is_empty(),"A confirmed award restarts the inactivity interval")
+			check(advance_night(world,10).finished.is_empty(),"The refreshed timer holds for nearly five days")
+			outcome = advance_night(world,11)
+		check(outcome.finished.size() == 1 and outcome.finished[0].reasons == ["career_inactivity"]
+			and outcome.started.is_empty(),"Five active days without professional XP end the story without disappointment")
+		check(world.story_director.professional_xp_bonus(hero,Skills.COOKING) == 0.0,
+			"The bonus ends with the story")
+		world.free()
+		await process_frame
+	var expired := career_world()
+	var hero: RefCounted = expired.residents[0]
+	cook(expired,hero)
+	start_career(expired,"perseverance",hero)
+	var late := advance_night(expired,16)
+	check(late.finished[0].reasons.has("duration") and late.finished[0].reasons.has("career_inactivity")
+		and late.started.is_empty(),"A skipped night cannot turn inactivity into Disappointment at the deadline")
+	expired.free()
+	await process_frame
+
+func production_social_gate() -> void:
+	var world := career_world(0,false,true)
+	var director: RefCounted = world.story_director
+	var hero: RefCounted = world.residents[0]
+	var partner: RefCounted = world.residents[1]
+	var authored := ["insecurity","perseverance","disappointment","inspiration"]
+	var counts := [0,0]
+	for id in director._definitions:
+		if id in authored:
+			check(is_equal_approx(director._definitions[id].social_event_chance,0.2),"The production career story has 20 percent social admission")
+			counts[0] += 1
+		else:
+			check(not director._definitions[id].has("social_event_chance"),"Other stories retain the ordinary probability")
+			counts[1] += 1
+	check(counts == [4,12],"All sixteen production definitions were verified")
+	var probe := RandomNumberGenerator.new()
+	var seeds := [-1,-1]
+	for candidate in 100:
+		probe.seed = candidate
+		if probe.randf() >= 0.5: continue
+		probe.randf()
+		seeds[int(probe.randf()<0.2)] = candidate
+		if not -1 in seeds: break
+	check(not -1 in seeds,"Both outcomes exist after the ordinary gate")
+	# Only the newer story's gate is considered. The older story is admitted
+	# at 100 percent but may not be retried after the newer offer is declined.
+	director._definitions.insecurity.social_event_chance = 1.0
+	cook(world,hero)
+	start_career(world,"insecurity",hero)
+	start_career(world,"disappointment",hero)
+	var committed: Array = []
+	world.day_events.event_committed.connect(func(context, _receipt): committed.append(context))
+	for passes in [false,true]:
+		world.day_events.rng.seed = seeds[int(passes)]
+		world.social_events.rng.cursor = 0
+		world.social_events.rng.rolls = [100,100]
+		var contact_result: RefCounted = world.social_events.resolve(hero,partner,SocialResult.Context.CONVERSATION)
+		var expected := "disappointment.support_actor" if passes else "social.conversation_pleasant"
+		check(committed.size() == 1 + int(passes) and committed.back().definition_id == expected,
+			"The chosen story either commits or falls back to the existing background")
+		var rng_state: int = world.day_events.rng.state
+		world.social_events.interaction_committed.emit(contact_result)
+		check(committed.size() == 1 + int(passes) and world.day_events.rng.state == rng_state,
+			"A repeated receipt cannot generate another gate or background")
+	check(story_of(world,hero,"insecurity").state.confidence == 0,"A rejected newer story cannot retry the older story")
+	personal(world,"leisure.completed","unchecked-social",{"mood":70})
+	check(story_of(world,hero,"disappointment").state.motivation == 2,"Personal events retain the ordinary 50 percent gate")
 	world.free()
 	await process_frame

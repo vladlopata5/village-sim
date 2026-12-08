@@ -5,6 +5,7 @@
       "hero"
     ],
     "weight": 1,
+    "social_event_chance": 0.2,
     "max_days": 10,
     "state": {
       "confidence": 0,
@@ -32,6 +33,7 @@
       "hero"
     ],
     "weight": 1,
+    "social_event_chance": 0.2,
     "max_days": 15,
     "continuation_only": true,
     "professional_xp_bonus": 0.2,
@@ -59,6 +61,7 @@
       "hero"
     ],
     "weight": 1,
+    "social_event_chance": 0.2,
     "max_days": 10,
     "continuation_only": true,
     "state": {
@@ -89,6 +92,7 @@
       "hero"
     ],
     "weight": 1,
+    "social_event_chance": 0.2,
     "max_days": 7,
     "continuation_only": true,
     "professional_xp_bonus": 0.3,

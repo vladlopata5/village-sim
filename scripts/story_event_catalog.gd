@@ -105,8 +105,9 @@ func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, pers
 			definitions.append(entry.event.duplicate(true))
 		if not definitions.is_empty():
 			var guard := _still_allowed.bind(fact, director, registry, offer, participant_role, _revision)
-			return {"definitions": definitions, "guard": guard,
-				"story": {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}}
+			var story := {"definition_id": offer.definition_id, "instance_id": offer.instance_id, "roles": offer.roles}
+			if offer.has("social_event_chance"): story["social_event_chance"] = offer.social_event_chance
+			return {"definitions": definitions, "guard": guard, "story": story}
 	return {}
 
 func _still_allowed(event: Dictionary, fact: Result, director: RefCounted, registry: RefCounted, offer: Dictionary, participant_role: String, revision: int) -> bool:

@@ -3,6 +3,7 @@ extends RefCounted
 const Data = preload("res://scripts/event_store_data.gd")
 const Choice = preload("res://scripts/weighted_choice.gd")
 const Clock = preload("res://scripts/game_time.gd")
+const Balance = preload("res://scripts/balance_config.gd")
 const Traits = preload("res://scripts/trait_type.gd").Type
 const Needs = preload("res://scripts/need_type.gd").Type
 const Activity = preload("res://scripts/resident_activity.gd").Type
@@ -181,9 +182,12 @@ static func _has_role(story: Dictionary, person: RefCounted) -> bool:
 		if identity.instance == person.get_instance_id() and identity.id == String(person.id): return true
 	return false
 
-static func _event_offer(story: Dictionary) -> Dictionary:
-	return {"instance_id": story.instance_id, "definition_id": story.definition_id,
+func _event_offer(story: Dictionary) -> Dictionary:
+	var offer := {"instance_id": story.instance_id, "definition_id": story.definition_id,
 		"roles": story.roles, "events": story.events, "state": story.state}
+	var definition: Dictionary = _definitions[story.definition_id]
+	if definition.has("social_event_chance"): offer["social_event_chance"] = definition.social_event_chance
+	return offer
 
 const CAREER_TOPICS := {
 	"insecurity": ["Уверенность в профессии","confidence"],
@@ -316,12 +320,15 @@ static func _matches_pair(story: Dictionary, first: RefCounted, second: RefCount
 static func _matches_opponent(story: Dictionary, hero: RefCounted, opponent: RefCounted) -> bool:
 	return hero != null and opponent != null and story.roles.hero.instance == hero.get_instance_id() and story.roles.opponent.instance == opponent.get_instance_id()
 
+func _minute() -> int:
+	var clock: Node = _clock_ref.get_ref() if _clock_ref != null else null
+	return clock.total_minutes if is_instance_valid(clock) else -1
+
 func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	if _busy: return {"status": "busy"}
 	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
-	var clock: Node = _clock_ref.get_ref() if _clock_ref != null else null
-	if registry == null or not is_instance_valid(clock) or clock.total_minutes < 0: return {"status": "invalid_world"}
-	var minute: int = clock.total_minutes
+	var minute := _minute()
+	if registry == null or minute < 0: return {"status": "invalid_world"}
 	var time: int = minute % Clock.MINUTES_PER_DAY
 	if time >= Clock.NIGHT_END and time < Clock.NIGHT_START: return {"status": "not_night"}
 	@warning_ignore("integer_division")
@@ -443,7 +450,7 @@ func _continue_story(story: Dictionary, definition: Dictionary, reasons: Array, 
 
 func _continue_career(story: Dictionary, reasons: Array, people: Array, registry: RefCounted, night: int, outcome: Dictionary) -> void:
 	var hero := _person(story.roles.hero, registry)
-	if hero == null or not _career_current(story,hero): return
+	if hero == null or not _career_current(story,hero) or "career_inactivity" in reasons: return
 	var target := ""
 	if "career_rank_raised" in reasons: target = "inspiration"
 	elif "career_discouraged" in reasons or (story.definition_id == "perseverance" and "duration" in reasons):
@@ -631,6 +638,11 @@ func _finish_career(story: Dictionary, registry: RefCounted, reasons: Array) -> 
 	if story.definition_id == "inspiration":
 		if hero.get_skill_rank(story.state.career_skill) == Skill.Rank.MASTER: reasons.append("career_mastered")
 		return
+	if story.definition_id == "perseverance":
+		var last_active := maxi(story.state.started_minute, hero.last_professional_xp_minute)
+		if _minute() - last_active >= Balance.CAREER_INACTIVE_DAYS * Clock.MINUTES_PER_DAY:
+			reasons.append("career_inactivity")
+			return
 	if story.state.get("career_rank_raised",false):
 		reasons.append("career_rank_raised")
 		return
@@ -658,6 +670,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		state["career_profession_revision"] = cast.hero.profession_revision
 		state["rank_hero"] = cast.hero.get_skill_rank(skill)
 		state["career_retry_used"] = saved_loss.get("career_retry_used",false)
+		if definition.id == "perseverance": state["started_minute"] = _minute()
 	if definition.get("continuation_only", false) and definition.id in ["obsession", "truce"] and source != "continuation": return false
 	if definition.id == "obsession":
 		state["tragedy"] = false
@@ -726,6 +739,9 @@ func _fits(person: RefCounted, definition: Dictionary, role: String, registry: R
 		var skill := Profession.professional_skill(person.profession)
 		if skill < 0: return false
 		if definition.id in ["insecurity","perseverance"]:
+			var last_xp: int = person.last_professional_xp_minute
+			var elapsed := _minute() - last_xp
+			if last_xp < 0 or elapsed < 0 or elapsed > Balance.CAREER_RECENT_XP_DAYS * Clock.MINUTES_PER_DAY: return false
 			if _has_work_context.is_valid() and not _has_work_context.call(person): return false
 			var rank: int = person.get_skill_rank(skill)
 			if definition.id == "insecurity" and rank != Skill.Rank.PROFANE: return false
@@ -867,7 +883,7 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers", "professional_xp_bonus"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers", "professional_xp_bonus", "social_event_chance"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
@@ -879,6 +895,8 @@ static func _valid_definition(value: Variant) -> bool:
 		if not Data.integer(value.get("state",{}).get("last_work_day")): return false
 		if value.id == "insecurity" and not Data.integer(value.state.get("confidence")): return false
 		if value.id == "disappointment" and not Data.integer(value.state.get("motivation")): return false
+	var chance: Variant = value.get("social_event_chance", 1.0)
+	if not Data.number(chance) or chance < 0.0 or chance > 1.0: return false
 	if value.has("professional_xp_bonus"):
 		var bonus: Variant = value.professional_xp_bonus
 		if value.id not in ["perseverance","inspiration"] or not Data.number(bonus) or bonus <= 0.0 or bonus > 1.0: return false

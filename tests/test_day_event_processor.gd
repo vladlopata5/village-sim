@@ -48,6 +48,7 @@ func mood(owner_role: String="actor",type: String="sample") -> Dictionary:
 
 func run() -> void:
 	admission()
+	story_social_admission()
 	candidates_and_conditions()
 	mandatory_effects()
 	failures_are_atomic()
@@ -160,3 +161,48 @@ func actual_chat() -> void:
 	f.processor.event_committed.connect(chat.publish)
 	check(f.processor.handle(fact(f),1.0,[],[definition()]).status=="completed" and feed.messages.size()==1 and feed.messages[0].text=="Реплика для чата; background; Иван, Анна; День 1 · Весна 10:00.","Committed context reaches the existing feed through the passive chat controller")
 	feed.free();cleanup(f);await process_frame
+
+func story_social_admission() -> void:
+	var f := fixture()
+	var story := definition("story")
+	var background := definition()
+	story.trigger = "social.resolved"
+	background.trigger = story.trigger
+	var probe := RandomNumberGenerator.new()
+	for mode in ["default","full","zero","partial"]:
+		var info := {}
+		if mode != "default":
+			info["social_event_chance"] = {"full":1.0,"zero":0.0,"partial":0.2}[mode]
+		var plotted := 0
+		for seed_value in range(2000 if mode == "partial" else 4):
+			probe.seed = seed_value
+			f.processor.rng.seed = seed_value
+			var admitted := probe.randf() < 0.5
+			var selects_story := false
+			if admitted:
+				probe.randf() # Story selection precedes the supplemental roll.
+				selects_story = mode != "zero"
+				if mode == "partial": selects_story = probe.randf() < 0.2
+				if not selects_story: probe.randf() # Background choice.
+			var outcome: Dictionary = f.processor.handle(social_fact(f),0.5,[story],[background],Callable(),info)
+			var expected := "story" if selects_story else "background"
+			check(outcome.get("definition_id","") == (expected if admitted else "")
+				and f.processor.rng.state == probe.state,"Correct choice and exact draw sequence for " + mode)
+			plotted += int(outcome.get("source") == "story")
+		if mode == "partial":
+			check(plotted > 160 and plotted < 240,"20 percent of admitted matching contacts gives about 10 percent overall")
+	check(f.processor.handle(social_fact(f),1.0,[story],[],Callable(),{"social_event_chance":0.0}).status == "no_match",
+		"A declined story with no eligible background produces no event")
+	var only_meal: Dictionary = f.processor.handle(fact(f),1.0,[definition("personal")],[],Callable(),{"social_event_chance":0.0})
+	check(only_meal.get("definition_id","") == "personal","The extra gate applies only to social facts")
+	var director := preload("res://scripts/night_story_director.gd").new()
+	var row := {"id":"fixture","roles":["hero"],"weight":1,"max_days":1,"events":[],"continuations":[{"story":"","weight":1}]}
+	for chance in [0,0.2,1,-0.01,1.01,"0.2",false,INF]:
+		row["social_event_chance"] = chance
+		check(director.configure([row]) == (chance in [0,0.2,1] and not chance is bool),"Story definition validates the numeric chance range")
+	cleanup(f)
+
+func social_fact(f: Dictionary) -> RefCounted:
+	sequence += 1
+	return Result.new(f.a,"social.resolved","social:%d"%sequence,f.clock.total_minutes,
+		[Result.resident(f.a,"actor"),Result.resident(f.b,"other")],{})
