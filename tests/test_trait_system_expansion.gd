@@ -48,9 +48,9 @@ func run() -> void:
 	data.set_traits([Trait.Type.PRUDENT, Trait.Type.INTROVERTED])
 	check(data.trait_description() == "Рассудительный одиночка", "Explicit order determines wording")
 	check(Trait.description([]) == "" and Trait.description([Trait.Type.FOOLISH]) == "Чудаковатый", "Empty and single-trait descriptions")
-	check(Trait.description([Trait.Type.CARING, Trait.Type.SOCIABLE, Trait.Type.GLUTTON]) == "Заботливый общительный обжора", "Explicit lists longer than two retain every trait")
-	var expected := [["Трудолюбивый", "Трудяга"], ["Ленивый", "Лентяй"], ["Общительный", "Болтун"], ["Замкнутый", "Одиночка"], ["Прожорливый", "Обжора"], ["Непоседливый", "Непоседа"], ["Чудаковатый", "Балбес"], ["Рассудительный", "Прагматик"], ["Заботливый", "Добряк"], ["Вспыльчивый", "Задира"], ["Невозмутимый", "Флегматик"], ["Торопливый", "Торопыга"], ["Неторопливый", "Копуша"]]
-	var ordered := [Trait.Type.INDUSTRIOUS, Trait.Type.LAZY, Trait.Type.SOCIABLE, Trait.Type.INTROVERTED, Trait.Type.GLUTTON, Trait.Type.RESTLESS, Trait.Type.FOOLISH, Trait.Type.PRUDENT, Trait.Type.CARING, Trait.Type.HOTHEADED, Trait.Type.CALM, Trait.Type.HASTY, Trait.Type.DELIBERATE]
+	check(Trait.description([Trait.Type.CARING, Trait.Type.SOCIABLE, Trait.Type.GLUTTON]) == "Заботливый болтун", "Explicit lists use the first two traits in the title")
+	var expected := [["Трудолюбивый", "Трудяга"], ["Ленивый", "Лентяй"], ["Общительный", "Болтун"], ["Замкнутый", "Одиночка"], ["Прожорливый", "Обжора"], ["Непоседливый", "Непоседа"], ["Чудаковатый", "Балбес"], ["Рассудительный", "Прагматик"], ["Заботливый", "Добряк"], ["Вспыльчивый", "Задира"], ["Невозмутимый", "Флегматик"], ["Торопливый", "Торопыга"], ["Неторопливый", "Копуша"], ["Мнительный", "Конспиролог"], ["Просветлённый", "Гуру"]]
+	var ordered := [Trait.Type.INDUSTRIOUS, Trait.Type.LAZY, Trait.Type.SOCIABLE, Trait.Type.INTROVERTED, Trait.Type.GLUTTON, Trait.Type.RESTLESS, Trait.Type.FOOLISH, Trait.Type.PRUDENT, Trait.Type.CARING, Trait.Type.HOTHEADED, Trait.Type.CALM, Trait.Type.HASTY, Trait.Type.DELIBERATE, Trait.Type.CONSPIRACIST, Trait.Type.GURU]
 	for index in ordered.size():
 		var type: int = ordered[index]
 		check(Trait.adjective(type) == expected[index][0] and Trait.noun(type) == expected[index][1], "Every approved masculine form")

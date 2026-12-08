@@ -1,0 +1,1080 @@
+[
+  {
+    "id": "suspicion.kindness_actor",
+    "title": "Странная любезность",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.kindness_other",
+    "title": "Странная любезность",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.hostility_actor",
+    "title": "Враждебное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.hostility_other",
+    "title": "Враждебное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.hidden_actor",
+    "title": "Скрытый смысл",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.hidden_other",
+    "title": "Скрытый смысл",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.honesty_actor",
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.honesty_other",
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.ominous",
+    "title": "Зловещие догадки",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "lte",
+        "value": 30
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "suspicion.sane",
+    "title": "Здравые мысли",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "investigation.sharing_actor",
+    "title": "Делиться подозрениями",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.sharing_other",
+    "title": "Делиться подозрениями",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.suspicious_positive_actor",
+    "title": "Подозрительное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.suspicious_positive_other",
+    "title": "Подозрительное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.suspicious_negative_actor",
+    "title": "Подозрительное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.suspicious_negative_other",
+    "title": "Подозрительное поведение",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation.persuasion_actor",
+    "title": "Попытка переубеждения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "investigation.persuasion_other",
+    "title": "Попытка переубеждения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "investigation.reflection",
+    "title": "Переосмысление",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "investigation.ominous",
+    "title": "Зловещие догадки",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "lte",
+        "value": 30
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "conviction",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.sharing_actor",
+    "title": "Делиться подозрениями",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.sharing_other",
+    "title": "Делиться подозрениями",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.blame_actor",
+    "title": "Взаимные обвинения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.blame_other",
+    "title": "Взаимные обвинения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.mocking_actor",
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "conspiracy_mockery",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "context": {
+          "display_name": "Насмешка"
+        }
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory.mocking_other",
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "conspiracy_mockery",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": -10
+          }
+        ],
+        "context": {
+          "display_name": "Насмешка"
+        }
+      }
+    ]
+  },
+  {
+    "id": "paranoia.intentions_actor",
+    "title": "Скрытые намерения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia.intentions_other",
+    "title": "Скрытые намерения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia.blame_actor",
+    "title": "Взаимные обвинения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia.blame_other",
+    "title": "Взаимные обвинения",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia.honesty_actor",
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -2
+      }
+    ]
+  },
+  {
+    "id": "paranoia.honesty_other",
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -2
+      }
+    ]
+  },
+  {
+    "id": "paranoia.ominous",
+    "title": "Зловещие догадки",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "lte",
+        "value": 30
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia.reflection",
+    "title": "Переосмысление",
+    "trigger": "leisure.completed",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "suspicion",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "enlightenment.dispel_actor",
+    "title": "Развеивание слухов",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "actor": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "moodlets",
+        "op": "has",
+        "value": "suspicious",
+        "role": "other"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.remove_type",
+        "owner": "other",
+        "definition": "suspicious"
+      }
+    ]
+  },
+  {
+    "id": "enlightenment.dispel_other",
+    "title": "Развеивание слухов",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "story_roles": {
+      "other": "hero"
+    },
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "moodlets",
+        "op": "has",
+        "value": "suspicious",
+        "role": "actor"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.remove_type",
+        "owner": "actor",
+        "definition": "suspicious"
+      }
+    ]
+  }
+]

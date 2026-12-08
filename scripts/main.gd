@@ -41,6 +41,7 @@ var story_director = preload("res://scripts/night_story_director.gd").new()
 var chat_controller = preload("res://scripts/chat_controller.gd").new()
 var day_events = preload("res://scripts/day_event_processor.gd").new()
 var _day_background: Array = []
+var _temporary_background_index: Dictionary = {}
 var _day_skill_sources: Dictionary = {} # Live weak identities, not a result history.
 const Skill = preload("res://scripts/skill_type.gd")
 var _lesson_consumer := RefCounted.new()
@@ -176,7 +177,8 @@ func _setup_story_director() -> void:
 	var rapprochement: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/rapprochement.json"))
 	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/understanding.json"))
 	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/career.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career)
+	var conspiracy: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/conspiracy.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -218,6 +220,13 @@ func _setup_day_events() -> void:
 		push_error("Invalid daytime background definitions")
 		return
 	_day_background = parser.data
+	var temporary: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/conspiracy_background.json"))
+	var processor = preload("res://scripts/day_event_processor.gd")
+	var permanent_ids: Array = _day_background.map(func(event): return event.id)
+	assert(temporary is Array, "Missing temporary backgrounds")
+	for event in temporary:
+		assert(processor.valid_definition(event) and event.id not in permanent_ids and not _temporary_background_index.has(event.id), "Invalid temporary background")
+		_temporary_background_index[event.id] = event
 	var stories: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_mentorship.json"))
 	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_quarrel.json"))
@@ -230,7 +239,8 @@ func _setup_day_events() -> void:
 	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_understanding.json"))
 	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_shared.json"))
 	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_career.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career, shared)
+	var conspiracy: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_conspiracy.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy, shared)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 
@@ -252,8 +262,9 @@ func _on_day_social_committed(result: RefCounted) -> void:
 func _on_personal_result(fact: RefCounted, producer: Node) -> void:
 	if not fact.belongs_to(producer): return
 	var offered: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	if offered.definitions.is_empty(): return
-	day_events.handle(fact, Balance.PERSONAL_STORY_EVENT_CHANCE, offered.definitions, [], offered.guard, offered.story)
+	var background := _temporary_background(fact.snapshot().type)
+	if offered.definitions.is_empty() and background.is_empty(): return
+	day_events.handle(fact, Balance.PERSONAL_STORY_EVENT_CHANCE, offered.definitions, background, offered.guard, offered.story)
 
 func _process_lessons() -> void:
 	if _processing_lessons or day_events.is_processing(): return
@@ -272,7 +283,14 @@ func _process_lessons() -> void:
 
 func _handle_day_fact(fact: RefCounted, admission: float) -> void:
 	var offered: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	day_events.handle(fact, admission, offered.definitions, _day_background, offered.guard, offered.story)
+	day_events.handle(fact, admission, offered.definitions, _day_background + _temporary_background(fact.snapshot().type), offered.guard, offered.story)
+
+func _temporary_background(trigger: String) -> Array:
+	var result: Array = []
+	for id in story_director.temporary_background_ids():
+		var event: Dictionary = _temporary_background_index.get(id,{})
+		if not event.is_empty() and event.trigger == trigger: result.append(event)
+	return result
 
 func _sync_day_skill_sources() -> void:
 	for id in _day_skill_sources.keys():

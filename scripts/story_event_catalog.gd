@@ -18,6 +18,7 @@ func configure(definitions: Array, shared_definitions: Array = []) -> bool:
 	for value in definitions:
 		if not value is Dictionary: return false
 		var event: Dictionary = value.duplicate(true)
+		if event.has("chance"): return false # The additional story gate belongs to its active definition.
 		if event.has("shared"):
 			if not _expand_shared(event, shared): return false
 		elif event.has("perspective"):

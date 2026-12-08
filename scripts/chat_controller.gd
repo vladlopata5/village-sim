@@ -7,6 +7,7 @@ const Data = preload("res://scripts/event_store_data.gd")
 const Facts = preload("res://scripts/event_facts.gd")
 const Skills = preload("res://scripts/skill_type.gd")
 const Chronicle = preload("res://scripts/settlement_chronicle.gd")
+const Conspiracy = preload("res://scripts/conspiracy_arc.gd")
 const BuildingDefinition = preload("res://scripts/building_definition.gd")
 const BuildingType = preload("res://scripts/building_type.gd")
 const SocialLinks = preload("res://scripts/social_link_store.gd")
@@ -211,8 +212,18 @@ func _try_thought() -> void:
 	if thought_provider.is_valid():
 		var story: Dictionary = thought_provider.call(person)
 		if not story.is_empty():
-			text = "Повседневная мысль; %s; %s; %s=%d" % [STORY_NAMES[story.definition_id], story.topic, story.counter, story.value]
+			text = "Повседневная мысль; %s; %s" % [story_name(story.definition_id), story.topic]
+			if story.has("counter"): text += "; %s=%d" % [story.counter, story.value]
+			if Conspiracy.THEMES.has(story.definition_id): context["theme"] = story.definition_id
 	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
+
+static func story_name(id: String) -> String:
+	return Conspiracy.THEMES[id][0] if Conspiracy.THEMES.has(id) else STORY_NAMES.get(id,id)
+
+static func _message_theme(context: Dictionary) -> Array:
+	var story: Variant = context.get("story",{})
+	var id: String = context.get("theme",story.get("definition_id","") if story is Dictionary else "")
+	return Conspiracy.THEMES.get(id,[])
 
 func _background(context: Dictionary) -> bool:
 	return context.get("source")=="background" and context.get("definition_id") not in SYSTEM_EVENTS
@@ -271,6 +282,8 @@ func _deliver(text: String, context: Dictionary, discussion: Dictionary = {}, re
 		if is_instance_valid(feed) and delivered is Label and is_instance_valid(delivered) and feed.has_message(delivered):
 			var handle := {"feed": weakref(feed), "message": weakref(delivered)}
 			if not plan.is_empty():
+				var theme := _message_theme(context)
+				if not theme.is_empty(): delivered.set_meta("chat_reaction_topic",theme[2])
 				_pending_reactions.append(handle.merged({"counts": plan.counts, "due": created_at + plan.delay}))
 			if reply_to != 0:
 				delivered.set_meta("chat_reply", {"parent": reply_to, "root": discussion.root_id, "topic": discussion.topic})
@@ -299,7 +312,7 @@ func format_context(context: Dictionary) -> String:
 	if Data.integer(result.get("new_rank")): parts.append("ранг %d" % int(result.new_rank))
 	var story: Variant = context.get("story",{})
 	if story is Dictionary and Data.text(story.get("definition_id")):
-		parts.append(STORY_NAMES.get(story.definition_id,story.definition_id))
+		parts.append(story_name(story.definition_id))
 	if Data.minute(context.get("minute")):
 		parts.append(Chronicle.date_text(int(context.minute))+" "+Chronicle.time_text(int(context.minute)))
 	return "; ".join(parts)+"."
@@ -420,6 +433,8 @@ func _discussion(context: Dictionary) -> Dictionary:
 	var definition: String = context.get("definition_id", "Сообщение")
 	var topic: String = context.get("event_title", EVENT_NAMES.get(definition, definition))
 	if context.get("source") == "thought": topic = "Повседневная мысль"
+	var theme := _message_theme(context)
+	if not theme.is_empty(): topic += " · " + theme[3]
 	var professions: Array = []
 	var skill := -1
 	var kind := _reaction_kind(context)
@@ -533,7 +548,13 @@ func _publish_reply(pending: Dictionary, person: RefCounted, registry: RefCounte
 	var parts: PackedStringArray = ["Ответ", person.resident_name, "на " + parent, pending.discussion.topic,
 		"настроение %d" % roundi(mood), "черты характера: " + traits]
 	if author != null: parts.append("отношение к автору: %d" % person.get_opinion(author.id))
+	var theme_id := Conspiracy.resident_theme(person)
+	if thought_provider.is_valid():
+		var current: Dictionary = thought_provider.call(person)
+		if Conspiracy.THEMES.has(current.get("definition_id","")): theme_id = current.definition_id
+	if not theme_id.is_empty(): parts.append(Conspiracy.THEMES[theme_id][3])
 	var identity := Result.resident(person, "actor")
 	identity["name"] = person.resident_name
-	return _deliver("; ".join(parts) + ".", {"source": "reply", "participants": [identity],
-		"context": {"mood": mood}}, pending.discussion, pending.message.get_ref().get_instance_id())
+	var context := {"source": "reply", "participants": [identity], "context": {"mood": mood}}
+	if not theme_id.is_empty(): context["theme"] = theme_id
+	return _deliver("; ".join(parts) + ".",context,pending.discussion,pending.message.get_ref().get_instance_id())

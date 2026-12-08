@@ -4,6 +4,7 @@ const Data = preload("res://scripts/event_store_data.gd")
 const Choice = preload("res://scripts/weighted_choice.gd")
 const Clock = preload("res://scripts/game_time.gd")
 const Balance = preload("res://scripts/balance_config.gd")
+const Conspiracy = preload("res://scripts/conspiracy_arc.gd")
 const Traits = preload("res://scripts/trait_type.gd").Type
 const Needs = preload("res://scripts/need_type.gd").Type
 const Activity = preload("res://scripts/resident_activity.gd").Type
@@ -17,6 +18,7 @@ var _registry_ref: WeakRef
 var _clock_ref: WeakRef
 var _definitions: Dictionary = {}
 var _active: Array = []
+var _scoped_moodlets: Dictionary = {}
 var _last_night := -1
 var _sequence := 0
 var _busy := false
@@ -36,8 +38,13 @@ func setup(registry: RefCounted, clock: Node) -> void:
 func configure(definitions: Array) -> bool:
 	if _busy or not _active.is_empty() or not Data.json_value(definitions): return false
 	var prepared: Dictionary = {}
+	var limits: Dictionary = {}
 	for definition in definitions:
 		if not _valid_definition(definition) or prepared.has(definition.id): return false
+		var group: String = definition.get("concurrency_group","")
+		if not group.is_empty():
+			if limits.has(group) and limits[group] != definition.max_concurrent: return false
+			limits[group] = definition.max_concurrent
 		prepared[definition.id] = definition.duplicate(true)
 	for definition in prepared.values():
 		if definition.has("fall_followup"):
@@ -154,6 +161,20 @@ func _apply_state_increment(prepared: Dictionary) -> void:
 			story.state[prepared.field] = prepared.after
 			return
 
+func temporary_background_ids() -> Array:
+	var ids := {}
+	for story in _active:
+		for id in _definitions[story.definition_id].get("temporary_background", []): ids[id] = true
+	return ids.keys()
+
+func _group_has_room(definition: Dictionary) -> bool:
+	var group: String = definition.get("concurrency_group","")
+	if group.is_empty(): return true
+	var occupied := 0
+	for story in _active:
+		if _definitions[story.definition_id].get("concurrency_group","") == group: occupied += 1
+	return occupied < definition.max_concurrent
+
 func active_stories() -> Array:
 	return _readonly_copy(_active)
 
@@ -211,6 +232,7 @@ func professional_xp_bonus(person: RefCounted, skill: int) -> float:
 func thought_for(person: RefCounted) -> Dictionary:
 	for offer in stories_for(person):
 		var story_id: String = offer.definition_id
+		if Conspiracy.THEMES.has(story_id): return Conspiracy.thought(story_id,offer.state)
 		if story_id in CAREER_TOPICS:
 			var topic: Array = CAREER_TOPICS[story_id]
 			var field: String = topic[1]
@@ -237,7 +259,8 @@ func thought_for(person: RefCounted) -> Dictionary:
 		if score >= 5: topic = "Обвинение окружающих"
 		if score <= 0: topic = "Принятие"
 		return {"definition_id": story_id, "topic": topic, "counter": "resentment", "value": score}
-	return {}
+	var trait_topic := Conspiracy.resident_theme(person) if _is_active_resident(person) else ""
+	return Conspiracy.thought(trait_topic) if not trait_topic.is_empty() else {}
 
 func conversation_weight(first: RefCounted, second: RefCounted, include_conversation_weight: bool = true) -> float:
 	for index in range(_active.size() - 1, -1, -1):
@@ -345,10 +368,20 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	for story in _active.duplicate():
 		var definition: Dictionary = _definitions[story.definition_id]
 		var reasons := _finish_reasons(story, definition, registry, night)
+		var ending := {}
+		if Conspiracy.THEMES.has(story.definition_id):
+			ending = Conspiracy.ending(story,_person(story.roles.hero,registry),people,minute,"duration" in reasons)
+			if not ending.is_empty(): reasons.append(ending.reason)
 		if reasons.is_empty(): continue
 		_active.erase(story)
+		_remove_story_moodlet(story.instance_id)
+		if Conspiracy.THEMES.has(story.definition_id):
+			_finish_conspiracy(story,ending,registry,people)
 		outcome.finished.append({"instance_id": story.instance_id, "definition_id": story.definition_id, "reasons": reasons, "state": story.state.duplicate(true), "roles": story.roles.duplicate(true)})
-		var followup := ""
+		var followup: String = ending.get("next","")
+		if not followup.is_empty() and _definitions.has(followup):
+			saved_arc_requests.append({"story":story,"followup":followup})
+			continue
 		if "fall" in reasons: followup = definition.get("fall_followup", "")
 		elif "responsibility_accepted" in reasons: followup = definition.get("redemption_followup", "")
 		elif "embitterment" in reasons or "relapse" in reasons: followup = definition.get("embitterment_followup", "")
@@ -391,7 +424,19 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_busy = false
 	return _readonly_copy(outcome)
 
+func _finish_conspiracy(story: Dictionary, ending: Dictionary, registry: RefCounted, people: Array) -> void:
+	if story.definition_id == "enlightenment":
+		for person in people: person.moodlets.remove_type(Conspiracy.STATUS)
+	var hero := _person(story.roles.hero,registry)
+	if hero == null: return
+	if ending.has("grant"): hero.add_trait(ending.grant)
+	if ending.has("replace"): hero.replace_trait(Traits.FOOLISH,ending.replace)
+
 func _continue_saved_arc(story: Dictionary, next: Dictionary, registry: RefCounted, night: int, outcome: Dictionary) -> void:
+	if Conspiracy.THEMES.has(next.id):
+		var hero := _person(story.roles.hero,registry)
+		if hero != null: _start(next,{"hero":hero},registry,night,outcome,"continuation",story.definition_id)
+		return
 	if next.id == "obsession" or next.id == "truce":
 		var identities: Dictionary = story.roles
 		var first := _person(identities.get("first", identities.get("hero", {})), registry)
@@ -655,7 +700,7 @@ func _finish_career(story: Dictionary, registry: RefCounted, reasons: Array) -> 
 		elif story.state.motivation <= -3: reasons.append("career_lost_interest")
 
 func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, night: int, outcome: Dictionary, source: String, predecessor: String = "", saved_loss: Dictionary = {}) -> bool:
-	if _active.size() >= MAX_STORIES or cast.size() != definition.roles.size(): return false
+	if _active.size() >= MAX_STORIES or not _group_has_room(definition) or cast.size() != definition.roles.size(): return false
 	var identities: Dictionary = {}
 	var used: Array = []
 	for role in definition.roles:
@@ -704,10 +749,25 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 	var story: Dictionary = {"definition_id": definition.id, "instance_id": JSON.stringify([get_instance_id(), _sequence]), "roles": identities, "start_day": night, "duration_days": int(definition.max_days), "state": state, "events": definition.events.duplicate()}
 	if definition.id in CAREER_TOPICS: state["career_arc"] = saved_loss.get("career_arc",story.instance_id)
 	_active.append(story)
+	if definition.has("story_moodlet"):
+		var marker: Dictionary = definition.story_moodlet
+		var store: RefCounted = cast[marker.role].moodlets
+		var time := _minute()
+		if store.add({"id":marker.type,"type":marker.type,"scope":story.instance_id,
+				"created_minute":time,"source_occurrence_id":story.instance_id,
+				"context":{"display_name":marker.title}}):
+			_scoped_moodlets[story.instance_id] = {"store":weakref(store),"entry":store.scoped_id(marker.type,story.instance_id)}
 	var announcement := {"instance_id": story.instance_id, "definition_id": story.definition_id, "source": source}
 	if not predecessor.is_empty(): announcement["predecessor"] = predecessor
 	outcome.started.append(announcement)
 	return true
+
+func _remove_story_moodlet(instance: String) -> void:
+	var marker: Dictionary = _scoped_moodlets.get(instance,{})
+	if marker.is_empty(): return
+	_scoped_moodlets.erase(instance)
+	var store: RefCounted = marker.store.get_ref()
+	if store != null: store.remove(marker.entry)
 
 func _current(person: RefCounted, registry: RefCounted) -> bool:
 	return person != null and registry.get_resident(person.id) == person and registry.is_resident_active(person)
@@ -765,7 +825,7 @@ func _pools(definition: Dictionary, people: Array, kept: Dictionary, registry: R
 	return pools
 
 func _can_assign(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> bool:
-	if kept.values().size() != _unique_people(kept.values()).size(): return false
+	if not _group_has_room(definition) or kept.values().size() != _unique_people(kept.values()).size(): return false
 	var pools := _pools(definition, people, kept, registry)
 	if pools.size() != definition.roles.size(): return false
 	if definition.has("pair_rule"):
@@ -883,13 +943,24 @@ static func _valid_condition(value: Variant, roles: Array, finish: bool) -> bool
 	return value.get("field") in ["mood", "activity", "traits"] or (value.get("field", "").begins_with("need.") and value.field.trim_prefix("need.").to_upper() in Needs)
 
 static func _valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers", "professional_xp_bonus", "social_event_chance"]): return false
+	if not value is Dictionary or not Data.only_keys(value, ["id", "roles", "weight", "max_days", "start_conditions", "finish_conditions", "state", "events", "continuations", "pair_rule", "symmetric_roles", "finish_on_pair_change", "conversation_weight", "contact_modifiers", "solo_contact_modifiers", "start_trigger", "requires_positive_link", "requires_no_positive_link", "continuation_only", "fall_followup", "redemption_followup", "embitterment_followup", "hero_contact_modifiers", "truce_followup", "obsession_followup", "opponent_contact_modifiers", "professional_xp_bonus", "social_event_chance", "concurrency_group", "max_concurrent", "temporary_background", "story_moodlet"]): return false
 	if not Data.text(value.get("id")) or not Data.number(value.get("weight")) or value.weight < 0 or not Data.integer(value.get("max_days")) or value.max_days <= 0: return false
 	if not value.get("roles") is Array or value.roles.is_empty() or not Data.tags(value.roles): return false
 	for role in value.roles:
 		if not role.is_valid_identifier(): return false
-	if not value.get("symmetric_roles", false) is bool: return false
+	if value.has("concurrency_group") != value.has("max_concurrent"): return false
+	if value.has("concurrency_group"):
+		if not Data.text(value.concurrency_group) or not Data.integer(value.max_concurrent) or value.max_concurrent < 1: return false
+	if not Data.tags(value.get("temporary_background", [])): return false
+	if value.has("story_moodlet"):
+		var marker: Variant = value.story_moodlet
+		if not marker is Dictionary or not Data.only_keys(marker,["role","type","title"]): return false
+		if marker.get("role") not in value.roles or not Data.text(marker.get("type")) or not Data.text(marker.get("title")): return false
 	if not value.get("state", {}) is Dictionary: return false
+	if Conspiracy.THEMES.has(value.id) and value.roles != ["hero"]: return false
+	if value.id in ["suspicion","paranoia"] and not Data.integer(value.get("state",{}).get("suspicion")): return false
+	if value.id == "investigation" and not Data.integer(value.get("state",{}).get("conviction")): return false
+	if not value.get("symmetric_roles", false) is bool: return false
 	if value.id in CAREER_TOPICS:
 		if value.roles != ["hero"] or value.get("continuation_only",false) != (value.id != "insecurity"): return false
 		if not Data.integer(value.get("state",{}).get("last_work_day")): return false

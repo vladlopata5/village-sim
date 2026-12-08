@@ -93,6 +93,14 @@ func add_trait(trait_type: Trait.Type) -> bool:
 	_traits.append(trait_type)
 	traits_changed.emit()
 	return true
+func replace_trait(previous: Trait.Type, next: Trait.Type) -> bool:
+	if not has_trait(previous): return false
+	if previous == next: return true
+	var updated := _traits.duplicate()
+	updated.erase(next)
+	updated[updated.find(previous)] = next
+	return set_traits(updated)
+
 func remove_trait(trait_type: Trait.Type) -> bool:
 	if not has_trait(trait_type): return false
 	_traits.erase(trait_type)

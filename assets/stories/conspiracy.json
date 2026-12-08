@@ -1,0 +1,205 @@
+[
+  {
+    "id": "suspicion",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "social_event_chance": 0.2,
+    "start_conditions": [
+      {
+        "field": "traits",
+        "op": "has",
+        "value": "FOOLISH",
+        "role": "hero"
+      }
+    ],
+    "state": {
+      "suspicion": 0
+    },
+    "events": [
+      "suspicion.kindness_actor",
+      "suspicion.kindness_other",
+      "suspicion.hostility_actor",
+      "suspicion.hostility_other",
+      "suspicion.hidden_actor",
+      "suspicion.hidden_other",
+      "suspicion.honesty_actor",
+      "suspicion.honesty_other",
+      "suspicion.ominous",
+      "suspicion.sane"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "investigation",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "social_event_chance": 0.2,
+    "continuation_only": true,
+    "story_moodlet": {
+      "role": "hero",
+      "type": "suspicious",
+      "title": "Подозрительно"
+    },
+    "temporary_background": [
+      "conspiracy.background_share"
+    ],
+    "state": {
+      "conviction": 0
+    },
+    "events": [
+      "investigation.sharing_actor",
+      "investigation.sharing_other",
+      "investigation.suspicious_positive_actor",
+      "investigation.suspicious_positive_other",
+      "investigation.suspicious_negative_actor",
+      "investigation.suspicious_negative_other",
+      "investigation.persuasion_actor",
+      "investigation.persuasion_other",
+      "investigation.reflection",
+      "investigation.ominous"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "conspiracy_theory",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "social_event_chance": 0.5,
+    "continuation_only": true,
+    "story_moodlet": {
+      "role": "hero",
+      "type": "suspicious",
+      "title": "Подозрительно"
+    },
+    "temporary_background": [
+      "conspiracy.background_share"
+    ],
+    "events": [
+      "conspiracy_theory.sharing_actor",
+      "conspiracy_theory.sharing_other",
+      "conspiracy_theory.blame_actor",
+      "conspiracy_theory.blame_other",
+      "conspiracy_theory.mocking_actor",
+      "conspiracy_theory.mocking_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "paranoia",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "social_event_chance": 0.2,
+    "continuation_only": true,
+    "story_moodlet": {
+      "role": "hero",
+      "type": "suspicious",
+      "title": "Подозрительно"
+    },
+    "state": {
+      "suspicion": 5
+    },
+    "solo_contact_modifiers": {
+      "hero_negative_shift": 25
+    },
+    "events": [
+      "paranoia.intentions_actor",
+      "paranoia.intentions_other",
+      "paranoia.blame_actor",
+      "paranoia.blame_other",
+      "paranoia.honesty_actor",
+      "paranoia.honesty_other",
+      "paranoia.ominous",
+      "paranoia.reflection"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "enlightenment",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 3,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "social_event_chance": 0.5,
+    "continuation_only": true,
+    "events": [
+      "enlightenment.dispel_actor",
+      "enlightenment.dispel_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "cult",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 3,
+    "concurrency_group": "conspiracy",
+    "max_concurrent": 1,
+    "continuation_only": true,
+    "story_moodlet": {
+      "role": "hero",
+      "type": "suspicious",
+      "title": "Подозрительно"
+    },
+    "temporary_background": [
+      "conspiracy.background_share",
+      "conspiracy.background_allies"
+    ],
+    "events": [],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ]
+  }
+]

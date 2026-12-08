@@ -386,15 +386,20 @@ func _refresh_moodlets(_entry_id: String = "") -> void:
 			var need_title := NeedMoodlets.display_name(entry.type, _assignment_resident.grammatical_gender)
 			var title: Variant = entry.context.get("display_name", need_title if not need_title.is_empty() else MOODLET_NAMES.get(entry.type, entry.type))
 			if not title is String or title.is_empty(): title = entry.type
-			_moodlet_rows.append({"title":title, "created":entry.created_minute, "expiry":entry.expires_at_minute})
+			_moodlet_rows.append({"type":entry.type,"title":title,"created":entry.created_minute,"expiry":entry.expires_at_minute})
 	_update_moodlet_times()
 
 func _update_moodlet_times() -> void:
 	if moodlets_label == null: return
 	var now: int = clock.total_minutes if clock != null else 0
 	var lines: PackedStringArray = []
+	var visible_types := {}
 	for row: Dictionary in _moodlet_rows:
 		if now < row.created or (row.expiry != null and now >= row.expiry): continue
+		var previous: Dictionary = visible_types.get(row.type,{})
+		if previous.is_empty() or (previous.expiry != null and (row.expiry == null or row.expiry > previous.expiry)):
+			visible_types[row.type] = row
+	for row: Dictionary in visible_types.values():
 		lines.append("%s — %s" % [row.title, "без срока" if row.expiry == null else "%d мин." % (row.expiry-now)])
 	moodlets_label.text = "Мудлеты: нет" if lines.is_empty() else "Мудлеты:\n" + "\n".join(lines)
 func _clear_home() -> void:

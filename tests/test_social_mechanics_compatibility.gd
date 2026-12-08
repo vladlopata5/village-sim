@@ -3,7 +3,7 @@ const OpinionSetup = preload("res://tests/opinion_test_setup.gd")
 const MECHANICAL_GOLDEN := "res://tests/fixtures/social_mechanics_golden.json"
 func _run() -> void:
 	var traces: Array = []
-	for trait_type in [-1]+Traits.Type.values():
+	for trait_type in [-1]+Traits.Type.values().filter(func(id): return id in Traits.GENERATION_POOL):
 		for seed_value in [0,1,7,91,12345]: traces.append(mechanical_trace(seed_value,trait_type))
 	var snapshot := {"base_head":"6194c8cfefef2ba992f6b69e1d61bd4ab48dbfa6","model":"social-reactions-b","interactions":2100,"traces":traces}
 	for arg in OS.get_cmdline_user_args():
@@ -17,6 +17,10 @@ func _run() -> void:
 	check(expected.traces.size() == traces.size(), "Every social-reactions-b seed/trait case retained")
 	for i in mini(expected.traces.size(),traces.size()):
 		check(int(expected.traces[i].seed) == traces[i].seed and int(expected.traces[i].trait) == traces[i].trait and expected.traces[i].sha256 == traces[i].sha256, "Exact social-reactions-b rolls, reactions, directed opinions, RNG and confirmed payload: seed=%d trait=%d" % [traces[i].seed,traces[i].trait])
+	for trait_type in [Traits.Type.CONSPIRACIST,Traits.Type.GURU]:
+		for baseline in traces.slice(0,5):
+			var special := mechanical_trace(baseline.seed,trait_type)
+			check(special.sha256 == baseline.sha256,"Acquired traits alone leave the ordinary social formula and RNG unchanged")
 	await real_controllers()
 	print("Social mechanics compatibility: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

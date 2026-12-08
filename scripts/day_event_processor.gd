@@ -62,6 +62,8 @@ func _run(fact: Result,admission: float,story: Array,background: Array,story_gua
 		if options.is_empty(): return {"status":"no_match"}
 		source = "background"
 		selected = _pick_event(options)
+		var chance: float = selected.get("chance", 1.0)
+		if chance <= 0.0 or (chance < 1.0 and rng.randf() >= chance): return {"status":"no_match"}
 	var outcome:=_commit(fact,snapshot,selected,minute,source,story_info,story_guard if source=="story" else Callable())
 	outcome["source"]=source
 	return outcome
@@ -81,9 +83,11 @@ func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
 	return result
 
 static func valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","title"]):return false
+	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","title","chance"]):return false
 	if not Data.text(value.get("id")) or not Data.text(value.get("trigger")) or not Data.number(value.get("weight",1)) or value.get("weight",1)<0:return false
 	if value.has("title") and not Data.text(value.title): return false
+	var chance: Variant = value.get("chance", 1.0)
+	if not Data.number(chance) or chance < 0.0 or chance > 1.0: return false
 	if not value.get("conditions",[]) is Array or not value.get("effects",[]) is Array:return false
 	for condition in value.get("conditions",[]):
 		if not condition is Dictionary or not Data.only_keys(condition,["role","field","op","value"]):return false
@@ -91,6 +95,11 @@ static func valid_definition(value: Variant) -> bool:
 		if condition.value is Array or condition.value is Dictionary:return false
 		if condition.op in ["gte","lte"] and not Data.number(condition.value):return false
 		var field: String=condition.field
+		if field in ["moodlets","participant_moodlets"]:
+			if condition.op != "has" or not Data.text(condition.value): return false
+			if field == "moodlets" and not Data.text(condition.get("role")): return false
+			if field == "participant_moodlets" and condition.has("role"): return false
+			continue
 		if condition.has("role"):
 			if not Data.text(condition.role):return false
 			if field not in ["mood","activity","traits"] and not (field.begins_with("need.") and field.trim_prefix("need.").to_upper() in Needs):return false
@@ -113,10 +122,14 @@ static func valid_definition(value: Variant) -> bool:
 			if state_fields.has(effect.op) or effect.field in state_fields.values(): return false
 			state_fields[effect.op] = effect.field
 			continue
+		if effect.get("op") == "moodlet.remove_type":
+			if not Data.only_keys(effect,["op","owner","definition"]) or not Data.text(effect.get("owner")) or not Data.text(effect.get("definition")): return false
+			continue
 		if effect.get("op") != "moodlet.add" or not Data.text(effect.get("owner")): return false
 		var allowed: Array=["op","owner","target","tags","context","context_from_result"]
-		allowed.append_array(["definition","duration_minutes","modifiers"])
+		allowed.append_array(["definition","duration_minutes","modifiers","keep_longer"])
 		if not Data.only_keys(effect,allowed) or not effect.get("context_from_result",false) is bool:return false
+		if not effect.get("keep_longer",false) is bool: return false
 		if effect.has("target") and not Data.text(effect.target):return false
 		if not Data.text(effect.get("definition")) or not Data.integer(effect.get("duration_minutes")) or effect.duration_minutes<=0:return false
 	return true
@@ -135,9 +148,21 @@ func _matches(fact: Result,snapshot: Dictionary,conditions: Array) -> bool:
 static func matches_conditions(fact: Result,snapshot: Dictionary,conditions: Array, registry: RefCounted) -> bool:
 	for condition in conditions:
 		var known:=true;var value: Variant
+		if condition.field == "participant_moodlets":
+			var present := false
+			for identity in snapshot.participants:
+				var participant := fact.active_resident(identity.role,registry)
+				if participant != null and participant.moodlets.has_type(condition.value,participant.moodlets.current_minute()):
+					present = true
+					break
+			if not present: return false
+			continue
 		if condition.has("role"):
 			var person:=fact.active_resident(condition.role,registry)
 			if person==null:return false
+			if condition.field == "moodlets":
+				if not person.moodlets.has_type(condition.value,person.moodlets.current_minute()): return false
+				continue
 			match condition.field:
 				"mood":value=person.mood
 				"activity":value=Activity.keys()[person.activity]
@@ -206,6 +231,7 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	var effect_story: Dictionary=story_info if source=="story" and guard.is_valid() else {}
 	var opinions: Dictionary = {}
 	var state_writes: Dictionary = {}
+	var removals: Array = []
 	for effect in effects:
 		if effect.op in ["state.increment", "state.mark_day"]:
 			if _director == null or effect_story.is_empty(): return {"status":"prepare_failed"}
@@ -228,12 +254,20 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		var target: RefCounted=_effect_resident(fact,effect.target,effect_story) if effect.has("target") else null
 		if effect.has("target") and target==null:return {"status":"prepare_failed"}
 		var store: RefCounted=person.moodlets
+		if effect.op == "moodlet.remove_type":
+			var entries: Array = store.active(minute,{"type":effect.definition})
+			var key := "%d:%s" % [store.get_instance_id(),effect.definition]
+			if entries.is_empty() or destinations.has(key): return {"status":"prepare_failed"}
+			destinations[key] = true
+			removals.append({"person":person,"role":effect.owner,"store":store,"type":effect.definition,"entries":entries})
+			continue
 		var target_ref: Variant=null
 		if target!=null:target_ref={"kind":"resident","id":target.id}
 		if not effect.get("context",{}) is Dictionary:return {"status":"prepare_failed"}
 		var effect_context: Dictionary=effect.get("context",{}).duplicate(true)
 		if effect.get("context_from_result",false):effect_context.merge(snapshot.context,true)
 		var raw: Dictionary={"id":effect.definition,"type":effect.definition,"created_minute":minute,"source_occurrence_id":token,"tags":effect.get("tags",[]),"context":effect_context,"target":target_ref}
+		if effect.get("keep_longer",false): raw["keep_longer"] = true
 		var duration: int=int(effect.duration_minutes)
 		if duration>9223372036854775807-minute:return {"status":"prepare_failed"}
 		raw.merge({"expires_at_minute":minute+duration,"modifiers":effect.get("modifiers",[])})
@@ -251,6 +285,9 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	for write in writes:
 		if _effect_resident(fact,write.role,effect_story)!=write.person or (write.target!=null and _effect_resident(fact,write.target_role,effect_story)!=write.target):return {"status":"prepare_failed"}
 		if write.person.moodlets!=write.store or write.store.get_entry(write.raw.id)!=write.previous:return {"status":"prepare_failed"}
+	for removal in removals:
+		if _effect_resident(fact,removal.role,effect_story) != removal.person or removal.person.moodlets != removal.store: return {"status":"prepare_failed"}
+		if removal.store.active(minute,{"type":removal.type}) != removal.entries: return {"status":"prepare_failed"}
 	# A selected story must still own these actors after effect preparation.
 	if not guard.is_null() and (not guard.is_valid() or not guard.call(definition)):return {"status":"prepare_failed"}
 	if not opinions.is_empty() and _prepare_pair_opinions(fact, opinions.delta, opinions.direction) != opinions: return {"status":"prepare_failed"}
@@ -264,9 +301,12 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		if confirmed != increment: return {"status":"prepare_failed"}
 	# Silent moodlet and state writes precede any opinion or relationship listener.
 	for write in writes:write.store._apply_event_add(write.prepared)
+	for removal in removals: removal.store._apply_remove_entries(removal.entries.map(func(entry): return entry.id))
 	for increment in state_writes.values(): _director._apply_state_increment(increment)
 	if not opinions.is_empty():
 		_registry.social_links._apply_pair_opinions(opinions.first, opinions.second, minute, opinions.before, opinions.after)
 	for write in writes:write.store.changed.emit(write.prepared.id)
+	for removal in removals:
+		for entry in removal.entries: removal.store.changed.emit(entry.id)
 	event_committed.emit(context,fact) # Optional presentation happens only after the complete gameplay commit.
 	return {"status":"completed","event_id":token,"definition_id":definition.id,"minute":minute,"context":context}

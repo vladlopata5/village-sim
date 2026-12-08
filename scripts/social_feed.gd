@@ -80,6 +80,10 @@ func set_reactions(label: Label, counts: Array) -> bool:
 		emoji.font_names=PackedStringArray(["Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji","Noto Emoji"])
 		reactions.add_theme_font_override("font",emoji)
 	reactions.text="   ".join(parts)
+	var topic: String = label.get_meta("chat_reaction_topic","")
+	if not topic.is_empty():
+		reactions.mouse_filter = Control.MOUSE_FILTER_PASS
+		reactions.tooltip_text = "Тема реакции · " + topic
 	row.add_child(reactions)
 	call_deferred("_show_latest")
 	return true

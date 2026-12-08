@@ -1,0 +1,74 @@
+[
+  {
+    "id": "conspiracy.background_share",
+    "title": "Делиться подозрениями",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "chance": 0.2,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "participant_moodlets",
+        "op": "has",
+        "value": "suspicious"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "suspicious",
+        "duration_minutes": 1440,
+        "keep_longer": true,
+        "context": {
+          "display_name": "Подозрительно"
+        }
+      }
+    ]
+  },
+  {
+    "id": "conspiracy.background_allies",
+    "title": "Единомышленники",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "moodlets",
+        "op": "has",
+        "value": "suspicious",
+        "role": "actor"
+      },
+      {
+        "field": "moodlets",
+        "op": "has",
+        "value": "suspicious",
+        "role": "other"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3
+      }
+    ]
+  }
+]

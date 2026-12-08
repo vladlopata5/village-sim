@@ -102,12 +102,16 @@ func add(record: Dictionary) -> bool:
 
 func prepare_add(record: Dictionary) -> Dictionary:
 	if not _valid(record): return {}
-	# One slot per type, independent of event, target or the caller's instance ID.
-	var previous: Dictionary = _entries.get(record.type, {})
+	var entry := _prepare_record(record)
+	var previous: Dictionary = _entries.get(entry.id, {})
 	if not previous.is_empty():
 		if previous.source_occurrence_id == record.source_occurrence_id: return {}
 		if record.created_minute < previous.created_minute: return {}
-	return _prepare_record(record)
+		if record.get("keep_longer", false) and entry.expires_at_minute != null:
+			var old_expiry: Variant = previous.expires_at_minute
+			entry.expires_at_minute = null if old_expiry == null else maxi(old_expiry, entry.expires_at_minute)
+	entry.erase("keep_longer")
+	return entry
 
 func add_or_refresh(record: Dictionary) -> bool:
 	# Kept for existing callers; add and event writes now use the same rule.
@@ -115,7 +119,7 @@ func add_or_refresh(record: Dictionary) -> bool:
 
 func _prepare_record(record: Dictionary) -> Dictionary:
 	var entry := record.duplicate(true)
-	entry.id = record.type
+	entry.id = scoped_id(record.type, record.scope) if record.has("scope") else record.type
 	entry.owner = owner()
 	entry.target = entry.get("target")
 	entry.tags = entry.get("tags", [])
@@ -129,6 +133,15 @@ func _apply_event_add(prepared: Dictionary) -> void:
 	_entries[prepared.id] = prepared.duplicate(true)
 	_numeric_dirty=true
 	_update_next_expiry()
+
+static func scoped_id(type: String, scope: String) -> String:
+	return JSON.stringify([type, scope])
+
+func has_type(type: String, minute: int) -> bool:
+	if is_active(type, minute): return true
+	for entry: Dictionary in _entries.values():
+		if entry.type == type and is_active(entry.id, minute): return true
+	return false
 
 func is_active(entry_id: String, minute: int) -> bool:
 	if minute < 0 or not _entries.has(entry_id): return false
@@ -155,15 +168,25 @@ func expire(minute: int) -> int:
 	return expired.size()
 
 func remove(entry_id: String) -> bool:
-	if not _entries.erase(entry_id): return false
-	_numeric_dirty=true
-	_update_next_expiry()
+	if not _entries.has(entry_id): return false
+	_apply_remove_entries([entry_id])
 	changed.emit(entry_id)
 	return true
 
+func remove_type(type: String) -> void:
+	var ids: Array = find({"type":type}).map(func(entry): return entry.id)
+	if ids.is_empty(): return
+	_apply_remove_entries(ids)
+	for id in ids: changed.emit(id)
+
+func _apply_remove_entries(ids: Array) -> void:
+	for id in ids: _entries.erase(id)
+	_numeric_dirty = true
+	_update_next_expiry()
+
 func _valid(record: Dictionary) -> bool:
 	if not Data.text(_owner_id) or not Data.json_value(record): return false
-	if not Data.only_keys(record, ["id", "type", "owner", "target", "tags", "context", "created_minute", "expires_at_minute", "source_occurrence_id", "modifiers"]): return false
+	if not Data.only_keys(record, ["id", "type", "owner", "target", "tags", "context", "created_minute", "expires_at_minute", "source_occurrence_id", "modifiers", "scope", "keep_longer"]): return false
 	for key in ["id", "type", "source_occurrence_id"]:
 		if not Data.text(record.get(key)): return false
 	if record.has("owner") and record.owner != owner(): return false
@@ -173,7 +196,10 @@ func _valid(record: Dictionary) -> bool:
 	var expiry: Variant = record.get("expires_at_minute")
 	if expiry != null and (not Data.minute(expiry) or expiry < record.created_minute): return false
 	var modifiers: Variant = record.get("modifiers", [])
-	if not modifiers is Array: return false
+	if not modifiers is Array or not record.get("keep_longer",false) is bool: return false
+	# Scoped story markers may coexist with one timed record. Only flags
+	# can have multiple sources, so ordinary numeric effects never stack.
+	if record.has("scope") and (not Data.text(record.scope) or not modifiers.is_empty()): return false
 	for modifier in modifiers:
 		if not modifier is Dictionary or not Modifiers.valid_moodlet_modifier(modifier): return false
 	return true
