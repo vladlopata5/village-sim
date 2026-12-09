@@ -86,7 +86,8 @@ Do not invent major game mechanics that are not described in the design document
 
 ## Current playable scene
 
-Only `res://scenes/main_3d.tscn` is supported. Legacy 2D and its standalone HUD were
+The playable scene is `res://scenes/procedural_main_3d.tscn`. The original
+`res://scenes/main_3d.tscn` is the fixed Main3D test map. Legacy 2D and its standalone HUD were
 removed on 2026-10-14; do not restore legacy compatibility or require legacy startup.
 Keep shared simulation/domain systems. `scripts/main.gd` assembles simulation for
 Main3D; it is not a retired 2D controller. The independent 2.5D prototype is a tested

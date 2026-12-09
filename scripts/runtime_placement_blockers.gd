@@ -36,13 +36,13 @@ func static_cell_occupied(cell: Vector2i, geometry: RefCounted) -> bool:
 					if _intersects(center,radius,box):_static_cells[candidate]=true
 	return _static_cells.has(cell)
 func has_blocker(id: StringName) -> bool: return _circles.has(id)
-func first_overlap(footprint: Rect2, roads_only: bool = false) -> StringName:
+func first_overlap(footprint: Rect2, roads_only: bool = false, ignored: Dictionary = {}) -> StringName:
 	if not footprint.has_area(): return &""
 	var ids: Array = _circles.keys()
 	ids.sort_custom(func(a, b): return String(a) < String(b)) # Explicit lexical order for StringName IDs.
 	for id in ids:
 		var circle: Dictionary = _circles[id]
-		if roads_only and not circle.blocks_roads: continue
+		if ignored.has(id) or (roads_only and not circle.blocks_roads): continue
 		var provider: Callable = circle.position
 		if not provider.is_valid():
 			unregister(id) # Safe stale-provider cleanup, even without a lifecycle notification.

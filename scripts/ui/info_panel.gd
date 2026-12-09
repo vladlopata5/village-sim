@@ -137,6 +137,9 @@ func _close() -> void:
 	elif selection != null: selection.clear()
 func _minute(_minutes: int) -> void:
 	resident_details._update_moodlet_times()
+	refresh_calendar()
+
+func refresh_calendar() -> void:
 	var day: int = clock.get_day()
 	if day != _last_day:
 		_last_day = day

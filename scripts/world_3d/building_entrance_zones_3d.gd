@@ -6,10 +6,11 @@ const Geometry = preload("res://scripts/world_3d/world_geometry.gd")
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 var _records: Dictionary = {}
 var _index: Dictionary = {}
+var bounds := Grid.WORLD_BOUNDS
 func _cells(area: Rect2) -> Array:
 	var result: Array = []
-	var low := (area.position-Grid.WORLD_BOUNDS.position)/Grid.CELL_SIZE
-	var high := (area.end-Grid.WORLD_BOUNDS.position)/Grid.CELL_SIZE
+	var low := (area.position-bounds.position)/Grid.CELL_SIZE
+	var high := (area.end-bounds.position)/Grid.CELL_SIZE
 	for z in range(floori(low.y),ceili(high.y)):
 		for x in range(floori(low.x),ceili(high.x)): result.append(Vector2i(x,z))
 	return result
@@ -29,7 +30,7 @@ func release(id: StringName) -> void:
 			_index[cell].erase(id)
 			if _index[cell].is_empty(): _index.erase(cell)
 func validation_reason(footprint: Rect2, zone: Rect2) -> String:
-	if not Grid.WORLD_BOUNDS.encloses(zone): return "Вход за пределами карты"
+	if not bounds.encloses(zone): return "Вход за пределами карты"
 	var nearby: Dictionary = {}
 	for cell in _cells(footprint)+_cells(zone): nearby.merge(_index.get(cell,{}))
 	for id in nearby:

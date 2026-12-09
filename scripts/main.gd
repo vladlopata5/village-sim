@@ -343,7 +343,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_5: _debug_set_fatigue()
 			KEY_6: _debug_set_hunger(75)
 			KEY_7: _debug_set_hunger(100)
-			KEY_8: kitchen_data.resources.add(ResourceType.Type.FOOD, 1)
+			KEY_8:
+				if kitchen_data != null: kitchen_data.resources.add(ResourceType.Type.FOOD, 1)
 			KEY_9: logistics.recalculate()
 			_: return
 	else:
@@ -399,10 +400,10 @@ func _resident_interaction_position(resident_id: String) -> Vector2:
 	return _resident_position_2d(resident_id) + Vector2(36, 0)
 
 func _wander_available_2d(resident_id: String) -> bool:
-	return field.FIELD.has_point(_resident_position_2d(resident_id))
+	return field.playable_bounds.has_point(_resident_position_2d(resident_id))
 
 func _wander_target_2d(rng: RandomNumberGenerator, resident_id: String):
-	return WanderTarget.nearby(_resident_position_2d(resident_id), rng, field.FIELD)
+	return WanderTarget.nearby(_resident_position_2d(resident_id), rng, field.playable_bounds)
 
 func _resident_position_2d(resident_id: String) -> Vector2:
 	var runtime = social_world.get_runtime(resident_id)

@@ -8,7 +8,7 @@ func check(ok: bool, label: String) -> void:
 		failures+=1
 		push_error(label)
 func run() -> void:
-	check(ProjectSettings.get_setting("application/run/main_scene")=="res://scenes/main_3d.tscn","Only canonical project main")
+	check(ProjectSettings.get_setting("application/run/main_scene")=="res://scenes/procedural_main_3d.tscn","Only canonical project main")
 	for path in ["scenes/main.tscn","scenes/resident_card.tscn","scenes/building_card.tscn","scripts/resident_view_2d.gd","scripts/world_locations_2d.gd","scripts/building_placement_input.gd","scripts/interaction_targets_2d.gd","scripts/prototype_hud.gd"]:
 		check(not FileAccess.file_exists("res://"+path),"Retired resource absent: "+path)
 	var main_source=FileAccess.get_file_as_string("res://scripts/main.gd")

@@ -5,6 +5,17 @@ const Executor = preload("res://scripts/world_3d/resident_executor_3d.gd")
 const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const ResidentView = preload("res://scripts/world_3d/resident_view_3d.gd")
 const Geometry = preload("res://scripts/world_3d/world_geometry.gd")
+const MapProfile = preload("res://scripts/map_generation_profile.gd")
+const Map = preload("res://scripts/generated_map.gd")
+const MapGenerator = preload("res://scripts/map_generator.gd")
+const Foundation = preload("res://scripts/world_3d/camp_foundation.gd")
+@export var procedural_map := false
+@export var map_seed := 104729
+@export var map_profile: MapProfile
+@export var map_generator_script: Script = MapGenerator
+var generated_map: Map
+var foundation: Foundation
+var _initial_pause := false
 var navigation = preload("res://scripts/navigation_grid.gd").new()
 var navigation_debug = preload("res://scripts/world_3d/navigation_grid_debug.gd").new()
 var build_grid = preload("res://scripts/build_grid.gd").new()
@@ -64,6 +75,12 @@ var _pointer_position := Vector2.ZERO
 var _tool_generation := 0
 var _confirming_placement := false
 func _ready() -> void:
+	if procedural_map:
+		_initial_pause = get_tree().paused
+		get_tree().paused = true
+		if not _prepare_procedural_map():
+			_show_map_error()
+			return
 	var stacks_enabled: bool=ground_resources.enable_stack_mode(build_grid.bounds)
 	assert(stacks_enabled,"A new canonical world starts with an empty stack registry")
 	decision_dispatcher = preload("res://scripts/ai_decision_dispatcher.gd").new()
@@ -168,12 +185,20 @@ func _ready() -> void:
 	navigation.changed.connect(_on_navigation_changed)
 	resident_selection.selection_changed.connect(_update_navigation_debug)
 	_pointer_position = get_viewport().get_mouse_position()
-	_setup_forest()
-	_setup_rocks()
-	_setup_roads()
-	_setup_mycelium()
-	_setup_fields()
-	_setup_test_river()
+	if generated_map != null:
+		_setup_roads()
+		_setup_fields()
+		_apply_generated_terrain()
+		_setup_forest()
+		_setup_rocks()
+		_setup_mycelium()
+	else:
+		_setup_forest()
+		_setup_rocks()
+		_setup_roads()
+		_setup_mycelium()
+		_setup_fields()
+		_setup_test_river()
 	_setup_grass()
 	water_sources.setup(farm_fields,navigation,world_locations)
 	logistics.sources.bind_water(water_sources)
@@ -182,7 +207,7 @@ func _ready() -> void:
 	_setup_season_visuals()
 	navigation.prepare_connectivity() # Once after all initial world registration.
 	_setup_wild_sheep()
-	ready_for_play = true
+	ready_for_play = not procedural_map
 	sheep_discovery.setup(self)
 	tree_exiting.connect(sheep_discovery.stop)
 	if OS.is_debug_build():
@@ -210,26 +235,100 @@ func _ready() -> void:
 		$World.add_child(debug_spawn_marker)
 		debug_spawn_marker.hide()
 		developer_panel.placement_cancelled.connect(debug_spawn_marker.hide)
+	if procedural_map:
+		if developer_panel != null: developer_panel.set_process_input(false)
+		foundation = Foundation.new()
+		add_child(foundation)
+		foundation.setup(self,generated_map,map_profile,_initial_pause)
+		tree_exiting.connect(_release_foundation_pause)
+
+func _prepare_procedural_map() -> bool:
+	if map_profile == null: map_profile = MapProfile.new()
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--map-seed="):
+			var seed_text := argument.trim_prefix("--map-seed=")
+			if seed_text.is_valid_int(): map_seed = seed_text.to_int()
+	if map_generator_script == null or not map_generator_script.can_instantiate(): return false
+	var generator: Variant = map_generator_script.new()
+	if not generator is MapGenerator: return false
+	generated_map = generator.generate(map_seed,map_profile,BuildingDefinition.for_type(BuildingType.Type.TOWN_CENTER).footprint_cells)
+	if generated_map == null: return false
+	var bounds := generated_map.bounds
+	build_grid = preload("res://scripts/build_grid.gd").new(bounds)
+	navigation = preload("res://scripts/navigation_grid.gd").new(bounds)
+	farm_fields = preload("res://scripts/farm_fields.gd").new(build_grid)
+	roads = preload("res://scripts/road_grid.gd").new(bounds)
+	entrance_zones.bounds = bounds
+	natural_grass = preload("res://scripts/natural_grass.gd").new(build_grid,MapGenerator.stage_seed(map_seed,generated_map.attempt,"grass"))
+	mycelium = preload("res://scripts/mycelium.gd").new(build_grid)
+	field.set_world_bounds(bounds)
+	var visual: MeshInstance3D = $World/Ground/Mesh
+	var ground_mesh: PlaneMesh = visual.mesh.duplicate()
+	ground_mesh.size = bounds.size
+	visual.mesh = ground_mesh
+	var collision: CollisionShape3D = $World/Ground/Collision
+	var shape: BoxShape3D = collision.shape.duplicate()
+	shape.size = Vector3(bounds.size.x,1,bounds.size.y)
+	collision.shape = shape
+	return true
+
+func _show_map_error() -> void:
+	set_process(false)
+	set_physics_process(false)
+	game_ui.hide()
+	tree_exiting.connect(_release_foundation_pause)
+	var error := Label.new()
+	error.position = Vector2(24,24)
+	error.text = "Не удалось создать карту для seed %d.\nЗапустите игру с другим seed или настройками профиля." % map_seed
+	$HUD.add_child(error)
+
+func _release_foundation_pause() -> void:
+	if foundation == null or foundation.pending(): get_tree().paused = _initial_pause
+
+func _apply_generated_terrain() -> void:
+	for entry in [[generated_map.water,farm_fields.Terrain.WATER],
+		[generated_map.sand,farm_fields.Terrain.SAND],[generated_map.dirt,farm_fields.Terrain.DIRT]]:
+		if not entry[0].is_empty():
+			var accepted: bool = farm_fields.set_terrain(entry[0],entry[1])
+			assert(accepted,"Generated terrain belongs to the shared cell grid")
+
+func _create_test_residents() -> void:
+	if not procedural_map: super._create_test_residents()
+
+func _toggle_pause() -> void:
+	if procedural_map and not ready_for_play: return
+	super._toggle_pause()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if procedural_map and not ready_for_play: return
+	super._unhandled_key_input(event)
+
 func _setup_wild_sheep() -> void:
+	if generated_map != null:
+		for herd in generated_map.herds:
+			var habitat: Vector3 = build_grid.cell_to_world(herd.center)
+			for cell in herd.cells: _add_wild_sheep(habitat,build_grid.cell_to_world(cell))
+		return
 	# Shared habitat is data only; this open meadow is west of the starter center.
 	var center := Vector3(4.25,0,6.25)
 	var offsets := [Vector3(-1,0,0),Vector3(0,0,1),Vector3(1,0,-1)]
-	for index in offsets.size():
-		var start: Vector3 = center+offsets[index]
-		assert(navigation.is_world_walkable(start),"Authored sheep spawn must be walkable")
-		var animal = preload("res://scripts/animal_data.gd").new(StringName("sheep_%02d" % (index+1)),center,start)
-		var executor = preload("res://scripts/world_3d/animal_executor_3d.gd").new()
-		executor.name = String(animal.id)
-		$World.add_child(executor)
-		executor.navigation = navigation
-		executor.setup(animal,game_time)
-		animals.append(animal)
-		animal_executors.append(executor)
-		interactions.register_target(animal.id,"Овца",animal,executor.get_sim_position,[&"animal"])
-		executor.tree_exiting.connect(interactions.remove_target.bind(animal.id))
-		var registered: bool = runtime_placement_blockers.register_circle(animal.id,executor.get_world_position,Balance.SHEEP_NAV_RADIUS)
-		assert(registered,"Each sheep owns one placement blocker, never a navigation blocker")
-		executor.tree_exiting.connect(runtime_placement_blockers.unregister.bind(animal.id))
+	for offset in offsets: _add_wild_sheep(center,center+offset)
+
+func _add_wild_sheep(center: Vector3, point: Vector3) -> void:
+	assert(navigation.is_world_walkable(point),"Sheep spawn must be walkable")
+	var animal = preload("res://scripts/animal_data.gd").new(StringName("sheep_%02d" % (animals.size()+1)),center,point)
+	var executor = preload("res://scripts/world_3d/animal_executor_3d.gd").new()
+	executor.name = String(animal.id)
+	$World.add_child(executor)
+	executor.navigation = navigation
+	executor.setup(animal,game_time)
+	animals.append(animal)
+	animal_executors.append(executor)
+	interactions.register_target(animal.id,"Овца",animal,executor.get_sim_position,[&"animal"])
+	executor.tree_exiting.connect(interactions.remove_target.bind(animal.id))
+	var registered: bool = runtime_placement_blockers.register_circle(animal.id,executor.get_world_position,Balance.SHEEP_NAV_RADIUS)
+	assert(registered,"Each sheep owns one placement blocker, never a navigation blocker")
+	executor.tree_exiting.connect(runtime_placement_blockers.unregister.bind(animal.id))
 func get_animal_executor(id: StringName) -> Node3D:
 	for body in animal_executors:
 		if is_instance_valid(body) and body.data.id==id: return body
@@ -339,9 +438,14 @@ func _setup_mycelium() -> void:
 	mycelium.allowed=_mushroom_cell_allowed
 	# Fixed-seed sampling without replacement, stratified across the authored territory.
 	# Each of 30 consecutive bands contributes one of the original 150 cells.
-	var original: Array=authored_mycelium_cells()
-	var random:=RandomNumberGenerator.new();random.seed=Balance.MUSHROOM_GROWTH_SEED
-	for band in range(30): mycelium.add_mycelium(original[band*5+random.randi_range(0,4)])
+	if generated_map == null:
+		var original: Array=authored_mycelium_cells()
+		var random:=RandomNumberGenerator.new();random.seed=Balance.MUSHROOM_GROWTH_SEED
+		for band in range(30): mycelium.add_mycelium(original[band*5+random.randi_range(0,4)])
+	else:
+		for group in generated_map.mycelium_groups:
+			for cell in group: mycelium.add_mycelium(cell)
+		for cell in generated_map.mushrooms: mycelium.add_mushrooms(cell)
 	production.bind_nature(mycelium,work_areas,logistics)
 	$World.add_child(mycelium_view);mycelium_view.setup(mycelium)
 	add_child(mushroom_growth);mushroom_growth.setup(mycelium,game_time,Balance.MUSHROOM_GROWTH_SEED)
@@ -427,6 +531,9 @@ func _confirm_building_placement() -> BuildingInstance:
 		if is_instance_valid(chat_controller): chat_controller.publish_result(receipt)
 	return building
 func _process(_delta: float) -> void:
+	if foundation != null and foundation.pending():
+		foundation.update_preview(ground_pick(_pointer_position))
+		return
 	_poll_building_work()
 	for id in _removal_operations.keys():
 		if _removal_operations[id].building.state == BuildingInstance.State.REMOVED: _continue_building_refund(id)
@@ -680,6 +787,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _road_dragging and game_ui.input_context.pointer_blocked(event.position):
 		_road_events.append({"end":true}) # Never interpolate across a UI-covered gap.
 func _unhandled_input(event: InputEvent) -> void:
+	if foundation != null and foundation.pending():
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			_queue_world_click(event)
+			get_viewport().set_input_as_handled()
+		return
 	if not ready_for_play: return
 	if event is InputEventKey and game_ui.input_context.text_editing(): return
 	if event is InputEventMouse and game_ui.input_context.pointer_blocked(event.position):
@@ -725,6 +837,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_queue_world_click(event)
 		get_viewport().set_input_as_handled()
 func _physics_process(_delta: float) -> void:
+	if foundation != null and foundation.pending():
+		var clicks := _clicks.duplicate()
+		_clicks.clear()
+		for event in clicks:
+			var hit := ground_pick(event.position)
+			if hit.has("position") and foundation.confirm(hit.position): break
+		return
 	if road_tool.active:
 		for event in _road_events:
 			if event.has("end"):
@@ -867,7 +986,7 @@ func _leisure_options(resident_id: String) -> Array:
 func _wander_target_2d(rng: RandomNumberGenerator, resident_id: String):
 	var origin: Variant = _production_position_2d(resident_id)
 	if not origin is Vector2: return null
-	return WanderTarget.nearby(origin, rng, field.FIELD, _reachable_wander_target)
+	return WanderTarget.nearby(origin, rng, field.playable_bounds, _reachable_wander_target)
 func _reachable_wander_target(origin: Vector2, target: Vector2) -> bool:
 	return navigation.has_walkable_path(Coordinates.to_world(origin), Coordinates.to_world(target))
 
@@ -876,6 +995,12 @@ func _setup_forest() -> void:
 	forestry_area.setup(self)
 	_last_growth_minute = game_time.total_minutes
 	game_time.minute_changed.connect(_grow_trees)
+	if generated_map != null:
+		for cell in generated_map.tree_cells():
+			var point: Vector3 = build_grid.cell_to_world(cell)
+			_register_tree(preload("res://scripts/tree_data.gd").new(StringName("tree_%04d" % (trees.size()+1)),Coordinates.to_sim(point)))
+		_next_tree_id = trees.size()+1
+		return
 	# Explicit natural world positions, away from starter residents/building access points.
 	for row in range(4):
 		for column in range(4):
@@ -950,6 +1075,7 @@ func _resource_route_available(start: Vector2, target: Vector2) -> bool:
 	return navigation.can_reach_point(from_world,to_world) and navigation.has_walkable_path(from_world,to_world)
 
 func _create_starting_buildings() -> void:
+	if procedural_map: return
 	warehouse_data = BuildingData.new(&"town_center", "Городской центр", BuildingType.Type.TOWN_CENTER)
 	warehouse_data.position = Vector2(300,237.5)
 	warehouse_data.resources.configure_warehouse(Balance.WAREHOUSE_SHARED_CAPACITY, Balance.TOWN_CENTER_CATEGORY_QUOTAS)
@@ -1263,6 +1389,14 @@ func _work_areas_updated() -> void:
 
 func _setup_rocks() -> void:
 	rock_locations.navigation = navigation
+	if generated_map != null:
+		for cell in generated_map.stone_cells():
+			var point: Vector3 = build_grid.cell_to_world(cell)
+			_register_rock(preload("res://scripts/rock_data.gd").new(StringName("rock_%04d" % (rocks.size()+1)),Coordinates.to_sim(point)))
+		for cell in generated_map.clay:
+			var point: Vector3 = build_grid.cell_to_world(cell)
+			_register_rock(preload("res://scripts/clay_deposit_data.gd").new(StringName("clay_%04d" % (rocks.size()+1)),Coordinates.to_sim(point)))
+		return
 	# World units; isolated from starter portal and existing forest fixtures.
 	var points := [Vector3(22.25,0,-6.25),Vector3(26.25,0,-6.25),Vector3(30.25,0,-6.25),Vector3(34.25,0,-6.25),Vector3(38.25,0,-6.25),Vector3(22.25,0,-11.25),Vector3(26.25,0,-11.25),Vector3(30.25,0,-11.25),Vector3(34.25,0,-11.25),Vector3(38.25,0,-11.25)]
 	for index in points.size():
