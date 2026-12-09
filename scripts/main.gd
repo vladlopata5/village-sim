@@ -166,6 +166,7 @@ func _record_building_notification(fact: RefCounted, definition_id: String, text
 
 func _setup_story_director() -> void:
 	story_director.setup(player_control, game_time)
+	player_control.family.romance_committed.connect(story_director.observe_romance)
 	var definitions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/competition.json"))
 	var lessons: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/mentorship.json"))
 	var quarrels: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/quarrel.json"))
@@ -178,7 +179,8 @@ func _setup_story_director() -> void:
 	var understanding: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/understanding.json"))
 	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/career.json"))
 	var conspiracy: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/conspiracy.json"))
-	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy)
+	var love: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/stories/love.json"))
+	var configured: bool = definitions is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and love is Array and story_director.configure(definitions + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy + love)
 	assert(configured, "Invalid story catalog")
 	social_world.conversation_weight = story_director.conversation_weight
 	social_contacts.conversation_weight = story_director.conversation_weight
@@ -240,7 +242,8 @@ func _setup_day_events() -> void:
 	var shared: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_shared.json"))
 	var career: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_career.json"))
 	var conspiracy: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_conspiracy.json"))
-	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy, shared)
+	var love: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_love.json"))
+	var configured: bool = stories is Array and lessons is Array and quarrels is Array and pride is Array and fall is Array and redemption is Array and embitterment is Array and loneliness is Array and rapprochement is Array and understanding is Array and career is Array and conspiracy is Array and love is Array and shared is Array and story_event_catalog.configure(stories + lessons + quarrels + pride + fall + redemption + embitterment + loneliness + rapprochement + understanding + career + conspiracy + love, shared)
 	assert(configured, "Invalid story events")
 	social_events.interaction_committed.connect(_on_day_social_committed)
 

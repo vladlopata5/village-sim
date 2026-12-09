@@ -8,6 +8,7 @@ const Facts = preload("res://scripts/event_facts.gd")
 const Skills = preload("res://scripts/skill_type.gd")
 const Chronicle = preload("res://scripts/settlement_chronicle.gd")
 const Conspiracy = preload("res://scripts/conspiracy_arc.gd")
+const Love = preload("res://scripts/love_arc.gd")
 const BuildingDefinition = preload("res://scripts/building_definition.gd")
 const BuildingType = preload("res://scripts/building_type.gd")
 const SocialLinks = preload("res://scripts/social_link_store.gd")
@@ -214,16 +215,20 @@ func _try_thought() -> void:
 		if not story.is_empty():
 			text = "Повседневная мысль; %s; %s" % [story_name(story.definition_id), story.topic]
 			if story.has("counter"): text += "; %s=%d" % [story.counter, story.value]
-			if Conspiracy.THEMES.has(story.definition_id): context["theme"] = story.definition_id
+			if not _theme(story.definition_id).is_empty(): context["theme"] = story.definition_id
 	if not _deliver(text,context): _schedule_thought() # No per-frame retries if UI is absent.
 
 static func story_name(id: String) -> String:
-	return Conspiracy.THEMES[id][0] if Conspiracy.THEMES.has(id) else STORY_NAMES.get(id,id)
+	var theme := _theme(id)
+	return theme[0] if not theme.is_empty() else STORY_NAMES.get(id,id)
+
+static func _theme(id: String) -> Array:
+	return Love.THEMES.get(id,Conspiracy.THEMES.get(id,[]))
 
 static func _message_theme(context: Dictionary) -> Array:
 	var story: Variant = context.get("story",{})
 	var id: String = context.get("theme",story.get("definition_id","") if story is Dictionary else "")
-	return Conspiracy.THEMES.get(id,[])
+	return _theme(id)
 
 func _background(context: Dictionary) -> bool:
 	return context.get("source")=="background" and context.get("definition_id") not in SYSTEM_EVENTS
@@ -302,6 +307,7 @@ func format_context(context: Dictionary) -> String:
 		names.append(name if Data.text(name) else person.id)
 	if names.is_empty(): return ""
 	var parts: PackedStringArray = ["Реплика для чата", context.get("event_title", EVENT_NAMES.get(context.definition_id,context.definition_id)), ", ".join(names)]
+	if context.has("speaker"): parts.append("Реакция: " + String(context.speaker.name))
 	var result: Dictionary = context.context
 	if Data.text(result.get("interaction")): parts.append("Рабочие вопросы" if result.interaction=="WORK_QUESTIONS" else result.interaction)
 	if result.get("reaction_1") in REACTIONS and result.get("reaction_2") in REACTIONS:
@@ -371,6 +377,7 @@ func _reaction_emotion(context: Dictionary) -> String:
 
 func _author(context: Dictionary) -> Dictionary:
 	if context.get("result_type") == "building.placed": return {}
+	if context.has("speaker"): return context.speaker
 	for participant in context.get("participants", []):
 		if participant.get("role") == "actor": return participant
 	return {}
@@ -551,8 +558,8 @@ func _publish_reply(pending: Dictionary, person: RefCounted, registry: RefCounte
 	var theme_id := Conspiracy.resident_theme(person)
 	if thought_provider.is_valid():
 		var current: Dictionary = thought_provider.call(person)
-		if Conspiracy.THEMES.has(current.get("definition_id","")): theme_id = current.definition_id
-	if not theme_id.is_empty(): parts.append(Conspiracy.THEMES[theme_id][3])
+		if not _theme(current.get("definition_id","")).is_empty(): theme_id = current.definition_id
+	if not theme_id.is_empty(): parts.append(_theme(theme_id)[3])
 	var identity := Result.resident(person, "actor")
 	identity["name"] = person.resident_name
 	var context := {"source": "reply", "participants": [identity], "context": {"mood": mood}}

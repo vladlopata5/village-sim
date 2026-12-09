@@ -5,6 +5,7 @@ const Choice = preload("res://scripts/weighted_choice.gd")
 const Clock = preload("res://scripts/game_time.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const Conspiracy = preload("res://scripts/conspiracy_arc.gd")
+const Love = preload("res://scripts/love_arc.gd")
 const Traits = preload("res://scripts/trait_type.gd").Type
 const Needs = preload("res://scripts/need_type.gd").Type
 const Activity = preload("res://scripts/resident_activity.gd").Type
@@ -24,6 +25,8 @@ var _sequence := 0
 var _busy := false
 var _has_work_context: Callable
 var _pending_triggers: Dictionary = {}
+var _pending_romance: Dictionary = {}
+var _has_love_definitions := false
 var _trigger_definitions: Array = []
 var _input_consumer := RefCounted.new()
 
@@ -71,6 +74,8 @@ func configure(definitions: Array) -> bool:
 	_definitions = prepared
 	_trigger_definitions = prepared.values().filter(func(definition): return definition.get("start_trigger") == "skill.raised" and definition.weight > 0)
 	_pending_triggers.clear()
+	_pending_romance.clear()
+	_has_love_definitions = prepared.keys().any(func(id): return Love.THEMES.has(id))
 	return true
 
 func submit_skill_result(fact: Result) -> String:
@@ -98,6 +103,26 @@ func submit_skill_result(fact: Result) -> String:
 		added = true
 	return "queued" if added else "duplicate_cast"
 
+func observe_romance(fact: Result) -> void:
+	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
+	if registry == null or not fact.belongs_to(registry.family): return
+	if not _has_love_definitions: return
+	var packet := fact.snapshot()
+	if packet.type != "romance.changed" or packet.participants.size() != 2 or not fact.take_once(_input_consumer): return
+	var ids: Array = packet.participants.map(func(person): return person.instance)
+	ids.sort()
+	var key := JSON.stringify(ids)
+	var old: Dictionary = _pending_romance.get(key,{})
+	if not old.is_empty() and int(old.occurrence_id) >= int(packet.occurrence_id): return
+	_pending_romance[key] = packet
+	for story in _active:
+		if Love.THEMES.has(story.definition_id): Love.observe(story,packet)
+
+func _love_live(story: Dictionary) -> bool:
+	if not Love.THEMES.has(story.definition_id): return true
+	var registry: RefCounted = _registry_ref.get_ref()
+	return registry != null and Love.live(story,registry)
+
 func observe_relationship(fact: Result) -> void:
 	if fact == null: return
 	var registry: RefCounted = _registry_ref.get_ref() if _registry_ref != null else null
@@ -108,10 +133,14 @@ func observe_relationship(fact: Result) -> void:
 	var next: int = packet.context.new_level
 	var positive_loss := previous > 0 and next < previous
 	var new_hostility := previous > -2 and next <= -2
-	if not positive_loss and not new_hostility: return
+	var new_relapse := next <= -2 and next < previous
+	if not positive_loss and not new_hostility and not new_relapse: return
 	if not fact.take_once(_input_consumer): return
 	var order := int(packet.occurrence_id)
 	for story in _active:
+		if story.definition_id == "reconciliation" and new_relapse and order > story.state.link_revision:
+			if Love.same_members(story.roles.hero,story.roles.beloved,packet.participants): story.state["new_relapse"] = true
+		if not positive_loss and not new_hostility: continue
 		if story.definition_id not in ["pride", "embitterment", "obsession"]: continue
 		var hero: Dictionary = story.roles.hero
 		for index in 2:
@@ -183,7 +212,7 @@ func stories_for(person: RefCounted) -> Array:
 	if _is_active_resident(person):
 		for index in range(_active.size() - 1, -1, -1):
 			var story: Dictionary = _active[index]
-			if _has_role(story, person) and _career_current(story, person): offers.append(_event_offer(story))
+			if _has_role(story, person) and _career_current(story, person) and _love_live(story): offers.append(_event_offer(story))
 	return _readonly_copy(offers)
 
 func events_for(person: RefCounted, instance_id: String = "") -> Dictionary:
@@ -191,7 +220,7 @@ func events_for(person: RefCounted, instance_id: String = "") -> Dictionary:
 		for index in range(_active.size() - 1, -1, -1):
 			var story: Dictionary = _active[index]
 			if not instance_id.is_empty() and story.instance_id != instance_id: continue
-			if _has_role(story, person) and _career_current(story, person): return _readonly_copy(_event_offer(story))
+			if _has_role(story, person) and _career_current(story, person) and _love_live(story): return _readonly_copy(_event_offer(story))
 	return _readonly_copy({})
 
 func _is_active_resident(person: RefCounted) -> bool:
@@ -232,6 +261,7 @@ func professional_xp_bonus(person: RefCounted, skill: int) -> float:
 func thought_for(person: RefCounted) -> Dictionary:
 	for offer in stories_for(person):
 		var story_id: String = offer.definition_id
+		if Love.THEMES.has(story_id): return Love.thought(story_id,offer.state)
 		if Conspiracy.THEMES.has(story_id): return Conspiracy.thought(story_id,offer.state)
 		if story_id in CAREER_TOPICS:
 			var topic: Array = CAREER_TOPICS[story_id]
@@ -266,6 +296,11 @@ func conversation_weight(first: RefCounted, second: RefCounted, include_conversa
 	for index in range(_active.size() - 1, -1, -1):
 		var story: Dictionary = _active[index]
 		var definition: Dictionary = _definitions[story.definition_id]
+		if Love.THEMES.has(story.definition_id):
+			var registry: RefCounted = _registry_ref.get_ref()
+			if first == null or second == null or registry == null: continue
+			var directed := Love.directed(story,first,second,registry)
+			if directed.has("weight"): return directed.weight
 		if include_conversation_weight and definition.has("opponent_contact_modifiers") and _matches_opponent(story, first, second):
 			return float(definition.opponent_contact_modifiers.conversation_weight)
 		if not definition.has("conversation_weight") and not definition.has("hero_contact_modifiers"): continue
@@ -284,6 +319,14 @@ func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
 		var story: Dictionary = _active[index]
 		var definition: Dictionary = _definitions[story.definition_id]
 		# The first value for each key wins independently in this direction.
+		if Love.THEMES.has(story.definition_id):
+			var registry: RefCounted = _registry_ref.get_ref()
+			if registry == null: continue
+			var a := Love.directed(story,first,second,registry)
+			var b := Love.directed(story,second,first,registry)
+			if a.has("positive_to_negative"): actor.merge({"positive_to_negative":a.positive_to_negative})
+			if b.has("positive_to_negative"): other.merge({"positive_to_negative":b.positive_to_negative})
+			continue
 		if definition.has("contact_modifiers") and _matches_pair(story, first, second):
 			actor.merge(definition.contact_modifiers)
 			other.merge(definition.contact_modifiers)
@@ -364,6 +407,15 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	var outcome: Dictionary = {"status": "processed", "night": night, "finished": [], "started": [], "attempts": [], "triggers": []}
 	var continuation_requests: Array = []
 	var saved_arc_requests: Array = []
+	var love_requests: Array = []
+	# Resolve the causes before evaluating other chapters against the resulting status.
+	for index in range(_active.size()-1,-1,-1):
+		var story: Dictionary = _active[index]
+		if story.definition_id not in ["courtship","family_discord"]: continue
+		var cast := Love.cast_of(story,registry)
+		var status := Love.night_status(story,cast,registry)
+		if status >= 0:
+			registry.family.set_romantic_status(cast.hero,cast.beloved,status,minute,story.instance_id)
 	# Remove all finished casts before checking which continuations can start.
 	for story in _active.duplicate():
 		var definition: Dictionary = _definitions[story.definition_id]
@@ -372,6 +424,11 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 		if Conspiracy.THEMES.has(story.definition_id):
 			ending = Conspiracy.ending(story,_person(story.roles.hero,registry),people,minute,"duration" in reasons)
 			if not ending.is_empty(): reasons.append(ending.reason)
+		if Love.THEMES.has(story.definition_id):
+			var final := Love.ending(story,Love.cast_of(story,registry),registry,"duration" in reasons,rng)
+			if not final.is_empty():
+				reasons.append(final.reason)
+				if not final.next.is_empty(): love_requests.append({"ending":final,"predecessor":story.definition_id})
 		if reasons.is_empty(): continue
 		_active.erase(story)
 		_remove_story_moodlet(story.instance_id)
@@ -397,7 +454,12 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	# Saved arcs use the same slot and duplicate-cast checks as other starts.
 	for request in saved_arc_requests:
 		_continue_saved_arc(request.story, _definitions[request.followup], registry, night, outcome)
+	for request in love_requests:
+		var followup: Dictionary = request.ending
+		if _definitions.has(followup.next):
+			_start(_definitions[followup.next],followup.cast,registry,night,outcome,"continuation",request.predecessor,followup.saved)
 	_run_triggers(registry, night, outcome)
+	_run_romance_triggers(registry,night,outcome)
 	# Five slots, at most two lead residents per free slot. No retries hidden in matching.
 	var slots: int = MAX_STORIES - _active.size()
 	for slot in slots:
@@ -423,6 +485,18 @@ func process_night(has_work_context: Callable = Callable()) -> Dictionary:
 	_has_work_context = Callable()
 	_busy = false
 	return _readonly_copy(outcome)
+
+func _run_romance_triggers(registry: RefCounted, night: int, outcome: Dictionary) -> void:
+	var pending := _pending_romance.values()
+	_pending_romance.clear()
+	pending.sort_custom(func(a,b): return int(a.occurrence_id) < int(b.occurrence_id))
+	for packet in pending:
+		if not packet.context.story_instance.is_empty(): continue
+		var followup := Love.followup(packet,registry,rng)
+		if followup.is_empty() or not _definitions.has(followup.next): continue
+		var started := _start(_definitions[followup.next],followup.cast,registry,night,outcome,"trigger","",followup.saved)
+		outcome.triggers.append({"trigger":"romance.changed","result_id":packet.id,"definition_id":followup.next,
+			"status":"started" if started else "unavailable"})
 
 func _finish_conspiracy(story: Dictionary, ending: Dictionary, registry: RefCounted, people: Array) -> void:
 	if story.definition_id == "enlightenment":
@@ -733,6 +807,9 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 			var level: int = registry.social_links.get_level(cast.hero, cast.friend)
 			if level >= state.lost_link_level: return false
 			state["initial_link_level"] = level
+	if Love.THEMES.has(definition.id):
+		if not Love.can_start(definition.id,cast,registry,_minute(),source,saved_loss): return false
+		Love.initialize(definition.id,state,cast,registry,saved_loss)
 	if _has_active_cast(definition, cast): return false
 	if definition.has("pair_rule"):
 		var first: RefCounted = cast[definition.roles[0]]
@@ -755,7 +832,7 @@ func _start(definition: Dictionary, cast: Dictionary, registry: RefCounted, nigh
 		var time := _minute()
 		if store.add({"id":marker.type,"type":marker.type,"scope":story.instance_id,
 				"created_minute":time,"source_occurrence_id":story.instance_id,
-				"context":{"display_name":marker.title}}):
+				"context":{"display_name":marker.title},"modifiers":[{"channel":"mood.offset","value":marker.mood_offset}] if marker.has("mood_offset") else []}):
 			_scoped_moodlets[story.instance_id] = {"store":weakref(store),"entry":store.scoped_id(marker.type,story.instance_id)}
 	var announcement := {"instance_id": story.instance_id, "definition_id": story.definition_id, "source": source}
 	if not predecessor.is_empty(): announcement["predecessor"] = predecessor
@@ -824,7 +901,13 @@ func _pools(definition: Dictionary, people: Array, kept: Dictionary, registry: R
 		if pools[role].is_empty(): return {}
 	return pools
 
+func _love_casts(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> Array:
+	var lead: RefCounted = kept.get("hero")
+	if lead == null: return []
+	return Love.candidates(definition.id,lead,people,registry,_minute()).filter(func(cast): return not _has_active_cast(definition,cast))
+
 func _can_assign(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> bool:
+	if Love.THEMES.has(definition.id): return not _love_casts(definition,people,kept,registry).is_empty()
 	if not _group_has_room(definition) or kept.values().size() != _unique_people(kept.values()).size(): return false
 	var pools := _pools(definition, people, kept, registry)
 	if pools.size() != definition.roles.size(): return false
@@ -873,6 +956,9 @@ func _augment(role: String, pools: Dictionary, assigned: Dictionary, visited: Di
 	return false
 
 func _random_cast(definition: Dictionary, people: Array, kept: Dictionary, registry: RefCounted) -> Dictionary:
+	if Love.THEMES.has(definition.id):
+		var eligible := _love_casts(definition,people,kept,registry)
+		return {} if eligible.is_empty() else eligible[rng.randi_range(0,eligible.size()-1)]
 	var cast: Dictionary = kept.duplicate()
 	for role in definition.roles:
 		if cast.has(role): continue
@@ -954,10 +1040,14 @@ static func _valid_definition(value: Variant) -> bool:
 	if not Data.tags(value.get("temporary_background", [])): return false
 	if value.has("story_moodlet"):
 		var marker: Variant = value.story_moodlet
-		if not marker is Dictionary or not Data.only_keys(marker,["role","type","title"]): return false
+		if not marker is Dictionary or not Data.only_keys(marker,["role","type","title","mood_offset"]): return false
+		if marker.has("mood_offset") and (not Data.number(marker.mood_offset) or absf(marker.mood_offset) > 100): return false
 		if marker.get("role") not in value.roles or not Data.text(marker.get("type")) or not Data.text(marker.get("title")): return false
 	if not value.get("state", {}) is Dictionary: return false
 	if Conspiracy.THEMES.has(value.id) and value.roles != ["hero"]: return false
+	if Love.THEMES.has(value.id):
+		if value.roles != Love.ROLES[value.id]: return false
+		if Love.COUNTERS.has(value.id) and not Data.integer(value.get("state",{}).get(Love.COUNTERS[value.id])): return false
 	if value.id in ["suspicion","paranoia"] and not Data.integer(value.get("state",{}).get("suspicion")): return false
 	if value.id == "investigation" and not Data.integer(value.get("state",{}).get("conviction")): return false
 	if not value.get("symmetric_roles", false) is bool: return false

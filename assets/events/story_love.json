@@ -1,0 +1,2350 @@
+[
+  {
+    "id": "infatuation.moment_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": 2
+      }
+    ],
+    "title": "Особенный момент",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.moment_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": 2
+      }
+    ],
+    "title": "Особенный момент",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.affection_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": 1
+      }
+    ],
+    "title": "Робкая симпатия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.affection_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": 1
+      }
+    ],
+    "title": "Робкая симпатия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.awkward_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": -1
+      }
+    ],
+    "title": "Неловкость",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.awkward_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": -1
+      }
+    ],
+    "title": "Неловкость",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.disappointed_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": -2
+      }
+    ],
+    "title": "Разочарование",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "infatuation.disappointed_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "resolve",
+        "amount": -2
+      }
+    ],
+    "title": "Разочарование",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "courtship.success_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 2
+      }
+    ],
+    "title": "Удачное ухаживание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "courtship.success_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 2
+      }
+    ],
+    "title": "Удачное ухаживание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "courtship.awkward_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "title": "Неловкое ухаживание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "courtship.awkward_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "title": "Неловкое ухаживание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "courtship.refusal_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -2
+      }
+    ],
+    "title": "Отказ",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "courtship.refusal_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -2
+      }
+    ],
+    "title": "Отказ",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "courtship.bad_date_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Неудачное свидание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "courtship.bad_date_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Неудачное свидание",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.flirt_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 2
+      }
+    ],
+    "title": "Тайный флирт",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.flirt_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 2
+      }
+    ],
+    "title": "Тайный флирт",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.hesitation_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "title": "Нерешительность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.hesitation_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "title": "Нерешительность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.refusal_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -2
+      }
+    ],
+    "title": "Отказ",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.refusal_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -2
+      }
+    ],
+    "title": "Отказ",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "love_triangle.loyalty_hero_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Верность партнёру",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.loyalty_hero_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Верность партнёру",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.disagreement_hero_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 1
+      }
+    ],
+    "title": "Семейные разногласия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.disagreement_hero_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 1
+      }
+    ],
+    "title": "Семейные разногласия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.loyalty_beloved_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Верность партнёру",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "beloved",
+      "other": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.loyalty_beloved_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": -1
+      }
+    ],
+    "title": "Верность партнёру",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "beloved",
+      "actor": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.disagreement_beloved_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 1
+      }
+    ],
+    "title": "Семейные разногласия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "beloved",
+      "other": "rival"
+    }
+  },
+  {
+    "id": "love_triangle.disagreement_beloved_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "pair.has_bond",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "reciprocity",
+        "amount": 1
+      }
+    ],
+    "title": "Семейные разногласия",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "beloved",
+      "actor": "rival"
+    }
+  },
+  {
+    "id": "honeymoon.moment",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "romantic_moment",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Романтический момент"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "romantic_moment",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Романтический момент"
+        }
+      }
+    ],
+    "title": "Романтический момент",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "honeymoon.misunderstanding",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3,
+        "direction": "both"
+      }
+    ],
+    "title": "Недопонимание",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "serious_intentions.plans_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "eq",
+        "value": 2
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "both"
+      }
+    ],
+    "title": "Совместные планы",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.plans_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "eq",
+        "value": 2
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "both"
+      }
+    ],
+    "title": "Совместные планы",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.proposal_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "eq",
+        "value": 3
+      },
+      {
+        "field": "pair.romantic_status",
+        "op": "eq",
+        "value": "PARTNERS"
+      }
+    ],
+    "effects": [
+      {
+        "op": "romance.set",
+        "status": "MARRIED"
+      }
+    ],
+    "title": "Принятое предложение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.proposal_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "eq",
+        "value": 3
+      },
+      {
+        "field": "pair.romantic_status",
+        "op": "eq",
+        "value": "PARTNERS"
+      }
+    ],
+    "effects": [
+      {
+        "op": "romance.set",
+        "status": "MARRIED"
+      }
+    ],
+    "title": "Принятое предложение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.unsure_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [],
+    "title": "Неуверенность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.unsure_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [],
+    "title": "Неуверенность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.refusal_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "refused",
+        "amount": 1
+      }
+    ],
+    "title": "Отклонённое предложение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "serious_intentions.refusal_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "refused",
+        "amount": 1
+      }
+    ],
+    "title": "Отклонённое предложение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "family_idyll.happiness",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "family_happiness",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Семейное счастье"
+        }
+      },
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "family_happiness",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Семейное счастье"
+        }
+      }
+    ],
+    "title": "Семейное счастье",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_idyll.care_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "actor",
+        "definition": "family_care",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Забота"
+        }
+      },
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "actor"
+      }
+    ],
+    "title": "Забота",
+    "shared": "kindness",
+    "perspective": "actor",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_idyll.care_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "moodlet.add",
+        "owner": "other",
+        "definition": "family_care",
+        "duration_minutes": 120,
+        "modifiers": [
+          {
+            "channel": "mood.offset",
+            "value": 10
+          }
+        ],
+        "context": {
+          "display_name": "Забота"
+        }
+      },
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "other"
+      }
+    ],
+    "title": "Забота",
+    "shared": "kindness",
+    "perspective": "other",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "jealousy.honesty_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -2
+      }
+    ],
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.honesty_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -2
+      }
+    ],
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.reassurance_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -1
+      }
+    ],
+    "title": "Успокоение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.reassurance_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -1
+      }
+    ],
+    "title": "Успокоение",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.suspicion_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 1
+      }
+    ],
+    "title": "Подозрения",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.suspicion_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 1
+      }
+    ],
+    "title": "Подозрения",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.accusation_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 2
+      }
+    ],
+    "title": "Обвинения",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.accusation_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 2
+      }
+    ],
+    "title": "Обвинения",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "beloved"
+    }
+  },
+  {
+    "id": "jealousy.hostility_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 1
+      }
+    ],
+    "title": "Враждебность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero",
+      "other": "rival"
+    }
+  },
+  {
+    "id": "jealousy.hostility_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 1
+      }
+    ],
+    "title": "Враждебность",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero",
+      "actor": "rival"
+    }
+  },
+  {
+    "id": "jealousy.close_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 2
+      }
+    ],
+    "title": "Подозрительная близость",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "beloved",
+      "other": "rival"
+    },
+    "speaker": "story.hero"
+  },
+  {
+    "id": "jealousy.close_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": 2
+      }
+    ],
+    "title": "Подозрительная близость",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "beloved",
+      "actor": "rival"
+    },
+    "speaker": "story.hero"
+  },
+  {
+    "id": "jealousy.distant_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -1
+      }
+    ],
+    "title": "Отсутствие симпатии",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "beloved",
+      "other": "rival"
+    },
+    "speaker": "story.hero"
+  },
+  {
+    "id": "jealousy.distant_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "jealousy",
+        "amount": -1
+      }
+    ],
+    "title": "Отсутствие симпатии",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "beloved",
+      "actor": "rival"
+    },
+    "speaker": "story.hero"
+  },
+  {
+    "id": "cooling.estrangement",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEUTRAL"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEUTRAL"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -2,
+        "direction": "both"
+      }
+    ],
+    "title": "Отчуждение",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "cooling.memories",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "both"
+      }
+    ],
+    "title": "Приятные воспоминания",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "cooling.blame",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3,
+        "direction": "both"
+      }
+    ],
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_discord.honesty",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "tension",
+        "amount": -2
+      },
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "both"
+      }
+    ],
+    "title": "Искренний разговор",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_discord.misunderstanding_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "tension",
+        "amount": 1
+      }
+    ],
+    "title": "Недопонимание",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_discord.misunderstanding_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "tension",
+        "amount": 1
+      }
+    ],
+    "title": "Недопонимание",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "family_discord.blame",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "tension",
+        "amount": 2
+      },
+      {
+        "op": "opinion.pair_delta",
+        "delta": -5,
+        "direction": "both"
+      }
+    ],
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "reconciliation.honesty",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 5,
+        "direction": "both"
+      }
+    ],
+    "title": "Откровенный разговор",
+    "trigger": "social.resolved",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "reconciliation.kindness_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "actor"
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "actor",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "reconciliation.kindness_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": 3,
+        "direction": "other"
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "other",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "reconciliation.grudges",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "opinion.pair_delta",
+        "delta": -3,
+        "direction": "both"
+      }
+    ],
+    "title": "Старые обиды",
+    "shared": "mutual_blame",
+    "perspective": "actor",
+    "story_pair": [
+      "hero",
+      "beloved"
+    ]
+  },
+  {
+    "id": "unrequited_love.support_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ],
+    "shared": "community_support",
+    "perspective": "actor",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.support_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ],
+    "shared": "community_support",
+    "perspective": "other",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.kindness_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "actor",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.kindness_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "other",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.mockery_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ],
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.mockery_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ],
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "unrequited_love.reconsider",
+    "weight": 1,
+    "shared": "reconsideration",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "unrequited_love.self_pity",
+    "weight": 1,
+    "shared": "self_pity",
+    "conditions": [],
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "id": "heartbreak.support_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ],
+    "shared": "community_support",
+    "perspective": "actor",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.support_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ],
+    "shared": "community_support",
+    "perspective": "other",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.kindness_actor",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "actor",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.kindness_other",
+    "weight": 1,
+    "conditions": [],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -2
+      }
+    ],
+    "shared": "kindness",
+    "perspective": "other",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.mockery_actor",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ],
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "actor": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.mockery_other",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      }
+    ],
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ],
+    "title": "Насмешка",
+    "trigger": "social.resolved",
+    "story_roles": {
+      "other": "hero"
+    }
+  },
+  {
+    "id": "heartbreak.reconsider",
+    "weight": 1,
+    "shared": "reconsideration",
+    "conditions": [
+      {
+        "field": "context.mood",
+        "op": "gte",
+        "value": 70
+      }
+    ],
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": -1
+      }
+    ]
+  },
+  {
+    "id": "heartbreak.self_pity",
+    "weight": 1,
+    "shared": "self_pity",
+    "conditions": [],
+    "story_roles": {
+      "actor": "hero"
+    },
+    "effects": [
+      {
+        "op": "state.increment",
+        "field": "distress",
+        "amount": 1
+      }
+    ]
+  }
+]

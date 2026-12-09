@@ -197,9 +197,9 @@ func _valid(record: Dictionary) -> bool:
 	if expiry != null and (not Data.minute(expiry) or expiry < record.created_minute): return false
 	var modifiers: Variant = record.get("modifiers", [])
 	if not modifiers is Array or not record.get("keep_longer",false) is bool: return false
-	# Scoped story markers may coexist with one timed record. Only flags
-	# can have multiple sources, so ordinary numeric effects never stack.
-	if record.has("scope") and (not Data.text(record.scope) or not modifiers.is_empty()): return false
+	# Story sources may carry a mood offset. Need and XP modifiers keep their existing rules.
+	if record.has("scope") and not Data.text(record.scope): return false
 	for modifier in modifiers:
 		if not modifier is Dictionary or not Modifiers.valid_moodlet_modifier(modifier): return false
+		if record.has("scope") and modifier.channel != "mood.offset": return false
 	return true

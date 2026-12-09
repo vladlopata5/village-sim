@@ -1,0 +1,343 @@
+[
+  {
+    "id": "infatuation",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "infatuation.moment_actor",
+      "infatuation.moment_other",
+      "infatuation.affection_actor",
+      "infatuation.affection_other",
+      "infatuation.awkward_actor",
+      "infatuation.awkward_other",
+      "infatuation.disappointed_actor",
+      "infatuation.disappointed_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "resolve": 0
+    }
+  },
+  {
+    "id": "courtship",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.5,
+    "events": [
+      "courtship.success_actor",
+      "courtship.success_other",
+      "courtship.awkward_actor",
+      "courtship.awkward_other",
+      "courtship.refusal_actor",
+      "courtship.refusal_other",
+      "courtship.bad_date_actor",
+      "courtship.bad_date_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "reciprocity": 0
+    },
+    "continuation_only": true
+  },
+  {
+    "id": "unrequited_love",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 7,
+    "social_event_chance": 0.2,
+    "events": [
+      "unrequited_love.support_actor",
+      "unrequited_love.support_other",
+      "unrequited_love.kindness_actor",
+      "unrequited_love.kindness_other",
+      "unrequited_love.mockery_actor",
+      "unrequited_love.mockery_other",
+      "unrequited_love.reconsider",
+      "unrequited_love.self_pity"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "distress": 5
+    },
+    "continuation_only": true
+  },
+  {
+    "id": "love_triangle",
+    "roles": [
+      "hero",
+      "beloved",
+      "rival"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "social_event_chance": 0.2,
+    "events": [
+      "love_triangle.flirt_actor",
+      "love_triangle.flirt_other",
+      "love_triangle.hesitation_actor",
+      "love_triangle.hesitation_other",
+      "love_triangle.refusal_actor",
+      "love_triangle.refusal_other",
+      "love_triangle.loyalty_hero_actor",
+      "love_triangle.loyalty_hero_other",
+      "love_triangle.disagreement_hero_actor",
+      "love_triangle.disagreement_hero_other",
+      "love_triangle.loyalty_beloved_actor",
+      "love_triangle.loyalty_beloved_other",
+      "love_triangle.disagreement_beloved_actor",
+      "love_triangle.disagreement_beloved_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "reciprocity": 0
+    },
+    "continuation_only": true
+  },
+  {
+    "id": "honeymoon",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 7,
+    "social_event_chance": 0.2,
+    "events": [
+      "honeymoon.moment",
+      "honeymoon.misunderstanding"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "continuation_only": true,
+    "symmetric_roles": true
+  },
+  {
+    "id": "serious_intentions",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "serious_intentions.plans_actor",
+      "serious_intentions.plans_other",
+      "serious_intentions.proposal_actor",
+      "serious_intentions.proposal_other",
+      "serious_intentions.unsure_actor",
+      "serious_intentions.unsure_other",
+      "serious_intentions.refusal_actor",
+      "serious_intentions.refusal_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "refused": 0
+    }
+  },
+  {
+    "id": "family_idyll",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "family_idyll.happiness",
+      "family_idyll.care_actor",
+      "family_idyll.care_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "symmetric_roles": true
+  },
+  {
+    "id": "jealousy",
+    "roles": [
+      "hero",
+      "beloved",
+      "rival"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "jealousy.honesty_actor",
+      "jealousy.honesty_other",
+      "jealousy.reassurance_actor",
+      "jealousy.reassurance_other",
+      "jealousy.suspicion_actor",
+      "jealousy.suspicion_other",
+      "jealousy.accusation_actor",
+      "jealousy.accusation_other",
+      "jealousy.hostility_actor",
+      "jealousy.hostility_other",
+      "jealousy.close_actor",
+      "jealousy.close_other",
+      "jealousy.distant_actor",
+      "jealousy.distant_other"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "jealousy": 3
+    }
+  },
+  {
+    "id": "cooling",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "cooling.estrangement",
+      "cooling.memories",
+      "cooling.blame"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "symmetric_roles": true
+  },
+  {
+    "id": "family_discord",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 15,
+    "social_event_chance": 0.2,
+    "events": [
+      "family_discord.honesty",
+      "family_discord.misunderstanding_actor",
+      "family_discord.misunderstanding_other",
+      "family_discord.blame"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "tension": 3
+    },
+    "symmetric_roles": true
+  },
+  {
+    "id": "reconciliation",
+    "roles": [
+      "hero",
+      "beloved"
+    ],
+    "weight": 1,
+    "max_days": 7,
+    "social_event_chance": 0.5,
+    "events": [
+      "reconciliation.honesty",
+      "reconciliation.kindness_actor",
+      "reconciliation.kindness_other",
+      "reconciliation.grudges"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "continuation_only": true,
+    "symmetric_roles": true
+  },
+  {
+    "id": "heartbreak",
+    "roles": [
+      "hero"
+    ],
+    "weight": 1,
+    "max_days": 10,
+    "social_event_chance": 0.2,
+    "events": [
+      "heartbreak.support_actor",
+      "heartbreak.support_other",
+      "heartbreak.kindness_actor",
+      "heartbreak.kindness_other",
+      "heartbreak.mockery_actor",
+      "heartbreak.mockery_other",
+      "heartbreak.reconsider",
+      "heartbreak.self_pity"
+    ],
+    "continuations": [
+      {
+        "story": "",
+        "weight": 1
+      }
+    ],
+    "state": {
+      "distress": 5
+    },
+    "continuation_only": true,
+    "story_moodlet": {
+      "role": "hero",
+      "type": "heartbreak",
+      "title": "Разбитое сердце",
+      "mood_offset": -10
+    }
+  }
+]

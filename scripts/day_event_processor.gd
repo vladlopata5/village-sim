@@ -84,9 +84,10 @@ func _eligible(fact: Result,snapshot: Dictionary,definitions: Array) -> Array:
 	return result
 
 static func valid_definition(value: Variant) -> bool:
-	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","title","chance"]):return false
+	if not value is Dictionary or not Data.only_keys(value,["id","trigger","weight","conditions","effects","title","chance","speaker"]):return false
 	if not Data.text(value.get("id")) or not Data.text(value.get("trigger")) or not Data.number(value.get("weight",1)) or value.get("weight",1)<0:return false
 	if value.has("title") and not Data.text(value.title): return false
+	if value.has("speaker") and (not Data.text(value.speaker) or not value.speaker.begins_with("story.") or not value.speaker.trim_prefix("story.").is_valid_identifier()): return false
 	var chance: Variant = value.get("chance", 1.0)
 	if not Data.number(chance) or chance < 0.0 or chance > 1.0: return false
 	if not value.get("conditions",[]) is Array or not value.get("effects",[]) is Array:return false
@@ -96,14 +97,14 @@ static func valid_definition(value: Variant) -> bool:
 		if condition.value is Array or condition.value is Dictionary:return false
 		if condition.op in ["gte","lte"] and not Data.number(condition.value):return false
 		var field: String=condition.field
-		if field in ["pair.link_level", "pair.romantic_status", "pair.can_form"]:
+		if field in ["pair.link_level", "pair.romantic_status", "pair.can_form", "pair.has_bond"]:
 			if value.trigger != "social.resolved" or condition.has("role"): return false
 			match field:
 				"pair.link_level":
 					if condition.op not in ["eq", "lte", "gte"] or not Data.integer(condition.value) or absi(int(condition.value)) > 3: return false
 				"pair.romantic_status":
 					if condition.op != "eq" or condition.value not in Family.Romance: return false
-				"pair.can_form":
+				"pair.can_form", "pair.has_bond":
 					if condition.op != "eq" or condition.value != true: return false
 			continue
 		if field in ["moodlets","participant_moodlets"]:
@@ -173,6 +174,7 @@ static func matches_conditions(fact: Result,snapshot: Dictionary,conditions: Arr
 				"pair.link_level": value = registry.social_links.get_level(first, second)
 				"pair.romantic_status": value = Family.Romance.keys()[registry.family.romantic_status(first, second)]
 				"pair.can_form": value = registry.family.can_set_romantic_status(first, second, Family.Romance.PARTNERS)
+				"pair.has_bond": value = registry.family.romantic_status(first,second) != Family.Romance.NONE
 		elif condition.field == "participant_moodlets":
 			var present := false
 			for identity in snapshot.participants:
@@ -226,6 +228,12 @@ func _event_context(fact: Result,snapshot: Dictionary,definition: Dictionary,sou
 				people.append(identity)
 	var context: Dictionary={"event_id":token,"definition_id":definition.id,"source":source,"result_type":snapshot.type,"result_id":snapshot.id,"minute":snapshot.minute,"execution_minute":minute,"participants":people,"context":snapshot.context.duplicate(true) if Facts.plain(snapshot.context) else {},"story":story}
 	if definition.has("title"): context["event_title"] = definition.title
+	if source == "story" and definition.has("speaker"):
+		var speaker := _effect_resident(fact,definition.speaker,story_info)
+		if speaker != null:
+			var author := Result.resident(speaker,"speaker")
+			author["name"] = speaker.resident_name
+			context["speaker"] = author
 	Result._freeze(context) # Reuse the receipt's recursive JSON protection, not a second context system.
 	return context
 
@@ -329,12 +337,11 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 		else:
 			confirmed = _director.prepare_state_increment(increment.instance_id, increment.field, increment.amount)
 		if confirmed != increment: return {"status":"prepare_failed"}
-	var previous_romance := Family.Romance.NONE
+	var romance_receipt: Result
 	if not romance.is_empty():
 		if not _registry.family.can_set_romantic_status(romance.first, romance.second, romance.next): return {"status":"prepare_failed"}
-		previous_romance = _registry.family.romantic_status(romance.first, romance.second)
+		romance_receipt = _registry.family._apply_romance(romance.first,romance.second,romance.next,minute,effect_story.get("instance_id",""))
 	# Silent writes precede all opinion, relationship and store observers.
-	if not romance.is_empty(): _registry.family._apply_romance(romance.first, romance.second, romance.next)
 	for write in writes:write.store._apply_event_add(write.prepared)
 	for removal in removals: removal.store._apply_remove_entries(removal.entries.map(func(entry): return entry.id))
 	for increment in state_writes.values(): _director._apply_state_increment(increment)
@@ -343,6 +350,6 @@ func _commit(fact: Result,snapshot: Dictionary,definition: Dictionary,minute: in
 	for write in writes:write.store.changed.emit(write.prepared.id)
 	for removal in removals:
 		for entry in removal.entries: removal.store.changed.emit(entry.id)
-	if not romance.is_empty(): _registry.family.romance_changed.emit(romance.first.id, romance.second.id, previous_romance, romance.next)
+	if romance_receipt != null: _registry.family._publish_romance(romance_receipt)
 	event_committed.emit(context,fact) # Optional presentation happens only after the complete gameplay commit.
 	return {"status":"completed","event_id":token,"definition_id":definition.id,"minute":minute,"context":context}

@@ -1,13 +1,16 @@
 extends RefCounted
 ## Settlement-owned family links. Object identities keep archived relatives distinct from reused IDs.
 const Sex = preload("res://scripts/resident_sex.gd")
+const Result = preload("res://scripts/confirmed_game_result.gd")
 enum Romance { NONE, PARTNERS, MARRIED }
 enum Kin { NONE, PARENT, CHILD, ANCESTOR, DESCENDANT, FULL_SIBLING, HALF_SIBLING, AUNT_UNCLE, NIECE_NEPHEW, COUSIN }
 
 signal kinship_changed
+signal romance_committed(receipt: Result)
 signal romance_changed(first_id: String, second_id: String, previous: Romance, current: Romance)
 
 var _registry: WeakRef
+var _romance_revision := 0
 var _people: Dictionary = {} # Display snapshots only for members of the pedigree.
 var _parents: Dictionary = {}
 var _children: Dictionary = {} # Reverse index of the parent edges.
@@ -160,6 +163,21 @@ func partner_of(person: RefCounted) -> Dictionary:
 	var member := person.get_instance_id()
 	return _display_identity(_other(_romance[member], member))
 
+func romance_revision(first: RefCounted, second: RefCounted) -> int:
+	if first == null or second == null or romantic_status(first,second) == Romance.NONE: return -1
+	return _romance[first.get_instance_id()].revision
+
+func romance_bond(first: RefCounted, second: RefCounted) -> int:
+	if romance_revision(first,second) < 0: return -1
+	return _romance[first.get_instance_id()].bond
+
+func romance_since(first: RefCounted, second: RefCounted) -> int:
+	if romance_revision(first,second) < 0: return -1
+	return _romance[first.get_instance_id()].since
+
+func compatible_pair(first: RefCounted, second: RefCounted) -> bool:
+	return _current_pair(first,second) and first.sex != second.sex and first.is_adult() and second.is_adult() and kinship(first,second) == Kin.NONE
+
 func can_set_romantic_status(first: RefCounted, second: RefCounted, next: Romance) -> bool:
 	if not _current_pair(first, second): return false
 	var current := romantic_status(first, second)
@@ -167,23 +185,40 @@ func can_set_romantic_status(first: RefCounted, second: RefCounted, next: Romanc
 	if next == Romance.MARRIED and current != Romance.PARTNERS: return false
 	if next == Romance.PARTNERS and (has_partner(first) or has_partner(second)): return false
 	if next not in [Romance.PARTNERS, Romance.MARRIED]: return false
-	if first.sex == second.sex or not first.is_adult() or not second.is_adult(): return false
-	return kinship(first, second) == Kin.NONE
+	return compatible_pair(first,second)
 
-func set_romantic_status(first: RefCounted, second: RefCounted, next: Romance) -> bool:
+func set_romantic_status(first: RefCounted, second: RefCounted, next: Romance, minute: int = -1, story_instance: String = "") -> bool:
 	if not can_set_romantic_status(first, second, next): return false
-	var previous := romantic_status(first, second)
-	_apply_romance(first, second, next)
-	romance_changed.emit(first.id, second.id, previous, next)
+	if minute < 0: minute = maxi(0,first._result_minute())
+	_publish_romance(_apply_romance(first,second,next,minute,story_instance))
 	return true
 
-func _apply_romance(first: RefCounted, second: RefCounted, next: Romance) -> void:
+func _apply_romance(first: RefCounted, second: RefCounted, next: Romance, minute: int, story_instance: String) -> Result:
+	var previous := romantic_status(first,second)
+	var since := romance_since(first,second)
+	var bond := romance_bond(first,second)
+	var a := _identity(first)
+	var b := _identity(second)
+	var registry: RefCounted = _registry.get_ref()
+	var context := {"previous":previous,"current":next,"story_instance":story_instance,
+		"opinion_first":first.get_opinion(second.id),"opinion_second":second.get_opinion(first.id),
+		"previous_level":registry.social_links.get_level(first,second)}
+	_romance_revision += 1
 	if next == Romance.NONE:
 		_forget_romance(first.get_instance_id())
-		return
-	var pair := {"first": _identity(first), "second": _identity(second), "status": next}
-	_romance[pair.first.instance] = pair
-	_romance[pair.second.instance] = pair
+	else:
+		var pair := {"first":a,"second":b,"status":next,
+			"since":minute if since < 0 else since,"bond":_romance_revision if bond < 0 else bond,"revision":_romance_revision}
+		_romance[a.instance] = pair
+		_romance[b.instance] = pair
+	a["role"] = "first"
+	b["role"] = "second"
+	return Result.new(self,"romance.changed",str(_romance_revision),minute,[a,b],context)
+
+func _publish_romance(receipt: Result) -> void:
+	var packet := receipt.snapshot()
+	romance_committed.emit(receipt)
+	romance_changed.emit(packet.participants[0].id,packet.participants[1].id,packet.context.previous,packet.context.current)
 
 func _forget_resident(id: String) -> void:
 	for member in _romance:
