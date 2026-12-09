@@ -20,7 +20,7 @@ func fixture() -> Dictionary:
 	root.add_child(f.clock)
 	f.clock.set_process(false)
 	f.clock.total_minutes = 600
-	f.b.grammatical_gender = preload("res://scripts/trait_type.gd").GrammaticalGender.FEMININE
+	f.b.sex = preload("res://scripts/trait_type.gd").Sex.Type.FEMALE
 	f.a.set_traits([Trait.GLUTTON])
 	f.b.set_traits([Trait.SOCIABLE])
 	for person in [f.a, f.b]:

@@ -14,7 +14,7 @@ static func desired(value: int, active: bool) -> bool:
 	return active
 static func display_name(id: String, gender: int) -> String:
 	for definition in DEFINITIONS.values():
-		if definition.id == id: return definition.names[1 if gender == Trait.GrammaticalGender.FEMININE else 0]
+		if definition.id == id: return definition.names[1 if gender == Trait.Sex.Type.FEMALE else 0]
 	return ""
 static func record(type: int, minute: int, occurrence_id: String) -> Dictionary:
 	var id: String = DEFINITIONS[type].id

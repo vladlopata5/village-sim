@@ -5,7 +5,7 @@ const Generator = preload("res://scripts/resident_generator.gd")
 const Factory = preload("res://scripts/resident_factory.gd")
 const Profession = preload("res://scripts/resident_profession.gd")
 const Modifiers = preload("res://scripts/resident_modifiers.gd")
-const Gender = Trait.GrammaticalGender
+const Gender = Trait.Sex.Type
 var checks := 0
 var failures := 0
 var signals := 0
@@ -37,13 +37,13 @@ func run() -> void:
 	check(data.traits == initial and signals == before, "Property assignment also rejects conflicts")
 	check(data.set_traits(initial) and signals == before, "Repeated assignment is a no-op")
 	check(data.trait_description() == "Заботливый балбес", "Two traits use adjective then noun")
-	data.grammatical_gender = Gender.FEMININE
+	data.sex = Gender.FEMALE
 	check(data.trait_description() == "Заботливая балбеска" and signals == before + 1, "Gender is stored and notifies presentation once")
-	data.grammatical_gender = Gender.FEMININE
+	data.sex = Gender.FEMALE
 	check(signals == before + 1, "Repeated gender does not notify")
 	data.set_traits([Trait.Type.INTROVERTED, Trait.Type.PRUDENT])
 	check(data.trait_description() == "Замкнутая прагматичка", "Feminine compound")
-	data.grammatical_gender = Gender.MASCULINE
+	data.sex = Gender.MALE
 	check(data.trait_description() == "Замкнутый прагматик", "Approved masculine example")
 	data.set_traits([Trait.Type.PRUDENT, Trait.Type.INTROVERTED])
 	check(data.trait_description() == "Рассудительный одиночка", "Explicit order determines wording")
@@ -54,7 +54,7 @@ func run() -> void:
 	for index in ordered.size():
 		var type: int = ordered[index]
 		check(Trait.adjective(type) == expected[index][0] and Trait.noun(type) == expected[index][1], "Every approved masculine form")
-		check(not Trait.adjective(type, Gender.FEMININE).is_empty() and not Trait.noun(type, Gender.FEMININE).is_empty() and not Trait.display_name(type).is_empty(), "All catalog entries have feminine forms and names")
+		check(not Trait.adjective(type, Gender.FEMALE).is_empty() and not Trait.noun(type, Gender.FEMALE).is_empty() and not Trait.display_name(type).is_empty(), "All catalog entries have feminine forms and names")
 		if type not in Trait.GENERATION_POOL:
 			data.set_traits([type])
 			for action in Modifiers.Action.values(): check(Modifiers.action_utility(data, action, 1000) == 1000, "Prepared traits introduce no action effects")
@@ -67,15 +67,15 @@ func run() -> void:
 		for type in person.traits + person.liked_traits + person.disliked_traits:
 			check(type in Trait.GENERATION_POOL, "Pending traits excluded from both random traits and preferences")
 			if not seen.has(type): seen.append(type)
-		check(person.traits == repeat.traits and person.grammatical_gender == repeat.grammatical_gender and person.trait_description() == repeat.trait_description(), "Seed reproduces stored order and description")
+		check(person.traits == repeat.traits and person.sex == repeat.sex and person.trait_description() == repeat.trait_description(), "Seed reproduces stored order and description")
 		var description: String = person.trait_description(); var snapshot: Array = person.traits
 		for read in 3: check(person.trait_description() == description and person.traits == snapshot, "Reading description never shuffles")
 	check(seen.size() == 13 and Trait.Type.SOCIABLE == 0 and Trait.Type.FOOLISH == 6, "Thirteen implemented traits are generated, IDs stable")
 	for name in Generator.NAMES:
 		var person = Generator.new(42).generate(name)
-		check(person.grammatical_gender == Generator.NAME_GENDERS[Generator.NAMES.find(name)], "Built-in names carry explicit grammatical metadata")
-	check(Generator.new(42).generate("Произвольное имя", Gender.FEMININE).grammatical_gender == Gender.FEMININE, "Custom names accept explicit gender")
-	check(Generator.new(42).generate("Произвольное имя").grammatical_gender == Gender.MASCULINE, "Unknown names have documented fallback without guessing")
+		check(person.sex == Generator.NAME_SEXES[Generator.NAMES.find(name)], "Built-in names carry explicit grammatical metadata")
+	check(Generator.new(42).generate("Произвольное имя", Gender.FEMALE).sex == Gender.FEMALE, "Custom names accept explicit gender")
+	check(Generator.new(42).generate("Произвольное имя").sex == Gender.MALE, "Unknown names have documented fallback without guessing")
 	check(Factory.create("invalid", "Invalid", 20, Profession.Type.NONE, [Trait.Type.FOOLISH, Trait.Type.PRUDENT], 0, 0, &"", &"") == null, "Factory rejects conflicting list instead of silently truncating")
 	_rng_sequence()
 	_ui()
@@ -107,7 +107,7 @@ func _ui() -> void:
 	var world = preload("res://tests/behavior_test_setup.gd").make_scene(self)
 	var person = world.residents[1]; var other = world.residents[3]
 	person.set_traits([Trait.Type.CARING, Trait.Type.FOOLISH])
-	person.grammatical_gender = Gender.MASCULINE
+	person.sex = Gender.MALE
 	world.resident_selection.select(person)
 	var card = world.resident_card_view()
 	var original: String = card.traits_label.text
@@ -116,12 +116,12 @@ func _ui() -> void:
 		world.resident_selection.select(other); world.resident_selection.select(person)
 		check(card.traits_label.text == original, "Selection changes preserve description order")
 	paused = true
-	person.grammatical_gender = Gender.FEMININE
+	person.sex = Gender.FEMALE
 	check(card.traits_label.text.begins_with("Характер: Заботливая балбеска"), "Gender refreshes selected card even on pause")
 	check(not person.set_traits([Trait.Type.CALM, Trait.Type.HOTHEADED]) and card.traits_label.text.begins_with("Характер: Заботливая балбеска"), "Rejected replacement does not change UI")
 	world.resident_selection.select(other)
 	var other_text: String = card.traits_label.text
-	person.grammatical_gender = Gender.MASCULINE
+	person.sex = Gender.MALE
 	check(card.traits_label.text == other_text, "Previous resident has no stale card subscription")
 	paused = false
 	world.free()

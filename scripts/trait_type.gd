@@ -1,7 +1,7 @@
 extends RefCounted
 ## Permanent identities, independent of translated display names.
 enum Type { SOCIABLE, INTROVERTED, INDUSTRIOUS, LAZY, GLUTTON, RESTLESS, FOOLISH, PRUDENT, CARING, HOTHEADED, CALM, HASTY, DELIBERATE, CONSPIRACIST, GURU }
-enum GrammaticalGender { MASCULINE, FEMININE }
+const Sex = preload("res://scripts/resident_sex.gd")
 # Only implemented traits participate in random character/preference generation.
 const GENERATION_POOL = [Type.SOCIABLE, Type.INTROVERTED, Type.INDUSTRIOUS, Type.LAZY, Type.GLUTTON, Type.RESTLESS, Type.FOOLISH, Type.PRUDENT, Type.HOTHEADED, Type.CALM, Type.HASTY, Type.DELIBERATE, Type.CARING]
 # Masculine adjective/noun, feminine adjective/noun. Identity is separate from wording.
@@ -22,13 +22,13 @@ const FORMS = {
 	Type.CONSPIRACIST: ["Мнительный", "Конспиролог", "Мнительная", "Конспирологиня"],
 	Type.GURU: ["Просветлённый", "Гуру", "Просветлённая", "Гуру"],
 }
-static func adjective(trait_type: Type, gender: GrammaticalGender = GrammaticalGender.MASCULINE) -> String:
+static func adjective(trait_type: Type, gender: Sex.Type = Sex.Type.MALE) -> String:
 	if not FORMS.has(trait_type): return ""
-	return FORMS[trait_type][2 if gender == GrammaticalGender.FEMININE else 0]
-static func noun(trait_type: Type, gender: GrammaticalGender = GrammaticalGender.MASCULINE) -> String:
+	return FORMS[trait_type][2 if gender == Sex.Type.FEMALE else 0]
+static func noun(trait_type: Type, gender: Sex.Type = Sex.Type.MALE) -> String:
 	if not FORMS.has(trait_type): return ""
-	return FORMS[trait_type][3 if gender == GrammaticalGender.FEMININE else 1]
-static func description(traits: Array, gender: GrammaticalGender = GrammaticalGender.MASCULINE) -> String:
+	return FORMS[trait_type][3 if gender == Sex.Type.FEMALE else 1]
+static func description(traits: Array, gender: Sex.Type = Sex.Type.MALE) -> String:
 	if traits.is_empty(): return ""
 	if traits.size() == 1: return adjective(traits[0], gender)
 	return adjective(traits[0], gender) + " " + noun(traits[1], gender).to_lower()

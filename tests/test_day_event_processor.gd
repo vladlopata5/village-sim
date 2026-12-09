@@ -25,7 +25,7 @@ func _initialize() -> void:call_deferred("run")
 func fixture() -> Dictionary:
 	var f: Dictionary={"registry":Registry.new(),"clock":Clock.new(),"processor":Processor.new(),"a":Person.new("a","Иван",25),"b":Person.new("b","Анна",22),"messages":[]}
 	root.add_child(f.clock);f.clock.set_process(false);f.clock.total_minutes=600
-	f.b.grammatical_gender=preload("res://scripts/trait_type.gd").GrammaticalGender.FEMININE
+	f.b.sex=preload("res://scripts/trait_type.gd").Sex.Type.FEMALE
 	for person in [f.a,f.b]:f.registry.register_resident(person);person.bind_result_clock(f.clock);person.moodlets.bind_clock(f.clock)
 	f.processor.setup(f.registry,f.clock);f.processor.rng.seed=42
 	f.processor.event_committed.connect(func(context,_receipt):f.messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))

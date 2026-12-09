@@ -9,9 +9,9 @@ func _run() -> void:
 	print("Skill narration migration: %d checks, %d failures" % [checks,failures]);quit(int(failures!=0))
 
 func all_skills() -> void:
-	for gender in [Traits.GrammaticalGender.MASCULINE,Traits.GrammaticalGender.FEMININE]:
+	for gender in [Traits.Sex.Type.MALE,Traits.Sex.Type.FEMALE]:
 		var world:=prepare_main();var person: RefCounted=world.residents[0]
-		person.grammatical_gender=gender
+		person.sex=gender
 		var messages: Array=[];var receipts: Array=[]
 		world.day_events.event_committed.connect(func(context,_receipt):messages.append(preload("res://tests/day_effect_test_setup.gd").row(context)))
 		var record := func(_id,_skill,_previous,_new):receipts.append(person.skill_result())

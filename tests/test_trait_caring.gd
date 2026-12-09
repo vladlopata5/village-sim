@@ -142,8 +142,8 @@ func generation() -> void:
 	var catalog=preload("res://scripts/trait_type.gd");var generator=preload("res://scripts/resident_generator.gd").new(42);var repeat=preload("res://scripts/resident_generator.gd").new(42);var seen: Dictionary={}
 	for index in 500:
 		var person=generator.generate();var same=repeat.generate();var description: String=person.trait_description()
-		check(person.traits.size()==2 and catalog.compatible(person.traits) and person.traits==same.traits and person.grammatical_gender==same.grammatical_gender,"Two compatible traits and grammatical metadata reproducible")
+		check(person.traits.size()==2 and catalog.compatible(person.traits) and person.traits==same.traits and person.sex==same.sex,"Two compatible traits and grammatical metadata reproducible")
 		check(description==same.trait_description() and description==person.trait_description(),"Ordered composite description stable")
 		for type in person.traits:seen[type]=true
 	check(seen.size()==13 and catalog.GENERATION_POOL.size()==13,"All thirteen traits generated")
-	check(catalog.description([Trait.CARING,Trait.PRUDENT])=="Заботливый прагматик" and catalog.description([Trait.CARING,Trait.PRUDENT],catalog.GrammaticalGender.FEMININE)=="Заботливая прагматичка","Both CARING grammatical forms")
+	check(catalog.description([Trait.CARING,Trait.PRUDENT])=="Заботливый прагматик" and catalog.description([Trait.CARING,Trait.PRUDENT],catalog.Sex.Type.FEMALE)=="Заботливая прагматичка","Both CARING grammatical forms")

@@ -723,5 +723,73 @@
       }
     ],
     "effects": []
+  },
+  {
+    "id": "social.became_partners",
+    "title": "Стали парой",
+    "trigger": "social.resolved",
+    "weight": 0.05,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "POSITIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "gte",
+        "value": 1
+      },
+      {
+        "field": "pair.can_form",
+        "op": "eq",
+        "value": true
+      }
+    ],
+    "effects": [
+      {
+        "op": "romance.set",
+        "status": "PARTNERS"
+      }
+    ]
+  },
+  {
+    "id": "social.broke_up",
+    "title": "Расстались",
+    "trigger": "social.resolved",
+    "weight": 1,
+    "conditions": [
+      {
+        "field": "context.reaction_1",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "context.reaction_2",
+        "op": "eq",
+        "value": "NEGATIVE"
+      },
+      {
+        "field": "pair.link_level",
+        "op": "lte",
+        "value": -1
+      },
+      {
+        "field": "pair.romantic_status",
+        "op": "eq",
+        "value": "PARTNERS"
+      }
+    ],
+    "effects": [
+      {
+        "op": "romance.set",
+        "status": "NONE"
+      }
+    ]
   }
 ]

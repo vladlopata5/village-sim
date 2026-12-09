@@ -22,7 +22,7 @@ func backgrounds() -> Array:
 
 func catalog_contract() -> void:
 	var definitions := backgrounds()
-	check(definitions.size() == 25 and definitions[0].id == BUSINESS, "Twenty-five backgrounds retain the original social content")
+	check(definitions.size() == 27 and definitions[0].id == BUSINESS, "Twenty-seven backgrounds retain the original social content")
 	var baseline: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/day_social_baseline.json"))
 	check(definitions.slice(0,24) == baseline, "All original speakers, wording, weights, effects and confirmed EATING checks are preserved")
 	for d in definitions: check(preload("res://scripts/day_event_processor.gd").valid_definition(d), "Existing processor validates production data")
@@ -55,7 +55,7 @@ func production_matrix() -> void:
 		for index in 2:
 			var feminine: bool = (gender_pair & (1 << index)) != 0
 			world.residents[index].resident_name = ("Анна" if feminine else "Степан") if index == 0 else ("Марина" if feminine else "Иван")
-			world.residents[index].grammatical_gender = Traits.GrammaticalGender.FEMININE if feminine else Traits.GrammaticalGender.MASCULINE
+			world.residents[index].sex = Traits.Sex.Type.FEMALE if feminine else Traits.Sex.Type.MALE
 		for context in SocialResult.Context.values():
 			for rolls in REACTIONS:
 				for eating in 4:

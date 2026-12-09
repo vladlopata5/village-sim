@@ -56,7 +56,7 @@ func full_catalog_matrix() -> void:
 	for genders in 4:
 		for side in 2:
 			world.residents[side].resident_name = ("Анна" if genders & 1 else "Степан") if side == 0 else ("Марина" if genders & 2 else "Иван")
-			world.residents[side].grammatical_gender = Traits.GrammaticalGender.FEMININE if genders & (1 << side) else Traits.GrammaticalGender.MASCULINE
+			world.residents[side].sex = Traits.Sex.Type.FEMALE if genders & (1 << side) else Traits.Sex.Type.MALE
 		for context in SocialResult.Context.values():
 			for rolls in REACTIONS:
 				for eating in 4:

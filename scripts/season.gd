@@ -2,6 +2,7 @@ extends RefCounted
 ## Calendar definitions and a small visual palette; GameTime owns elapsed time.
 enum Type { SPRING, SUMMER, AUTUMN, WINTER }
 const DAYS_PER_SEASON := 3
+const DAYS_PER_YEAR := DAYS_PER_SEASON * (Type.WINTER + 1)
 const NAMES := ["Весна", "Лето", "Осень", "Зима"]
 # Spring is supplied from the authored grass material, never replaced by a new RGB.
 const GRASS_COLORS := {

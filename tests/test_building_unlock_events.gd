@@ -2,7 +2,7 @@ extends SceneTree
 const U = preload("res://scripts/building_unlocks.gd")
 const T = preload("res://scripts/building_type.gd").Type
 const Person = preload("res://scripts/resident_data.gd")
-const Gender = preload("res://scripts/trait_type.gd").GrammaticalGender
+const Gender = preload("res://scripts/resident_sex.gd").Type
 const Text = preload("res://scripts/event_text_renderer.gd")
 var checks := 0
 var failures := 0
@@ -40,7 +40,7 @@ func all_openings() -> void:
 				var world := world_for_test(legacy)
 				var person: RefCounted = world.residents[0]
 				person.resident_name = "Анна" if feminine else "Степан"
-				person.grammatical_gender = Gender.FEMININE if feminine else Gender.MASCULINE
+				person.sex = Gender.FEMALE if feminine else Gender.MALE
 				var minute: int = 1439 if feminine else 1440
 				world.game_time.total_minutes = minute
 				var proof: Dictionary = U.identity(person)

@@ -47,7 +47,7 @@ func name_cases() -> void:
 		var generated: RefCounted = generator.generate()
 		var projection: Dictionary = generated.event_text_projection()
 		check(Grammar.valid_forms(projection.name_forms, generated.resident_name), "Generated residents project all six cases")
-		check(projection.gender == ("feminine" if generated.grammatical_gender == Trait.GrammaticalGender.FEMININE else "masculine"), "Projection uses actual resident grammatical gender")
+		check(projection.gender == ("feminine" if generated.sex == Trait.Sex.Type.FEMALE else "masculine"), "Projection uses actual resident grammatical gender")
 
 func grammar_tokens() -> void:
 	var values := {"actor": {"name": "Анна", "gender": "feminine"}, "other": {"name": "Степан", "gender": "masculine"}}

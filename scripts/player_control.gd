@@ -20,6 +20,7 @@ signal household_changed(resident_id: String, previous: StringName, current: Str
 var _buildings: Array = [] # Shared world collection, not a separate housing registry.
 var _residents: Dictionary = {}
 var social_links := preload("res://scripts/social_link_store.gd").new()
+var family := preload("res://scripts/resident_family.gd").new(self)
 var _intents: Dictionary = {}
 var _commands: Dictionary = {}
 var _assignments: Dictionary = {}
@@ -352,6 +353,7 @@ func register_resident(resident: RefCounted) -> void:
 	if _residents.has(resident.id) or _unregistering_residents.has(resident.id): return
 	var removed_opinions := _track_relationship_identity(resident)
 	_residents[resident.id] = resident
+	resident.bind_family(family)
 	normalize_porter_assignments()
 	resident.household_changed.connect(_on_resident_household_changed.bind(resident.id))
 	residents_changed.emit()
@@ -385,6 +387,7 @@ func _track_relationship_identity(resident: RefCounted) -> Array:
 func _forget_relationship_identity(resident_id: String) -> Array:
 	var removed: Array = []
 	if not social_links.knows_id(resident_id): return removed
+	family._forget_resident(resident_id)
 	var old: RefCounted = social_links.resident_for(resident_id)
 	for person in social_links.known_residents():
 		if person != old and person._erase_opinion(StringName(resident_id)):

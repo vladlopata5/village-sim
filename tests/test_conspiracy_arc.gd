@@ -101,7 +101,7 @@ func traits_and_topics() -> void:
 	check(Arc.resident_theme(resident) == "GURU" and not types.CONSPIRACIST in Traits.GENERATION_POOL
 		and not types.GURU in Traits.GENERATION_POOL and Traits.conflict(types.GURU) == -1
 		and Traits.conflict(types.CONSPIRACIST) == -1,"Both thematic traits are acquired, compatible and independent of generation")
-	check(Traits.noun(types.CONSPIRACIST,Traits.GrammaticalGender.FEMININE) == "Конспирологиня",
+	check(Traits.noun(types.CONSPIRACIST,Traits.Sex.Type.FEMALE) == "Конспирологиня",
 		"The feminine noun is defined")
 	var chat := preload("res://scripts/chat_controller.gd").new()
 	var seen := [{},{},{}]

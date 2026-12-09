@@ -133,7 +133,7 @@ func _generation() -> void:
 	check(found > 0 and Trait.GENERATION_POOL.size() == 13, "HOTHEADED remains in normal generation alongside CALM")
 	var calm := Data.new("calm", "Calm", 25); calm.add_trait(Trait.Type.CALM)
 	check(not calm.add_trait(Trait.Type.HOTHEADED), "Reverse conflict preserved")
-	check(Trait.description([Trait.Type.HOTHEADED, Trait.Type.PRUDENT]) == "Вспыльчивый прагматик" and Trait.description([Trait.Type.CARING, Trait.Type.HOTHEADED], Trait.GrammaticalGender.FEMININE) == "Заботливая задира", "Both description forms compose with HOTHEADED")
+	check(Trait.description([Trait.Type.HOTHEADED, Trait.Type.PRUDENT]) == "Вспыльчивый прагматик" and Trait.description([Trait.Type.CARING, Trait.Type.HOTHEADED], Trait.Sex.Type.FEMALE) == "Заботливая задира", "Both description forms compose with HOTHEADED")
 func _statistics() -> void:
 	var a := Data.new("stat", "Stat", 25); a.add_trait(Trait.Type.HOTHEADED)
 	var repeat := Data.new("stat", "Stat", 25); repeat.add_trait(Trait.Type.HOTHEADED)

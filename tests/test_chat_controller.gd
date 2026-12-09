@@ -1,5 +1,6 @@
 extends "res://tests/test_day_event_processor.gd"
 const Chat = preload("res://scripts/chat_controller.gd")
+const Family = preload("res://scripts/resident_family.gd")
 const Mood = preload("res://tests/mood_test_setup.gd")
 class Sink extends RefCounted:
 	var texts: Array=[]
@@ -24,7 +25,7 @@ func run() -> void:
 func all_production_definitions() -> void:
 	var backgrounds: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	var stories: Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/story_competition.json"))
-	check(backgrounds.size()==25 and stories.size()==6,"All existing definitions remain present")
+	check(backgrounds.size()==27 and stories.size()==6,"All existing definitions remain present")
 	for raw in backgrounds+stories:
 		var f:=fixture();f.a.resident_name="Тоби";f.b.resident_name="Брум"
 		Mood.set_value(f.a,20);Mood.set_value(f.b,20)
@@ -35,6 +36,14 @@ func all_production_definitions() -> void:
 		var details: Dictionary={"interaction":"WORK","reaction_1":"NEUTRAL","reaction_2":"NEUTRAL","tags_1":["EATING"],"tags_2":["EATING"]} if event.trigger=="social.resolved" else {"skill":"cooking","previous_rank":1,"new_rank":2}
 		for condition in event.get("conditions",[]):
 			if condition.has("role"):continue
+			if condition.field == "pair.link_level":
+				var links: RefCounted = f.registry.social_links
+				check(links.commit_transition(links.prepare_transition(f.a,f.b,int(condition.value),600),600),"Fixture uses a real ordinary relationship")
+				continue
+			if condition.field == "pair.romantic_status":
+				check(f.registry.family.set_romantic_status(f.a,f.b,Family.Romance.PARTNERS),"Fixture uses an existing couple")
+				continue
+			if condition.field == "pair.can_form": continue
 			var key: String=condition.field.trim_prefix("context.")
 			if condition.op=="eq":details[key]=condition.value
 			elif condition.op=="has":details[key]=[condition.value]
@@ -55,9 +64,12 @@ func all_production_definitions() -> void:
 		var edited: Dictionary=packet.duplicate(true);edited.participants[0].name="Замена"
 		check(packet.participants[0].name=="Тоби" and not sink.texts[0].contains("Замена"),"Editable subscriber copies do not affect other recipients")
 		for effect in event.effects:
+			if effect.op == "romance.set":
+				check(f.registry.family.romantic_status(f.a,f.b) == Family.Romance[effect.status],"Technical notice follows the confirmed couple status")
+				continue
 			var owner: RefCounted=f.a if effect.owner=="actor" else f.b
 			check(owner.moodlets.get_entry(effect.definition).expires_at_minute==720,"Fixed gameplay duration remains120 minutes")
-		check(sink.texts[0].begins_with("Реплика для чата; "+Chat.EVENT_NAMES[event.id]+"; Тоби") and not sink.texts[0].contains("«"),"All production event IDs have central technical names, without resident quotes")
+		check(sink.texts[0].begins_with("Реплика для чата; "+event.get("title",Chat.EVENT_NAMES.get(event.id,""))+"; Тоби") and not sink.texts[0].contains("«"),"All production event IDs have central technical names, without resident quotes")
 		var second_chat:=Chat.new();second_chat.setup(sink)
 		check(not chat.publish(packet,input) and not second_chat.publish(packet,input) and sink.texts.size()==1,"Chat receipt prevents duplicate direct callbacks, including a replacement controller")
 		var state: int=f.processor.rng.state

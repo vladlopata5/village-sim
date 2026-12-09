@@ -23,7 +23,7 @@ func run() -> void:
 	check(event!=null and world.social_feed.messages.size()==initial and received.is_empty(),"A refused narrative admission adds no message to the confirmed domain contact")
 	check(world.day_events.rng.state==probe.state,"The actual contact consumes exactly one unsuccessful narrative admission")
 	# Exercise both confirmed sources through the same ChatController.
-	world.chat_controller.advance(3.0) # Prior system notice also starts background cooldown.
+	world.chat_controller.advance(world.chat_controller.background_interval_seconds + 0.01) # Test delivery past the cooldown boundary.
 	preload("res://tests/day_effect_test_setup.gd").emit_notice(world)
 	check(world.social_feed.messages.back().text==received.back(),"Daytime message keeps exact sender and text")
 	world.resident_runtimes[0].shepherd._report_status("Мне некуда привести овцу")

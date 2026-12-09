@@ -23,6 +23,9 @@ const Trait = preload("res://scripts/trait_type.gd")
 const Skill = preload("res://scripts/skill_type.gd")
 const Assignment = preload("res://scripts/resident_assignment.gd")
 const ResidentData = preload("res://scripts/resident_data.gd")
+const Sex = preload("res://scripts/resident_sex.gd")
+const Season = preload("res://scripts/season.gd")
+const Family = preload("res://scripts/resident_family.gd")
 const ResidentSelection = preload("res://scripts/resident_selection.gd")
 const Profession = preload("res://scripts/resident_profession.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
@@ -31,6 +34,7 @@ const StateText = preload("res://scripts/resident_state_text.gd")
 @export var show_state_numbers: bool = true
 var _selection: ResidentSelection
 var _control: RefCounted
+var _family: Family
 var _assignment_resident: ResidentData
 @onready var preferences_label: Label = _widget("Preferences")
 @onready var relationships_label: Label = _widget("Relationships")
@@ -50,6 +54,8 @@ var summary_label: Label
 @onready var home_label: Label = _widget("Home")
 @onready var name_label: Label = _widget("Name")
 @onready var age_label: Label = _widget("Age")
+@onready var sex_label: Label = _widget("Sex")
+@onready var family_label: Label = _widget("Family")
 @onready var profession_label: Label = _widget("Profession")
 @onready var id_label: Label = _widget("ID")
 @onready var traits_label: Label = _widget("Traits")
@@ -109,12 +115,19 @@ func _ready() -> void:
 	get_node("%ClearHome").pressed.connect(_clear_home)
 
 func bind_control(control: RefCounted) -> void:
+	if _family != null:
+		_family.kinship_changed.disconnect(_refresh_family)
+		_family.romance_changed.disconnect(_on_romance_changed)
 	if _control != null and _control.home_changed.is_connected(_on_home_changed): _control.home_changed.disconnect(_on_home_changed)
 	if _control != null and _control.residents_changed.is_connected(_on_roster_changed): _control.residents_changed.disconnect(_on_roster_changed)
 	if _control != null and _control.has_signal("work_assignment_changed") and _control.work_assignment_changed.is_connected(_work_changed): _control.work_assignment_changed.disconnect(_work_changed)
 	if _control != null and _control.get("work_areas") != null and _control.get("work_areas").changed.is_connected(_areas_changed): _control.get("work_areas").changed.disconnect(_areas_changed)
 	if _control != null and _control.get("work_areas") != null and _control.get("work_areas").presentation_changed.is_connected(_areas_changed): _control.get("work_areas").presentation_changed.disconnect(_areas_changed)
 	_control = control
+	_family = control.get("family")
+	if _family != null:
+		_family.kinship_changed.connect(_refresh_family)
+		_family.romance_changed.connect(_on_romance_changed)
 	if _control.has_signal("work_assignment_changed"): _control.work_assignment_changed.connect(_work_changed)
 	if _control.get("work_areas") != null: _control.get("work_areas").changed.connect(_areas_changed)
 	if _control.get("work_areas") != null: _control.get("work_areas").presentation_changed.connect(_areas_changed)
@@ -155,7 +168,8 @@ func _refresh() -> void:
 	summary_label.text = Profession.display_name(data.profession)
 	activity_label.text = "Занятие: " + _activity_text(data.activity)
 	name_label.text = "Имя: " + data.resident_name
-	age_label.text = "Возраст: %d" % data.age
+	age_label.text = "Возраст: %d г. %d д. · %s" % [data.age, data.age_days() % Season.DAYS_PER_YEAR, data.age_stage_name()]
+	sex_label.text = "Пол: " + Sex.display_name(data.sex)
 	profession_label.text = "Профессия: " + Profession.display_name(data.profession)
 	profession_choice.select(profession_choice.get_item_index(data.profession))
 	profession_choice.disabled = _control == null
@@ -317,6 +331,26 @@ func _preference_names(list: Array[Trait.Type]) -> String:
 	return ", ".join(names) if not names.is_empty() else "Нет"
 func _on_roster_changed() -> void:
 	_refresh_relationships()
+	_refresh_family()
+
+func _on_romance_changed(first_id: String, second_id: String, _previous: Family.Romance, _current: Family.Romance) -> void:
+	if _assignment_resident != null and _assignment_resident.id in [first_id, second_id]: _refresh_family()
+
+func _refresh_family() -> void:
+	if _family == null or _assignment_resident == null:
+		family_label.text = ""
+		return
+	var partner := _family.partner_of(_assignment_resident)
+	var status := "Романтический статус: нет пары"
+	if not partner.is_empty():
+		var title := "Супруги" if _family.romantic_status(_assignment_resident) == Family.Romance.MARRIED else "Пара"
+		status = "%s: %s" % [title, partner.name]
+	var lines := PackedStringArray([status])
+	var relatives := _family.relatives_of(_assignment_resident)
+	if relatives.is_empty(): lines.append("Родство: нет известных связей")
+	for relative in relatives:
+		lines.append("%s: %s" % [Family.kinship_name(relative.kind, relative.sex), relative.name])
+	family_label.text = "\n".join(lines)
 
 
 func _work_changed(_resident_id: String) -> void: _refresh_work_place()
@@ -383,7 +417,7 @@ func _refresh_moodlets(_entry_id: String = "") -> void:
 	_moodlet_rows.clear()
 	if _moodlet_store != null:
 		for entry: Dictionary in _moodlet_store.find():
-			var need_title := NeedMoodlets.display_name(entry.type, _assignment_resident.grammatical_gender)
+			var need_title := NeedMoodlets.display_name(entry.type, _assignment_resident.sex)
 			var title: Variant = entry.context.get("display_name", need_title if not need_title.is_empty() else MOODLET_NAMES.get(entry.type, entry.type))
 			if not title is String or title.is_empty(): title = entry.type
 			_moodlet_rows.append({"type":entry.type,"title":title,"created":entry.created_minute,"expiry":entry.expires_at_minute})

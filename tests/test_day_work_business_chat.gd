@@ -12,7 +12,7 @@ func _run() -> void:
 func production_definition() -> void:
 	var definitions: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/events/day_background.json"))
 	var baseline: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/day_social_baseline.json"))
-	check(definitions.size() == 25 and definitions.slice(0,24) == baseline, "All twenty-four social definitions remain byte-equivalent as parsed data")
+	check(definitions.size() == 27 and definitions.slice(0,24) == baseline, "All twenty-four social definitions remain byte-equivalent as parsed data")
 	check(definitions[0].id == BUSINESS and definitions[0].effects.is_empty() and not definitions[0].has("chat"), "Business event remains unique and has no gameplay effects or message content")
 
 func gate_seed(allow: bool) -> int:

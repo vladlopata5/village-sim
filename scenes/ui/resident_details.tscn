@@ -51,6 +51,12 @@ unique_name_in_owner = true
 autowrap_mode = 3
 text = ""
 theme_override_font_sizes/font_size = 13
+[node name="Sex" type="Label" parent="Column/CompactScroll/Compact"]
+layout_mode = 2
+unique_name_in_owner = true
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+
 [node name="Mood" type="Label" parent="Column/CompactScroll/Compact"]
 layout_mode = 2
 unique_name_in_owner = true
@@ -161,6 +167,11 @@ text = "Поручения"
 [node name="Assignments" type="VBoxContainer" parent="Column/Scroll/Content/Work"]
 layout_mode = 2
 unique_name_in_owner = true
+
+[node name="Family" type="Label" parent="Column/Scroll/Content/Relations"]
+layout_mode = 2
+unique_name_in_owner = true
+autowrap_mode = 3
 
 [node name="Relationships" type="Label" parent="Column/Scroll/Content/Relations"]
 layout_mode = 2

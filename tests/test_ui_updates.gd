@@ -1,5 +1,6 @@
 extends SceneTree
 const MoodSetup = preload("res://tests/mood_test_setup.gd")
+const YEAR_MINUTES := preload("res://scripts/season.gd").DAYS_PER_YEAR * 1440
 const C = preload("res://scripts/resource_category.gd").Type
 const F=preload("res://tests/residents_ui_fixture.gd")
 const N=preload("res://scripts/need_type.gd").Type
@@ -44,13 +45,15 @@ func run() -> void:
 	await settle()
 	check(window.refresh_count==refreshed+1 and window.row_creation_count==created,"Several assignment signals coalesce without recreating rows")
 	a.resident_name="Ярослав Длинное Русское Имя Для Проверки"
-	a.age=99
+	world.game_time.total_minutes += YEAR_MINUTES
 	window._poll_visible()
 	await settle()
 	check(window.rows[a.id]==item and item.get_text(0)==a.resident_name,"Silent name refresh preserves row identity")
 	window.sort_order.select(1);window.reverse_order.set_pressed_no_signal(true);window._projection_changed()
 	await settle()
-	check(window.visible_ids[0]==a.id,"Silent age participates in actual sorting")
+	var oldest: int = -1
+	for person in world.residents: oldest = maxi(oldest, person.age)
+	check(world.player_control.get_resident(window.visible_ids[0]).age == oldest,"Actual ages participate in roster sorting")
 	window.search.text="яРОСЛАВ";window._projection_changed()
 	await settle()
 	check(window.visible_ids==[a.id],"Live name and case-insensitive search agree")
@@ -75,9 +78,11 @@ func run() -> void:
 	a.get_need(N.HUNGER).value=71
 	a.add_skill_xp(S.CONSTRUCTION,400)
 	check(card.hunger_label.text.contains("71") and card.skills_label.text.contains("Строительство: Новичок") and not card.skills_label.text.contains("XP"),"Actual need/skill signals update current resident")
-	a.resident_name="Новое Имя Без Сигнала";a.age=77
+	a.resident_name="Новое Имя Без Сигнала"
+	var next_age: int = a.age + 1
+	world.game_time.total_minutes += YEAR_MINUTES
 	card._process(0.25)
-	check(card.name_label.text.contains(a.resident_name) and card.age_label.text.contains("77"),"Bounded visible scalar fallback updates silent fields")
+	check(card.name_label.text.contains(a.resident_name) and card.age_label.text.contains(str(next_age) + " г."),"Bounded visible scalar fallback updates silent fields")
 	a.set_opinion(StringName(b.id),17)
 	ui.info_panel.select_tab(&"relations")
 	b.resident_name="Изменённое Имя Собеседника"

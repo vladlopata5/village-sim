@@ -9,6 +9,11 @@ var activity: ResidentActivity.Type = ResidentActivity.Type.IDLE:
 		activity = value
 		activity_changed.emit()
 const Trait = preload("res://scripts/trait_type.gd")
+const Sex = preload("res://scripts/resident_sex.gd")
+const Season = preload("res://scripts/season.gd")
+const Calendar = preload("res://scripts/game_time.gd")
+enum AgeStage { EGG, TADPOLE, ADOLESCENT, ADULT }
+const AGE_STAGE_NAMES := ["Икринка", "Головастик", "Подросток", "Взрослый"]
 ## The resident exists as data, independently of any scene or renderer.
 ## The creator assigns an ID unique within the settlement.
 # Invalidation generation only; the relationship still lives in these fields.
@@ -46,9 +51,33 @@ func set_name_forms(forms: Dictionary, indeclinable: bool = false) -> bool:
 	name_indeclinable = indeclinable
 	return true
 func event_text_projection() -> Dictionary:
-	var gender := "feminine" if grammatical_gender == Trait.GrammaticalGender.FEMININE else "masculine"
+	var gender := "feminine" if sex == Sex.Type.FEMALE else "masculine"
 	return {"name": resident_name, "gender": gender, "name_forms": NameGrammar.forms(resident_name, gender, _name_forms, name_indeclinable)}
-var age: int
+var _birth_day: int
+var _birth_day_anchored := false
+var age: int:
+	get:
+		@warning_ignore("integer_division")
+		return age_days() / Season.DAYS_PER_YEAR
+
+func _calendar_day() -> int:
+	@warning_ignore("integer_division")
+	return maxi(_result_minute(), 0) / Calendar.MINUTES_PER_DAY
+
+func age_days() -> int:
+	return maxi(0, _calendar_day() - _birth_day)
+
+func age_stage() -> AgeStage:
+	if age_days() < Season.DAYS_PER_YEAR: return AgeStage.EGG
+	if age_days() < 3 * Season.DAYS_PER_YEAR: return AgeStage.TADPOLE
+	if age_days() < 5 * Season.DAYS_PER_YEAR: return AgeStage.ADOLESCENT
+	return AgeStage.ADULT
+
+func age_stage_name() -> String:
+	return AGE_STAGE_NAMES[age_stage()]
+
+func is_adult() -> bool:
+	return age_days() >= 5 * Season.DAYS_PER_YEAR
 const Profession = preload("res://scripts/resident_profession.gd")
 var profession_revision := 0
 var _last_professional_xp_minute := -1
@@ -74,13 +103,19 @@ var _traits: Array[Trait.Type] = []
 var traits: Array[Trait.Type]:
 	get: return _traits.duplicate()
 	set(value): set_traits(value)
-var grammatical_gender: Trait.GrammaticalGender = Trait.GrammaticalGender.MASCULINE:
+var _family: WeakRef
+var sex: Sex.Type = Sex.Type.MALE:
 	set(value):
-		if value not in Trait.GrammaticalGender.values() or grammatical_gender == value: return
-		grammatical_gender = value
+		if value not in Sex.Type.values() or sex == value: return
+		var family: RefCounted = _family.get_ref() if _family != null else null
+		if family != null and family.has_partner(self): return
+		sex = value
 		traits_changed.emit()
+
+func bind_family(family: RefCounted) -> void:
+	_family = weakref(family)
 func trait_description() -> String:
-	return Trait.description(_traits, grammatical_gender)
+	return Trait.description(_traits, sex)
 func set_traits(values: Array) -> bool:
 	if not Trait.compatible(values): return false
 	if _traits == values: return true
@@ -170,7 +205,7 @@ func _init(unique_id: String, initial_name: String, initial_age: int, initial_pr
 	needs[NeedType.Type.HUNGER].changed.connect(hunger_changed.emit)
 	needs[NeedType.Type.FATIGUE].changed.connect(fatigue_changed.emit)
 	resident_name = initial_name
-	age = initial_age
+	_birth_day = -maxi(0, initial_age) * Season.DAYS_PER_YEAR
 	profession = initial_profession
 	for skill in Skill.Type.values(): _skill_xp[skill] = 0
 
@@ -194,6 +229,9 @@ var _result_clock: WeakRef
 var _publishing_skill_result: RefCounted
 func bind_result_clock(clock: Node) -> void:
 	_result_clock=weakref(clock)
+	if not _birth_day_anchored:
+		_birth_day += _calendar_day()
+		_birth_day_anchored = true
 func skill_result() -> RefCounted:
 	return _publishing_skill_result # Only while the existing skill_raised signal is being delivered.
 func _result_minute() -> int:

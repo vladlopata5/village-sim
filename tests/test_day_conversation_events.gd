@@ -13,7 +13,7 @@ func conversation_definitions() -> Array:
 	return backgrounds().filter(func(d): return d.id.begins_with("social.conversation_"))
 func contract() -> void:
 	var definitions := conversation_definitions()
-	check(backgrounds().size() == 25 and definitions.size() == 9, "Nine technical definitions extend the unchanged fifteen backgrounds")
+	check(backgrounds().size() == 27 and definitions.size() == 9, "Nine technical definitions coexist with the other background definitions")
 	for index in 9:
 		var d: Dictionary = definitions[index]
 		check(d.id == CONVERSATION_IDS[index] and d.weight == 1 and d.trigger == "social.resolved" and d.effects.is_empty(), "Only unit weight, confirmed social trigger and mandatory chat")
@@ -31,7 +31,7 @@ func reaction_and_gender_matrix() -> void:
 	for genders in 4:
 		for side in 2:
 			world.residents[side].resident_name = ("Анна" if genders&1 else "Степан") if side == 0 else ("Марина" if genders&2 else "Иван")
-			world.residents[side].grammatical_gender = Traits.GrammaticalGender.FEMININE if genders&(1<<side) else Traits.GrammaticalGender.MASCULINE
+			world.residents[side].sex = Traits.Sex.Type.FEMALE if genders&(1<<side) else Traits.Sex.Type.MALE
 		for index in 9:
 			reset_people(world)
 			var before: int = messages.size()

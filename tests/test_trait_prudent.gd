@@ -65,7 +65,7 @@ func _generation() -> void:
 			found += 1
 			check(not person.has_trait(Trait.Type.FOOLISH), "Generated PRUDENT never conflicts with FOOLISH")
 	check(found > 0 and Trait.GENERATION_POOL.size() == 13, "PRUDENT remains in normal generation alongside HOTHEADED/CALM")
-	check(Trait.description([Trait.Type.INTROVERTED, Trait.Type.PRUDENT]) == "Замкнутый прагматик" and Trait.description([Trait.Type.PRUDENT, Trait.Type.GLUTTON], Trait.GrammaticalGender.FEMININE) == "Рассудительная обжора", "Both grammatical forms compose with PRUDENT")
+	check(Trait.description([Trait.Type.INTROVERTED, Trait.Type.PRUDENT]) == "Замкнутый прагматик" and Trait.description([Trait.Type.PRUDENT, Trait.Type.GLUTTON], Trait.Sex.Type.FEMALE) == "Рассудительная обжора", "Both grammatical forms compose with PRUDENT")
 func _live() -> void:
 	var world = preload("res://tests/behavior_test_setup.gd").make_scene(self)
 	var actor = world.resident_runtimes[1]

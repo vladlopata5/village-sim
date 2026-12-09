@@ -78,11 +78,11 @@ func thresholds() -> void:
 		all.get_need(type).value = 39
 		check(all.moodlets.get_entry(Rules.DEFINITIONS[type].id).is_empty(), "Removing a need state affects its own ID")
 	check(all.mood == 50, "All recovered needs restore base50 immediately")
-	var created := Factory.create("initial","Анна",25,Profession.Type.NONE,[],91,100,&"",&"",[],[],Trait.GrammaticalGender.FEMININE)
+	var created := Factory.create("initial","Анна",25,Profession.Type.NONE,[],91,100,&"",&"",[],[],Trait.Sex.Type.FEMALE)
 	check(created.mood == 30 and created.moodlets.size() == 2, "Initial factory values get guaranteed states before runtime exists")
 	for type in N.values():
-		check(Rules.display_name(Rules.DEFINITIONS[type].id,Trait.GrammaticalGender.MASCULINE)==["Голодный","Измотанный","Одинокий","Скучающий"][type], "Male names")
-		check(Rules.display_name(Rules.DEFINITIONS[type].id,Trait.GrammaticalGender.FEMININE)==["Голодная","Измотанная","Одинокая","Скучающая"][type], "Female names")
+		check(Rules.display_name(Rules.DEFINITIONS[type].id,Trait.Sex.Type.MALE)==["Голодный","Измотанный","Одинокий","Скучающий"][type], "Male names")
+		check(Rules.display_name(Rules.DEFINITIONS[type].id,Trait.Sex.Type.FEMALE)==["Голодная","Измотанная","Одинокая","Скучающая"][type], "Female names")
 
 func recovery_rates() -> void:
 	var activity_type = preload("res://scripts/resident_activity.gd").Type
@@ -183,14 +183,14 @@ func event_cycle() -> void:
 func actual_ui() -> void:
 	var world = load("res://scenes/main_3d.tscn").instantiate(); root.add_child(world); world.game_time.set_process(false); world.game_logger.console_enabled = false; world.social_events.enabled = false
 	var history_before: int=world.chronicle.size()
-	var person: RefCounted = world.residents[0]; person.grammatical_gender = Trait.GrammaticalGender.FEMININE
+	var person: RefCounted = world.residents[0]; person.sex = Trait.Sex.Type.FEMALE
 	world.resident_selection.select(person); world.game_ui.info_panel.set_expanded(true); world.game_ui.info_panel.select_tab(&"bio")
 	for type in N.values(): person.get_need(type).value = 91
 	await process_frame
 	var card: Control = world.resident_card_view()
 	check(person.mood == 10 and card.mood_label.text.contains("10/100"), "Real card shows derived mood")
 	for name in ["Голодная","Измотанная","Одинокая","Скучающая"]: check(card.moodlets_label.text.contains(name), "Real feminine state label: " + name)
-	person.grammatical_gender = Trait.GrammaticalGender.MASCULINE
+	person.sex = Trait.Sex.Type.MALE
 	check(card.moodlets_label.text.contains("Голодный") and not card.moodlets_label.text.contains("Голодная"), "Gender switch updates cached display titles")
 	check(world.chronicle.size() == history_before, "Need states have no UI-created narrative output")
 	world.free(); await process_frame
