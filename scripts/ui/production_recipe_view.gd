@@ -1,147 +1,208 @@
 extends VBoxContainer
-## One persistent recipe section. Reads never select work or issue an order.
+## Editing buffers never issue production commands until the player finishes the field.
 const Instance = preload("res://scripts/building_instance.gd")
-const Batch = preload("res://scripts/production_batch.gd")
-const Goods = preload("res://scripts/resource_type.gd")
+const Style = preload("res://scripts/ui/building_card_style.gd")
 const Mode = Instance.ProductionMode
-const MODE_NAMES = ["Выключено", "Без ограничений", "Поддерживать запас", "Произвести заказ"]
-const STATE_NAMES = {Batch.State.PREPARING:"Подготовка", Batch.State.READY:"Ожидает рабочего места", Batch.State.RUNNING:"Производится", Batch.State.PAUSED:"Приостановлено"}
+const Batch = preload("res://scripts/production_batch.gd")
+const Work = preload("res://scripts/work_progress.gd")
+const STATE_NAMES = {Batch.State.PREPARING: "Подготовка", Batch.State.READY: "Ожидает работника", Batch.State.RUNNING: "Производится", Batch.State.PAUSED: "Приостановлено"}
+const MODE_NAMES := ["Выключено", "Без ограничений", "Поддерживать запас", "Произвести заказ"]
+
 var _building: Instance
 var _control: RefCounted
 var recipe: RefCounted
-var _mode_dirty := false
-var _amount_dirty := false
-var title: Label
-var composition: Label
-var mode: OptionButton
+var _targets := {}
+var _editing_mode := -1
+var _pending_mode := -1
+var _error := ""
+var header: Button
+var mode_indicator: Label
+var details: VBoxContainer
+var mode_buttons: Dictionary = {}
 var amount_row: HBoxContainer
 var amount_label: Label
 var amount: LineEdit
-var apply_button: Button
 var status: Label
-var batches: Label
 var feedback: Label
+var batches: Label
 
-func _label() -> Label:
-	var label := Label.new()
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(label)
-	return label
-func setup(building: Instance, definition: RefCounted, control: RefCounted) -> void:
+func setup(building: Instance, definition: RefCounted, control: RefCounted, targets: Dictionary) -> void:
 	_building = building
 	recipe = definition
 	_control = control
-	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 5)
+	_targets = targets
 	add_child(HSeparator.new())
-	for resource in recipe.outputs:
-		var icon_path: String = preload("res://scripts/resource_catalog.gd").get_definition(resource).get("icon", "")
-		if not icon_path.is_empty():
-			var icon := TextureRect.new()
-			icon.texture = load(icon_path)
-			icon.custom_minimum_size = Vector2(32,32)
-			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			add_child(icon)
-	title = _label()
-	title.text = " / ".join(recipe.outputs.keys().map(func(resource): return Goods.display_name(resource)))
-	title.tooltip_text = str(recipe.id)
-	title.add_theme_font_size_override("font_size",16)
-	composition = _label()
-	composition.text = "%s → %s\n%d рабочих минут" % [_goods(recipe.inputs),_goods(recipe.outputs),recipe.work_required]
+	var heading := HBoxContainer.new()
+	add_child(heading)
+	var output: int = recipe.outputs.keys()[0]
+	var icon := Style.image(Style.resource_texture(output), 26)
+	icon.tooltip_text = Style.resource_name(output)
+	heading.add_child(icon)
+	header = Button.new()
+	header.toggle_mode = true
+	header.flat = true
+	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.toggled.connect(_fold)
+	heading.add_child(header)
+	mode_indicator = Style.label()
+	mode_indicator.autowrap_mode = TextServer.AUTOWRAP_OFF
+	mode_indicator.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mode_indicator.mouse_filter = Control.MOUSE_FILTER_PASS
+	heading.add_child(mode_indicator)
+	details = VBoxContainer.new()
+	add_child(details)
+	if not recipe.inputs.is_empty(): _add_goods("Сырьё", recipe.inputs)
+	_add_goods("Продукция", recipe.outputs)
+	if not recipe.optional_outputs.is_empty(): _add_goods("Дополнительно, если есть место", recipe.optional_outputs)
+	details.add_child(Style.label("%d рабочих мин." % recipe.work_required, 13))
 	for key in recipe.consumables:
-		var stock: RefCounted=_building.consumable_stocks.get(key)
-		if stock!=null:composition.text+="\nПри начале: %s ×%d" % [stock.display_name,recipe.consumables[key]]
-	if not recipe.optional_outputs.is_empty():composition.text+="\nДополнительно при завершении, если есть место: "+_goods(recipe.optional_outputs)
-	batches = _label()
-	mode = OptionButton.new()
-	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for caption in MODE_NAMES: mode.add_item(caption)
-	add_child(mode)
-	mode.item_selected.connect(_mode_edited)
+		var stock: RefCounted = _building.consumable_stocks.get(key)
+		if stock != null:
+			details.add_child(Style.label("%s ×%d" % [stock.display_name, recipe.consumables[key]]))
+	var controls := HBoxContainer.new()
+	details.add_child(controls)
+	for id in [Mode.UNLIMITED, Mode.OFF, Mode.ORDER, Mode.MAINTAIN]:
+		var button := Style.action(Style.SYMBOLS[id], MODE_NAMES[id])
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.toggle_mode = true
+		button.pressed.connect(_choose_mode.bind(id))
+		controls.add_child(button)
+		mode_buttons[id] = button
 	amount_row = HBoxContainer.new()
-	add_child(amount_row)
-	amount_label = Label.new()
+	details.add_child(amount_row)
+	amount_label = Style.label()
 	amount_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	amount_row.add_child(amount_label)
 	amount = LineEdit.new()
-	amount.custom_minimum_size.x = 64
+	amount.custom_minimum_size.x = 80
 	amount.max_length = 20
 	amount.keep_editing_on_text_submit = true
+	amount.placeholder_text = "Количество"
+	amount.tooltip_text = "Количество применяется при завершении ввода"
 	amount_row.add_child(amount)
 	amount.text_changed.connect(_amount_edited)
-	amount.text_submitted.connect(_submit)
-	apply_button = Button.new()
-	apply_button.text = "Применить"
-	amount_row.add_child(apply_button)
-	apply_button.pressed.connect(_apply)
-	status = _label()
-	feedback = _label()
-	feedback.hide()
+	amount.text_submitted.connect(func(_text): _finish_amount())
+	amount.focus_exited.connect(_finish_amount)
+	status = Style.label("", 13)
+	details.add_child(status)
+	batches = Style.label("", 13)
+	details.add_child(batches)
+	feedback = Style.label("", 13)
+	feedback.add_theme_color_override("font_color", Style.BAD)
+	details.add_child(feedback)
+	_fold(false)
 	refresh()
-func _goods(values: Dictionary) -> String:
-	var parts := PackedStringArray()
-	for resource in values: parts.append("%s ×%d" % [Goods.display_name(resource),values[resource]])
-	return " + ".join(parts)
+
+func _add_goods(title: String, goods: Dictionary) -> void:
+	details.add_child(Style.label(title, 13))
+	for resource in goods:
+		details.add_child(Style.resource_row(resource, "×%d" % goods[resource]))
+
+func _fold(expanded: bool) -> void:
+	details.visible = expanded
+	_update_title()
+
+func _update_title() -> void:
+	header.text = ("▾ " if header.button_pressed else "▸ ") + " / ".join(recipe.outputs.keys().map(func(resource): return Style.resource_name(resource)))
+
 func deactivate() -> void:
-	# Queued events from an old section cannot become commands for another selection.
 	_control = null
 	_building = null
-func _mode_edited(_index: int) -> void:
-	_mode_dirty = true
-	feedback.hide()
-	_quantity_visibility()
-func _amount_edited(_text: String) -> void:
-	_amount_dirty = true
-	feedback.hide()
-func _quantity_visibility() -> void:
-	amount.visible = mode.selected in [Mode.MAINTAIN,Mode.ORDER]
-	amount_label.visible = amount.visible
-	amount_label.text = "Цель:" if mode.selected==Mode.MAINTAIN else "Заказ:"
-	amount.tooltip_text = "Запас результата в этом здании" if mode.selected==Mode.MAINTAIN else "Новый заказ заменяет прежний остаток"
-func _submit(_text: String) -> void: _apply()
-func _apply() -> void:
-	if _building==null or _control==null: return
-	var value: Variant = 0
-	if mode.selected in [Mode.MAINTAIN,Mode.ORDER]:
-		value = amount.text
-		if amount.text.is_valid_int() and amount.text.length()<=18: value = amount.text.to_int()
-	var result: Dictionary
-	if _control.get_building(_building.id)!=_building:
-		result = {"ok":false,"error":"Здание больше недоступно."}
-	else:
-		result = _control.set_production_recipe(_building.id,recipe.id,mode.selected,value)
-	feedback.text = "Применено" if result.ok else result.error
-	feedback.add_theme_color_override("font_color",Color(0.7,0.9,0.75) if result.ok else Color(1,0.65,0.55))
-	feedback.show()
-	if result.ok:
-		_mode_dirty = false
-		_amount_dirty = false
-		amount.release_focus()
-		refresh()
-func refresh() -> void:
-	if _building==null: return
+
+func _current_mode() -> int:
+	return _pending_mode if _pending_mode >= 0 else _building.get_recipe_mode(recipe.id)
+
+func _choose_mode(id: int) -> void:
+	if _building == null or _control == null: return
 	var settings := _building.get_recipe_settings(recipe.id)
 	if settings.is_empty(): return
-	if not _mode_dirty and not _amount_dirty: mode.select(settings.mode)
-	if not _amount_dirty and not amount.has_focus(): amount.text = str(settings.target)
-	_quantity_visibility()
-	var lines := PackedStringArray(["Режим: " + MODE_NAMES[settings.mode]])
-	if settings.mode==Mode.MAINTAIN: lines.append("Поддерживать: %d (в этом здании)" % settings.target)
+	if id == settings.mode:
+		_pending_mode = -1
+		_editing_mode = -1
+		_error = ""
+		amount.release_focus()
+		refresh()
+		return
+	_editing_mode = -1
+	amount.release_focus()
+	_error = ""
+	_pending_mode = -1
+	if id in [Mode.ORDER, Mode.MAINTAIN] and not _targets.has(id):
+		_pending_mode = id
+	else:
+		_apply(id, int(_targets.get(id, 0)) if id in [Mode.ORDER, Mode.MAINTAIN] else 0)
+	refresh()
+	if _pending_mode == id: amount.grab_focus()
+
+func _amount_edited(_text: String) -> void:
+	if _building == null: return
+	if _editing_mode < 0: _editing_mode = _current_mode()
+	_error = ""
+	feedback.hide()
+
+func _finish_amount() -> void:
+	var id := _editing_mode
+	_editing_mode = -1
+	if _building == null or _control == null or id not in [Mode.ORDER, Mode.MAINTAIN]: return
+	var value: Variant = Style.nonnegative_integer(amount.text)
+	if value == null:
+		if not amount.text.strip_edges().is_empty():
+			_error = "Введите целое неотрицательное число."
+	else:
+		var settings := _building.get_recipe_settings(recipe.id)
+		if not settings.is_empty() and (settings.mode != id or settings.target != value):
+			_apply(id, value)
+		else:
+			_pending_mode = -1
+	refresh()
+
+func _apply(id: int, value: int) -> void:
+	if _control.get_building(_building.id) != _building: return
+	if id in [Mode.ORDER, Mode.MAINTAIN]:
+		_targets[id] = value
+	var result: Dictionary = _control.set_production_recipe(_building.id, recipe.id, id, value)
+	_error = result.error
+	if result.ok: _pending_mode = -1
+
+func refresh() -> void:
+	if _building == null: return
+	var settings := _building.get_recipe_settings(recipe.id)
+	if settings.is_empty(): return
+	var current: int = settings.mode
+	if current == Mode.MAINTAIN or settings.order:
+		_targets[Mode.ORDER if settings.order else Mode.MAINTAIN] = settings.target
+	var selected := _current_mode()
+	var quantitative := selected in [Mode.MAINTAIN, Mode.ORDER]
+	mode_indicator.text = Style.SYMBOLS[current]
+	if current in [Mode.MAINTAIN, Mode.ORDER]:
+		mode_indicator.text += "  %d" % settings.target
+	mode_indicator.tooltip_text = MODE_NAMES[current]
+	for id in mode_buttons:
+		mode_buttons[id].set_pressed_no_signal(id == selected)
+		mode_buttons[id].disabled = _control == null or not _building.is_built() or (id in [Mode.ORDER, Mode.MAINTAIN] and recipe.counted_product() < 0)
+	amount_row.visible = quantitative or _editing_mode >= 0
+	amount_label.text = "Запас в здании" if selected == Mode.MAINTAIN or _editing_mode == Mode.MAINTAIN else "Заказ"
+	amount.editable = _control != null and _building.is_built()
+	if _editing_mode < 0 and not amount.has_focus():
+		amount.text = str(_targets[selected]) if _targets.has(selected) else ""
+	elif _pending_mode >= 0 and _editing_mode < 0:
+		amount.text = ""
+	var lines := PackedStringArray()
 	if settings.order:
-		lines.append("Заказ: %d • Произведено: %d\nОсталось: %d" % [settings.target,settings.produced,settings.remaining])
-		if settings.excess>0: lines.append("Превышение: %d" % settings.excess)
-	var output := PackedStringArray()
-	for resource in recipe.outputs: output.append("%s: %d" % [Goods.display_name(resource),_building.resources.get_amount(resource)])
-	lines.append("Готово — " + "; ".join(output))
-	var work := PackedStringArray()
-	for batch in _building.production_batches:
-		if batch.recipe_id==recipe.id and not batch.is_terminal():
-			work.append("%s — %s: %s / %d ст. мин" % [_goods(batch.outputs),STATE_NAMES[batch.state],preload("res://scripts/work_progress.gd").display_minutes(batch.progress),batch.work_required])
-	var kits: int = _building.supply.needs.filter(func(need): return need.recipe_id==recipe.id).size()
-	lines.append("Партии: %d • Комплекты снабжения: %d" % [work.size(),kits])
+		lines.append("Заказ: %d · Произведено: %d · Осталось: %d" % [settings.target, settings.produced, settings.remaining])
+		if settings.excess > 0: lines.append("Превышение: %d" % settings.excess)
 	status.text = "\n".join(lines)
-	batches.text = "\n".join(work)
-	batches.visible = not work.is_empty()
+	status.visible = not lines.is_empty()
+	var active := PackedStringArray()
+	for batch in _building.production_batches:
+		if batch.recipe_id == recipe.id and not batch.is_terminal():
+			var products := PackedStringArray()
+			for resource in batch.outputs:
+				products.append("%s ×%d" % [Style.resource_name(resource), batch.outputs[resource]])
+			active.append("%s · %s: %s / %d мин." % [" + ".join(products), STATE_NAMES[batch.state], Work.display_minutes(batch.progress), batch.work_required])
+	batches.text = "\n".join(active)
+	batches.visible = not active.is_empty()
+	feedback.text = _error
+	feedback.visible = not _error.is_empty()

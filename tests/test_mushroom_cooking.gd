@@ -257,9 +257,9 @@ func warehouse_card() -> void:
 	check(store.resources.get_category_quota(Categories.MUSHROOM)==5 and card.storage_rows[Categories.MUSHROOM].editor.text=="5" and card.get_node("%StorageError").text.is_empty(),"New category uses existing quota control and PlayerControl validation")
 	check(store.resources.add(Resources.FOOD,7) and store.resources.add(Resources.FRIED_MUSHROOM,5),"Warehouse holds both real dishes")
 	card.storage_rows[Categories.SIMPLE_FOOD].expand.button_pressed=true
-	check(card.storage_rows[Categories.SIMPLE_FOOD].contents.text.contains("FOOD: 7") and card.storage_rows[Categories.SIMPLE_FOOD].contents.text.contains("Жареные грибы: 5"),"Expanded ready-food category displays concrete composition")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.storage_rows[Categories.SIMPLE_FOOD].contents).contains("Готовая еда  7") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.storage_rows[Categories.SIMPLE_FOOD].contents).contains("Жареные грибы  5"),"Expanded ready-food category displays concrete composition")
 	world.resident_selection.select_building(world.kitchen_data)
-	check(card.resources_label.text.contains("Грибы") and card.resources_label.text.contains("Жареные грибы") and card.staffing_buttons.has(Profession.COOK),"Kitchen card has raw/cooked buffers and normal Cook assignment")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Грибы") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Жареные грибы") and card.staffing_buttons.has(Profession.COOK),"Kitchen card has raw/cooked buffers and normal Cook assignment")
 	check(world.kitchen_data.resources.add(Resources.FRIED_MUSHROOM,1),"One ready dish available for ordinary export")
 	var cook=world.resident_runtimes[1]
 	check(world.player_control.assign_workplace(cook.data.id,world.kitchen_data.id) and world._request_work(cook),"Cook uses ordinary self-export when no recipe can start or supply")
@@ -269,7 +269,7 @@ func warehouse_card() -> void:
 	check(exported.state==Job.State.COMPLETED and store.resources.get_amount(Resources.FRIED_MUSHROOM)==6 and world.kitchen_data.resources.get_amount(Resources.FRIED_MUSHROOM)==0 and cook.data.inventory.amount==0,"Real physical ready-dish export completes once")
 	check(not world.logistics.allows_external_delivery(store,world.kitchen_data,Resources.FRIED_MUSHROOM),"Ready dishes cannot cycle back into the same production kitchen")
 	world.resident_selection.select_building(world.gatherer_hut_data)
-	check(card.resources_label.text.contains("Грибы") and not card.resources_label.text.contains("FOOD"),"Hut information shows its actual raw output")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Грибы") and not preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("FOOD"),"Hut information shows its actual raw output")
 	world.free()
 
 func cook_shift() -> void:

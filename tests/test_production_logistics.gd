@@ -89,7 +89,7 @@ func _run():
 	check(gatherer.data.profession == Profession.GATHERER and gatherer.data.work_location_id == scene.gatherer_hut_data.id, "Fedor assigned to gatherer hut")
 	scene.resident_selection.select(gatherer.data)
 	scene.resident_card_view()._refresh()
-	check(scene.resident_card_view().profession_label.text == "Профессия: Собиратель", "Fedor's card reads gatherer profession")
+	check(scene.resident_card_view().summary_label.text == "Собиратель", "Fedor's card reads gatherer profession")
 	# This domain fixture isolates the unchanged two-leg transport of a prepared
 	# ingredient. The full nature -> gatherer -> hut -> cook chain is exercised in
 	# test_mushroom_cooking with canonical 3D movement and real collection timers.

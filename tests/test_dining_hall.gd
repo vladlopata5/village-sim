@@ -42,8 +42,8 @@ func run() -> void:
 		walk(actor)
 		check(actor.needs._meal_active and actor.needs._minutes_left==30 and actor.needs.meal_location_id()==target.id and world.building_uses.occupied_by(target.id,actor.data.id,2),"Arrival promotes reservation to real shared occupancy")
 		world.resident_selection.select_building(dining)
-		var stocks: String=world.building_card_view().get_node("%OtherStocks").text
-		check(stocks.contains("Готовая еда простого тира: 1 / 20") and not stocks.contains("FOOD: 1 / 20"),"Actual info tab shows shared tier capacity, not a separate quota for every dish")
+		var stocks: String = preload("res://tests/residents_ui_fixture.gd").widget_text(world.building_card_view().get_node("%Buffers"))
+		check(stocks.contains("Готовая еда  1") and world.building_card_view()._meters[&"storage"].caption.text.contains("1 / 20") and not stocks.contains("1 / 20"),"Actual info tab shows shared tier capacity, not a separate quota for every dish")
 		world.game_time.debug_skip_minutes(7)
 		var remaining: int=actor.needs._minutes_left
 		remove(world,target)

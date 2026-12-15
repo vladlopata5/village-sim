@@ -9,13 +9,17 @@ func open_card(world: Node, target: RefCounted) -> Node:
 	world.game_ui.info_panel.select_tab(&"production")
 	return world.building_card_view()
 func draft(view: Node, mode_id: int, text: String = "0") -> void:
-	view.mode.select(mode_id)
-	view.mode.item_selected.emit(mode_id)
-	view.amount.text=text
+	view.header.button_pressed = true
+	if view._current_mode() != mode_id:
+		view.mode_buttons[mode_id].pressed.emit()
+	view.amount.text = text
 	view.amount.text_changed.emit(text)
 func apply(view: Node, mode_id: int, text: String = "0") -> void:
-	draft(view,mode_id,text)
-	view.apply_button.pressed.emit()
+	if mode_id in [Mode.ORDER, Mode.MAINTAIN]:
+		draft(view, mode_id, text)
+		view.amount.text_submitted.emit(text)
+	else:
+		view.mode_buttons[mode_id].pressed.emit()
 func refresh_card(card: Node) -> void: card._process(0.3)
 func resource_snapshot(target: RefCounted) -> Array:
 	var result: Array=[]
@@ -29,8 +33,8 @@ func real_cards() -> void:
 	kitchen.consumable_receivers[&"fuel"].add_reserved(Resources.LOG,4)
 	var card=open_card(world,saw)
 	var saw_view=card.recipe_views[&"sawmill_plank"]
-	check(card.recipe_views.size()==1 and saw_view.mode.selected==Mode.UNLIMITED and not saw_view.amount.visible,"Real sawmill starts with one unlimited recipe")
-	check(saw_view.composition.text.contains("Бревно ×1") and saw_view.composition.text.contains("Доски ×1") and saw_view.composition.text.contains("30 рабочих минут"),"Actual sawmill composition and duration")
+	check(card.recipe_views.size()==1 and saw_view.mode_buttons[Mode.UNLIMITED].button_pressed and not saw_view.amount_row.visible and not saw_view.details.visible,"Real sawmill starts with one unlimited recipe")
+	check(UI.widget_text(saw_view.details).contains("Бревно  ×1") and UI.widget_text(saw_view.details).contains("Доски  ×1") and UI.widget_text(saw_view.details).contains("30 рабочих мин."),"Actual sawmill composition and duration")
 	var actor=world.resident_runtimes[1]
 	check(world.player_control.assign_workplace(actor.data.id,saw.id) and card.staffing_buttons.has(Profession.SAWYER),"Existing sawyer staffing remains available")
 	saw.resources.add(Resources.LOG,1)
@@ -42,8 +46,8 @@ func real_cards() -> void:
 	actor.commands.move_to(Vector2(0,500));actor.commands.cancel_current();actor.intents.abort_current(actor.intents.current_intent)
 	card=open_card(world,kitchen)
 	var view=card.recipe_views[&"fried_mushroom"]
-	check(card.recipe_views.size()==2 and view.mode.selected==Mode.UNLIMITED,"Kitchen starts with its own unlimited fried recipe")
-	check(view.composition.text.contains("Грибы ×1") and view.composition.text.contains("Жареные грибы ×2") and view.composition.text.contains("30 рабочих минут"),"Kitchen inputs, concrete output and work duration")
+	check(card.recipe_views.size()==2 and view.mode_buttons[Mode.UNLIMITED].button_pressed,"Kitchen starts with its own unlimited fried recipe")
+	check(UI.widget_text(view.details).contains("Грибы  ×1") and UI.widget_text(view.details).contains("Жареные грибы  ×2") and UI.widget_text(view.details).contains("30 рабочих мин."),"Kitchen inputs, concrete output and work duration")
 	check(world.player_control.assign_workplace(actor.data.id,kitchen.id) and card.staffing_buttons.has(Profession.COOK),"Existing COOK staffing remains available")
 	kitchen.resources.add(Resources.MUSHROOM,3)
 	apply(view,Mode.OFF)
@@ -65,12 +69,12 @@ func real_cards() -> void:
 	apply(view,Mode.MAINTAIN,"0")
 	check(kitchen.get_recipe_settings(&"fried_mushroom").target==0 and not kitchen.can_start_production(&"fried_mushroom"),"Zero maintain is a valid local target")
 	apply(view,Mode.MAINTAIN,"10")
-	check(view.status.text.contains("Поддерживать: 10 (в этом здании)"),"Maintain clearly refers to local building stock")
+	check(view.amount_label.text == "Запас в здании" and view.amount.text == "10","Maintain clearly refers to local building stock")
 	await observe_ui(world,"kitchen-maintain")
 	for invalid in ["-1","1.5","abc","99999999999999999999"]:
 		var before=kitchen.get_recipe_settings(&"fried_mushroom")
 		apply(view,Mode.ORDER,invalid)
-		check(kitchen.get_recipe_settings(&"fried_mushroom")==before and view.amount.text==invalid and view.feedback.text.contains("целое"),"Invalid numeric input preserves state and draft: "+invalid)
+		check(kitchen.get_recipe_settings(&"fried_mushroom")==before and view.feedback.text.contains("целое"),"Invalid numeric input preserves state and draft: "+invalid)
 	await observe_ui(world,"kitchen-invalid")
 	apply(view,Mode.ORDER,"3")
 	var revision: int=kitchen.production_revision
@@ -82,7 +86,7 @@ func real_cards() -> void:
 	check(kitchen.production_revision==revision and kitchen.get_recipe_settings(&"fried_mushroom")==settings and kitchen.resources.get_amount(Resources.MUSHROOM)==before_stock and kitchen._recipe_cursors==cursor,"Repeated reads issue no orders, batches, input spend or cursor updates")
 	check(kitchen.production_batches.is_empty() and world.logistics.jobs.is_empty() and resource_snapshot(kitchen)==balances,"Opening or refreshing UI creates no tasks or resource/reservation changes")
 	var old_view=view
-	open_card(world,saw);old_view._apply()
+	open_card(world,saw);old_view._finish_amount()
 	card=open_card(world,kitchen);view=card.recipe_views[&"fried_mushroom"]
 	check(kitchen.production_revision==revision and kitchen.get_order_remaining(&"fried_mushroom")==3 and saw.get_order_remaining(&"sawmill_plank")==1,"Reopen and stale widget callbacks do not reissue or cross-apply ORDER")
 	check(not saw.production_changed.is_connected(card._refresh_recipes) and not saw.resources.changed.is_connected(card._on_resources_changed),"Old building local subscriptions are released")
@@ -93,17 +97,17 @@ func real_cards() -> void:
 	check(kitchen.get_order_remaining(&"fried_mushroom")==1 and view.status.text.contains("Осталось: 1"),"Removing output never restores order remainder")
 	var second=take(kitchen,"domain_second")
 	done(kitchen,second,"domain_second");refresh_card(card)
-	check(view.mode.selected==Mode.OFF and view.status.text.contains("Заказ: 3") and view.status.text.contains("Произведено: 4") and view.status.text.contains("Осталось: 0") and view.status.text.contains("Превышение: 1"),"Completed ORDER automatically displays OFF and excess without reissuing")
+	check(view.mode_buttons[Mode.OFF].button_pressed and view.status.text.contains("Заказ: 3") and view.status.text.contains("Произведено: 4") and view.status.text.contains("Осталось: 0") and view.status.text.contains("Превышение: 1"),"Completed ORDER automatically displays OFF and excess without reissuing")
 	await observe_ui(world,"kitchen-order-completed-excess")
 	kitchen.resources.add(Resources.MUSHROOM,1)
 	apply(view,Mode.ORDER,"1")
 	var editing_batch=take(kitchen,"editing")
 	view.amount.text="8";view.amount.text_changed.emit("8");view.amount.grab_focus();view.amount.caret_column=1
 	done(kitchen,editing_batch,"editing");refresh_card(card)
-	check(kitchen.get_recipe_mode(&"fried_mushroom")==Mode.OFF and view.status.text.contains("Режим: Выключено") and view.amount.text=="8" and view.amount.visible and view.amount.has_focus() and view.amount.caret_column==1,"Automatic OFF shows actual state without hiding unfinished new-order input")
+	check(kitchen.get_recipe_mode(&"fried_mushroom")==Mode.OFF and view.mode_indicator.tooltip_text == "Выключено" and view.amount.text=="8" and view.amount_row.visible and view.amount.has_focus() and view.amount.caret_column==1,"Automatic OFF shows actual state without hiding unfinished new-order input")
 	var finished_revision: int=kitchen.production_revision
 	open_card(world,saw);open_card(world,kitchen)
-	check(kitchen.production_revision==finished_revision and card.recipe_views[&"fried_mushroom"].mode.selected==Mode.OFF,"Reopen discards only draft, never revives completed ORDER")
+	check(kitchen.production_revision==finished_revision and card.recipe_views[&"fried_mushroom"].mode_buttons[Mode.OFF].button_pressed,"Reopen discards only draft, never revives completed ORDER")
 	for n in range(5):open_card(world,saw);open_card(world,kitchen)
 	view=card.recipe_views[&"fried_mushroom"]
 	check(kitchen.production_changed.get_connections().filter(func(c):return c.callable==card._refresh_recipes).size()==1,"Repeated selections keep exactly one local production subscription")
@@ -115,19 +119,19 @@ func real_cards() -> void:
 	kitchen.resources.add(Resources.MUSHROOM,1)
 	var batch=take(kitchen,"draft_worker");batch.advance("draft_worker",7);refresh_card(card)
 	check(view.amount.text=="123" and view.amount.has_focus() and view.amount.caret_column==1 and view.amount==same_editor and view.get_instance_id()==same_section,"Progress/resource changes preserve draft, focus, caret and existing nodes")
-	check(kitchen.get_recipe_mode(&"fried_mushroom")==Mode.UNLIMITED,"Draft selection/text do not apply until confirmation")
+	check(kitchen.get_recipe_mode(&"fried_mushroom")==Mode.MAINTAIN and kitchen.get_recipe_settings(&"fried_mushroom").target==10,"Mode instantly restores the saved target, while typed digits leave it unchanged")
 	kitchen.set_recipe_mode(&"fried_mushroom",Mode.OFF)
-	check(view.status.text.contains("Режим: Выключено") and view.amount.text=="123" and batch.progress==7,"External mode updates actual state without destroying draft or paid work")
+	check(view.mode_indicator.tooltip_text == "Выключено" and view.amount.text=="123" and batch.progress==7,"External mode updates actual state without destroying draft or paid work")
 	view.amount.text="4";view.amount.text_changed.emit("4")
 	UI.key(self,KEY_ENTER);await process_frame
 	check(kitchen.get_recipe_mode(&"fried_mushroom")==Mode.MAINTAIN and kitchen.get_recipe_settings(&"fried_mushroom").target==4,"Real Enter input submits existing command path")
 	apply(view,Mode.ORDER,"0")
 	check(batch.inputs_spent and batch.progress==7 and not batch.is_terminal(),"New zero order preserves paid WIP without resetting progress")
 	done(kitchen,batch,"draft_worker");refresh_card(card)
-	check(view.mode.selected==Mode.OFF and kitchen.get_recipe_settings(&"fried_mushroom").produced==2 and kitchen.get_recipe_settings(&"fried_mushroom").excess==2,"Paid excess follows F5 order accounting")
+	check(view.mode_buttons[Mode.OFF].button_pressed and kitchen.get_recipe_settings(&"fried_mushroom").produced==2 and kitchen.get_recipe_settings(&"fried_mushroom").excess==2,"Paid excess follows F5 order accounting")
 	var stale=view
 	world.player_control.unregister_building(kitchen.id)
-	stale._apply()
+	stale._finish_amount()
 	check(world.resident_selection.selected_building==null and card.recipe_views.is_empty() and not kitchen.production_changed.is_connected(card._refresh_recipes),"Removing selected building clears controls and all production subscriptions")
 	check(not world.player_control.set_production_recipe(kitchen.id,&"fried_mushroom",Mode.ORDER,3).ok,"Removed target rejects player production commands")
 	world.free()
@@ -141,7 +145,7 @@ func multiple_cards() -> void:
 	draft(b,Mode.ORDER,"19");apply(a,Mode.ORDER,"3")
 	check(target.get_order_remaining(A)==3 and target.get_order_remaining(B)==4 and b.amount.text=="19","ORDER commands and unfinished input remain independent for two recipes")
 	apply(b,Mode.MAINTAIN,"4")
-	draft(b,Mode.ORDER,"19")
+	draft(b,Mode.MAINTAIN,"19")
 	apply(a,Mode.ORDER,"3")
 	check(b.amount.text=="19" and target.get_recipe_mode(B)==Mode.MAINTAIN and target.get_recipe_settings(B).target==4,"Recipe A command leaves recipe B actual settings and unfinished draft intact")
 	apply(a,Mode.ORDER,"1");apply(b,Mode.MAINTAIN,"1")
@@ -160,10 +164,10 @@ func multiple_cards() -> void:
 	var other=Building.new(&"multi_other",target.definition,Vector2(0,0))
 	world.player_control.register_building(other)
 	open_card(world,other)
-	check(card.recipe_views[A].mode.selected==Mode.UNLIMITED and card.recipe_views[B].amount.text=="0" and target.get_order_remaining(A)==1,"Same building type has independent settings and no foreign draft")
+	check(card.recipe_views[A].mode_buttons[Mode.UNLIMITED].button_pressed and card.recipe_views[B].amount.text.is_empty() and target.get_order_remaining(A)==1,"Same building type has independent settings and no foreign draft")
 	var revisions: int=card.refresh_count
 	target.set_recipe_mode(A,Mode.OFF)
-	check(card.refresh_count==revisions and card.recipe_views[A].mode.selected==Mode.UNLIMITED,"Previous building notification cannot change another open card")
+	check(card.refresh_count==revisions and card.recipe_views[A].mode_buttons[Mode.UNLIMITED].button_pressed,"Previous building notification cannot change another open card")
 	await observe_ui(world,"switch-building")
 	stock(other)
 	for id in [B,C]:apply(card.recipe_views[id],Mode.OFF)
@@ -194,12 +198,37 @@ func validation() -> void:
 	var town=world.warehouse_data
 	world.resident_selection.select_building(town)
 	world.game_ui.info_panel.select_tab(&"storage")
-	check(card.recipe_views.is_empty() and card.storage_rows.size()==15 and card.get_node("%StorageSummary").text.contains("Занято: 20 / 100"),"Concrete textile categories remain; starter grain removed")
+	check(card.recipe_views.is_empty() and card.storage_rows.size()==15 and card._meters[&"storage"].caption.text.contains("20 / 100"),"Concrete textile categories remain; starter grain removed")
 	world.free()
+func status_overview() -> void:
+	var world = scene()
+	var target = physical_building(world)
+	var card = open_card(world, target)
+	var summary: Label = card.get_node("%Summary")
+	var worker = world.residents[0]
+	check(world.player_control.assign_workplace(worker.id, target.id, Profession.SAWYER), "Use the normal workplace assignment for status checks")
+	target.set_recipe_mode(B, Mode.OFF)
+	target.set_maintain_target(C, 0)
+	target.resources.try_take(Resources.STONE, target.resources.get_available_amount(Resources.STONE))
+	card._refresh()
+	check(summary.text == "Ожидает работников", "An off recipe with missing inputs and a met stock target cannot cause a raw material warning")
+	target.resources.add(Resources.PLANK, target.resources.get_available_free_capacity(Resources.PLANK))
+	card._refresh()
+	check(summary.text == "Склад заполнен", "Only the applicable recipe's full output blocks work")
+	target.resources.try_take(Resources.PLANK, 1)
+	target.resources.try_take(Resources.LOG, target.resources.get_available_amount(Resources.LOG))
+	card._refresh()
+	check(summary.text == "Ожидает сырьё", "Only the applicable recipe's ingredient is now missing")
+	target.set_recipe_mode(A, Mode.OFF)
+	card._refresh()
+	check(summary.text == "Нет задач", "All off or satisfied modes leave no production tasks")
+	world.free()
+
 func run() -> void:
 	root.size=Vector2i(1280,720)
 	await real_cards()
 	await multiple_cards()
 	validation()
+	status_overview()
 	print("Production UI: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

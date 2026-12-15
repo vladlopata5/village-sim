@@ -119,19 +119,19 @@ func _run() -> void:
 	var card = scene.resident_card_view()
 	card.set_process(false)
 	scene.resident_selection.select(actor.data)
-	check(card.traits_label.text.contains("Нелюдимый") and not card.traits_label.text.contains("0.75"), "Card uses display names without numeric modifiers")
+	check(_shown_traits(card).contains(Trait.adjective(Trait.Type.INTROVERTED, actor.data.sex)) and not card.traits_label.text.contains("0.75"), "Card uses display names without numeric modifiers")
 	actor.data.remove_trait(Trait.Type.INTROVERTED)
-	check(not card.traits_label.text.contains("Нелюдимый"), "Removal signal updates card")
+	check(not _shown_traits(card).contains(Trait.adjective(Trait.Type.INTROVERTED, actor.data.sex)), "Removal signal updates card")
 	paused = true
 	actor.data.add_trait(Trait.Type.RESTLESS)
-	check(card.traits_label.text.contains("Неусидчивый"), "Addition signal updates card on pause")
+	check(_shown_traits(card).contains(Trait.adjective(Trait.Type.RESTLESS, actor.data.sex)), "Addition signal updates card on pause")
 	paused = false
 	card.traits_label.text = "event marker"
 	card._refresh()
 	check(card.traits_label.text == "event marker", "Frame refresh does not poll traits")
 	scene.resident_selection.select(target.data)
 	actor.data.add_trait(Trait.Type.FOOLISH)
-	check(card.traits_label.text == "Черты: нет", "Selection disconnects previous resident's traits")
+	check(card.traits_label.text.is_empty(), "Selection disconnects previous resident's traits")
 	# One movement resolver serves all intent sources, including forced player commands.
 	actor.assignments.cancel(task.id)
 	actor.view.global_position = Vector2.ZERO
@@ -216,3 +216,6 @@ func _run() -> void:
 	scene.free()
 	print("Trait/modifier checks: %d, failures: %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+func _shown_traits(card: Node) -> String:
+	return card.traits_label.tooltip_text + "\n".join(card.get_node("%ExtraTraits").get_children().map(func(chip): return chip.tooltip_text))

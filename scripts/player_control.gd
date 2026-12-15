@@ -8,6 +8,7 @@ const Categories = preload("res://scripts/resource_category.gd")
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 var logger: EventLog
 signal building_unregistered(building_id: StringName)
+signal building_name_changed(building_id: StringName)
 signal building_registered(building_id: StringName) # Registry observation; no AI wake-up.
 signal resident_unregistered(resident_id: String)
 signal residents_changed
@@ -29,6 +30,15 @@ var _unregistering_buildings: Dictionary = {}
 var _unregistering_residents: Dictionary = {}
 var _workplace_professions: Dictionary = {}
 const Assignment = preload("res://scripts/resident_assignment.gd")
+
+func rename_building(building_id: StringName, name: String) -> bool:
+	var building := get_building(building_id)
+	if building == null: return false
+	var comparison := name.strip_edges().to_lower()
+	for other in _buildings:
+		if other != building and not other.proper_name.is_empty() and other.proper_name.to_lower() == comparison:
+			return false
+	return building.set_proper_name(name)
 
 func set_warehouse_category_quota(building_id: StringName, category: Variant, quota: Variant) -> Dictionary:
 	var building := get_building(building_id)

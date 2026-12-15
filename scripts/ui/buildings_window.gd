@@ -21,6 +21,7 @@ var _pressed_id: StringName = &""
 func _ready() -> void:
 	super._ready()
 	configure_table("Здания поселения","BuildingsTable",["Здание","Тип","Состояние"],[4,3,2])
+	table.set_column_clip_content(0, true)
 	empty_label = Label.new()
 	empty_label.text = "Зданий пока нет."
 	header.add_child(empty_label)
@@ -37,6 +38,7 @@ func setup(player: RefCounted, selected: Node) -> void:
 	selection = selected
 	control.building_registered.connect(_registered)
 	control.building_unregistered.connect(_removed)
+	control.building_name_changed.connect(_display_changed)
 	selection.selection_changed.connect(_selection_changed)
 	for building in control.get_buildings(): observe(building)
 	_selection_changed()
@@ -101,7 +103,7 @@ func _flush() -> void:
 		var snapshot: Array = _snapshots[id]
 		var row: TreeItem = rows[id]
 		row.set_text(0,snapshot[0])
-		row.set_tooltip_text(0,str(id))
+		row.set_tooltip_text(0,snapshot[0])
 		row.set_text(1,snapshot[1])
 		row.set_text(2,"Построено" if snapshot[2] else "Строится")
 	_dirty.clear()

@@ -152,7 +152,7 @@ func run() -> void:
 	scene.resident_selection.select(actor.data)
 	var card = scene.resident_card_view()
 	card._refresh()
-	check("Свободная область" in card.work_place_label.text and card.area_choice.item_count>1,"Card shows context and reusable area")
+	check(card.work_place_label.text == scene.work_areas.get_area(actor.data.work_area_id).display_name and card.workplace_target.visible,"Card shows the assigned area with its target")
 	# Tool confirmation/cancellation and no forced command.
 	scene._start_work_area(actor.data.id)
 	scene.handle_world_click(MOUSE_BUTTON_LEFT,{"position":Vector3(-29,0,-9)})

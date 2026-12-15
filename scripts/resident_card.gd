@@ -9,9 +9,10 @@ var equipment_durability: Label
 var durability_bar: ProgressBar
 var _equipment_view: RefCounted
 var clock: Node
-var moodlets_label: Label
+@onready var moodlet_icons: HFlowContainer = _widget("Moodlets")
+var _visible_moodlets := {}
 var _moodlet_store: RefCounted
-var _moodlet_rows: Array = [] # Visible card projection (titles/times), not gameplay modifiers.
+var _moodlet_rows: Array = []
 const NeedMoodlets = preload("res://scripts/need_moodlet_rules.gd")
 const MOODLET_NAMES = {"angry":"Разгневан", "well_fed":"Вкусно поел", "pride":"Гордость", "admiration":"Восхищение", "success_envy":"Зависть к чужому успеху", "work_satisfaction":"Удовлетворение от работы"}
 var _refresh_elapsed := 0.0
@@ -24,47 +25,59 @@ const Skill = preload("res://scripts/skill_type.gd")
 const Assignment = preload("res://scripts/resident_assignment.gd")
 const ResidentData = preload("res://scripts/resident_data.gd")
 const Sex = preload("res://scripts/resident_sex.gd")
-const Season = preload("res://scripts/season.gd")
+const Icon = preload("res://scripts/ui/resident_card_icon.gd")
+const Links = preload("res://scripts/social_link_store.gd")
+const Balance = preload("res://scripts/balance_config.gd")
+const Result = preload("res://scripts/confirmed_game_result.gd")
 const Family = preload("res://scripts/resident_family.gd")
 const ResidentSelection = preload("res://scripts/resident_selection.gd")
 const Profession = preload("res://scripts/resident_profession.gd")
 const Activity = preload("res://scripts/resident_activity.gd")
-const NeedType = preload("res://scripts/need_type.gd")
-const StateText = preload("res://scripts/resident_state_text.gd")
-@export var show_state_numbers: bool = true
+const TRAIT_DETAILS := {
+	Trait.Type.SOCIABLE: "Охотно ищет компанию.",
+	Trait.Type.INTROVERTED: "Предпочитает уединение и знакомых собеседников.",
+	Trait.Type.INDUSTRIOUS: "Охотно берётся за работу.",
+	Trait.Type.LAZY: "Предпочитает дела, требующие меньше усилий.",
+	Trait.Type.GLUTTON: "Любит поесть.",
+	Trait.Type.RESTLESS: "Тянется к прогулкам и развлечениям.",
+	Trait.Type.FOOLISH: "Склонен поступать чудаковато.",
+	Trait.Type.PRUDENT: "Взвешивает свои решения.",
+	Trait.Type.CARING: "Проявляет внимание к окружающим.",
+	Trait.Type.HOTHEADED: "Сильнее меняет мнение под впечатлением от общения.",
+	Trait.Type.CALM: "Медленнее меняет мнение о собеседниках.",
+	Trait.Type.HASTY: "Работает быстрее и быстрее устаёт.",
+	Trait.Type.DELIBERATE: "Работает неспешно и медленнее устаёт.",
+	Trait.Type.CONSPIRACIST: "Ищет скрытые причины происходящего.",
+	Trait.Type.GURU: "Склонен смотреть на происходящее отстранённо.",
+}
+var _need_icons: Array[Icon] = []
+var _need_bar_icons: Array[Icon] = []
+var _need_bars: Array[ProgressBar] = []
+var _work_place_row: HBoxContainer
 var _selection: ResidentSelection
 var _control: RefCounted
+var _links: Links
 var _family: Family
 var _assignment_resident: ResidentData
-@onready var preferences_label: Label = _widget("Preferences")
-@onready var relationships_label: Label = _widget("Relationships")
-@onready var skills_label: Label = _widget("Skills")
 @onready var assignment_list: VBoxContainer = _widget("Assignments")
 signal work_area_requested(resident_id: String)
-signal existing_area_requested(resident_id: String, area_id: StringName)
 var work_place_label: Label
-var area_button: Button
-var area_choice: OptionButton
-var clear_work_button: Button
+enum WorkAction { ASSIGN_BUILDING, ASSIGN_AREA, CLEAR }
+var workplace_menu: MenuButton
+var workplace_target: Button
 signal workplace_requested(resident_id: String)
 signal invite_requested(person: ResidentData)
-var workplace_button: Button
+signal home_focus_requested(position: Vector2)
+signal work_building_requested(id: StringName)
+signal work_area_view_requested(id: StringName)
 var profession_choice: OptionButton
 var intent_label: Label
 var summary_label: Label
-@onready var home_label: Label = _widget("Home")
+@onready var home_label: Button = _widget("Home")
 @onready var name_label: Label = _widget("Name")
 @onready var age_label: Label = _widget("Age")
-@onready var sex_label: Label = _widget("Sex")
 @onready var family_label: Label = _widget("Family")
-@onready var profession_label: Label = _widget("Profession")
-@onready var id_label: Label = _widget("ID")
 @onready var traits_label: Label = _widget("Traits")
-@onready var hunger_label: Label = _widget("Hunger")
-@onready var fatigue_label: Label = _widget("Fatigue")
-@onready var social_label: Label = _widget("Social")
-@onready var leisure_label: Label = _widget("Leisure")
-@onready var mood_label: Label = _widget("Mood")
 @onready var activity_label: Label = _widget("Activity")
 @onready var close_button: Button = _widget("Close")
 
@@ -77,10 +90,19 @@ func _ready() -> void:
 	equipment_label=inventory_body.get_child(1);equipment_quality=inventory_body.get_child(2);equipment_durability=inventory_body.get_child(3)
 	durability_bar=ProgressBar.new();durability_bar.max_value=100;durability_bar.show_percentage=false;durability_bar.custom_minimum_size.y=14;inventory_body.add_child(durability_bar)
 	visibility_changed.connect(_bind_equipment)
-	moodlets_label = Label.new()
-	moodlets_label.name = "Moodlets"
-	moodlets_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	get_node("%Bio").add_child(moodlets_label)
+	_widget("Portrait").configure(&"portrait", 0, "")
+	for icon_name in Icon.NEED_KINDS:
+		var compact := _icon(30)
+		_widget("NeedIcons").add_child(compact)
+		_need_icons.append(compact)
+		var row := HBoxContainer.new()
+		_widget("NeedBars").add_child(row)
+		var row_icon := _icon(26)
+		row.add_child(row_icon)
+		_need_bar_icons.append(row_icon)
+		var bar := _progress_bar(9, Icon.GREEN)
+		row.add_child(bar)
+		_need_bars.append(bar)
 	visibility_changed.connect(_bind_moodlets)
 	summary_label = _widget("Summary")
 	summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -90,29 +112,31 @@ func _ready() -> void:
 	profession_choice.focus_mode = Control.FOCUS_NONE
 	for profession in Profession.Type.values():
 		profession_choice.add_item(Profession.display_name(profession), profession)
-	_work_body().add_child(profession_choice)
 	profession_choice.item_selected.connect(_on_profession_selected)
 	work_place_label = Label.new()
-	work_place_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	area_button = Button.new()
-	area_button.text = "Назначить область"
-	area_button.pressed.connect(func(): work_area_requested.emit(_selection.selected_resident.id))
-	workplace_button=Button.new()
-	workplace_button.text="Назначить рабочее здание"
-	workplace_button.pressed.connect(func(): workplace_requested.emit(_selection.selected_resident.id))
-	area_choice = OptionButton.new()
-	area_choice.fit_to_longest_item=false
-	area_choice.clip_text=true
-	area_choice.item_selected.connect(_choose_area)
-	clear_work_button = Button.new()
-	clear_work_button.text = "Снять место работы"
-	clear_work_button.pressed.connect(_clear_work_assignment)
-	for control in [work_place_label,workplace_button,area_button,area_choice,clear_work_button]:
-		_work_body().add_child(control)
+	work_place_label.clip_text = true
+	work_place_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	work_place_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	work_place_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_work_place_row = HBoxContainer.new()
+	_work_body().add_child(_work_place_row)
+	_work_place_row.add_child(work_place_label)
+	workplace_menu = MenuButton.new()
+	workplace_menu.flat = false
+	workplace_menu.tooltip_text = "Управление рабочим местом"
+	workplace_menu.about_to_popup.connect(_prepare_work_menu)
+	workplace_menu.get_popup().id_pressed.connect(_choose_work_action)
+	_add_work_button(workplace_menu, &"gear")
+	workplace_target = Button.new()
+	workplace_target.tooltip_text = "Открыть рабочее место"
+	workplace_target.pressed.connect(_open_work_place)
+	_add_work_button(workplace_target, &"target")
+	_work_body().add_child(profession_choice)
 	intent_label = Label.new()
 	intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_work_body().add_child(intent_label)
-	get_node("%SkillsToggle").toggled.connect(skills_label.set_visible)
+	_widget("SkillsToggle").toggled.connect(_show_full_skills)
+	home_label.pressed.connect(_focus_home)
 	get_node("%ClearHome").pressed.connect(_clear_home)
 	_widget("InviteVisitor").pressed.connect(_invite_selected_visitor)
 
@@ -125,12 +149,19 @@ func bind_control(control: RefCounted) -> void:
 	if _control != null and _control.has_signal("work_assignment_changed") and _control.work_assignment_changed.is_connected(_work_changed): _control.work_assignment_changed.disconnect(_work_changed)
 	if _control != null and _control.get("work_areas") != null and _control.get("work_areas").changed.is_connected(_areas_changed): _control.get("work_areas").changed.disconnect(_areas_changed)
 	if _control != null and _control.get("work_areas") != null and _control.get("work_areas").presentation_changed.is_connected(_areas_changed): _control.get("work_areas").presentation_changed.disconnect(_areas_changed)
+	if _control != null and _control.has_signal("building_name_changed"): _control.building_name_changed.disconnect(_on_building_name_changed)
+	if _links != null:
+		_links.transition_committed.disconnect(_on_link_transition)
 	_control = control
+	_links = control.get("social_links")
+	if _links != null:
+		_links.transition_committed.connect(_on_link_transition)
 	_family = control.get("family")
 	if _family != null:
 		_family.kinship_changed.connect(_refresh_family)
 		_family.romance_changed.connect(_on_romance_changed)
 	if _control.has_signal("work_assignment_changed"): _control.work_assignment_changed.connect(_work_changed)
+	if _control.has_signal("building_name_changed"): _control.building_name_changed.connect(_on_building_name_changed)
 	if _control.get("work_areas") != null: _control.get("work_areas").changed.connect(_areas_changed)
 	if _control.get("work_areas") != null: _control.get("work_areas").presentation_changed.connect(_areas_changed)
 	_areas_changed()
@@ -164,40 +195,69 @@ func _process(delta: float) -> void:
 	_refresh()
 	_refresh_home()
 	_refresh_work_place()
-	if get_node("%Relations").is_visible_in_tree(): _refresh_known_relationships()
+	if _widget("Bio").is_visible_in_tree(): _refresh_family()
 
 func _refresh() -> void:
 	refresh_count += 1
 	if _selection == null or _selection.selected_resident == null:
 		return
-	var data = _selection.selected_resident
+	var data: ResidentData = _selection.selected_resident
 	summary_label.text = Profession.display_name(data.profession)
-	activity_label.text = "Занятие: " + _activity_text(data.activity)
-	name_label.text = "Имя: " + data.resident_name
-	age_label.text = "Возраст: %d г. %d д. · %s" % [data.age, data.age_days() % Season.DAYS_PER_YEAR, data.age_stage_name()]
-	sex_label.text = "Пол: " + Sex.display_name(data.sex)
-	profession_label.text = "Профессия: " + Profession.display_name(data.profession)
-	profession_choice.select(profession_choice.get_item_index(data.profession))
+	name_label.text = data.resident_name + ("  ♀\uFE0E" if data.sex == Sex.Type.FEMALE else "  ♂\uFE0E")
+	name_label.tooltip_text = Sex.display_name(data.sex)
+	age_label.text = "Возраст: %d %s" % [data.age, _year_word(data.age)]
+	age_label.tooltip_text = data.age_stage_name()
+	if profession_choice.selected != -1 or profession_choice.text.is_empty():
+		profession_choice.select(-1)
+		profession_choice.text = "Сменить профессию"
 	profession_choice.disabled = _control == null
 	var intent = _control.current_intent(data.id) if _control != null else null
 	var reason: String = String(intent.reason_id) if intent != null else ""
-	if reason == "vent_anger": activity_label.text = "Занятие: " + ("Идёт выпустить злость" if intent.type != preload("res://scripts/resident_intent.gd").Type.NONE else "Выпускает злость")
-	var handling: StringName = intent.resource_handling if intent != null else &""
-	intent_label.text = "Действие: " + (("Погрузка" if handling==&"loading" else "Разгрузка") if not handling.is_empty() else _intent_text(reason))
-	intent_label.visible = not reason.is_empty() and not (reason == "social" and data.activity == Activity.Type.TALKING) and not (reason == "eat" and data.activity == Activity.Type.EATING) and not (reason == "leisure" and data.activity == Activity.Type.RELAXING)
-	id_label.text = "ID: " + data.id
-	hunger_label.text = _state_line("Голод", data.hunger, StateText.hunger_description(data.hunger))
-	fatigue_label.text = _state_line("Усталость", data.fatigue, StateText.fatigue_description(data.fatigue))
-	social_label.text = _state_line("Общение", data.get_need(NeedType.Type.SOCIAL).value, "Хочет общения" if data.get_need(NeedType.Type.SOCIAL).value >= 25 else "Достаточно общения")
-	leisure_label.text = _state_line("Досуг", data.get_need(NeedType.Type.LEISURE).value, "Хочет развлечься" if data.get_need(NeedType.Type.LEISURE).value >= 25 else "Достаточно досуга")
-	mood_label.text = "Настроение: %s/100 — %s" % [String.num(data.mood,2).trim_suffix(".0"), StateText.mood_description(data.mood)] if show_state_numbers else "Настроение: " + StateText.mood_description(data.mood)
-
+	activity_label.text = _activity_text(data.activity)
+	if reason == "vent_anger":
+		activity_label.text = "Идёт выпустить злость" if data.activity == Activity.Type.MOVING else "Выпускает злость"
+	elif data.activity == Activity.Type.MOVING and not _intent_text(reason).is_empty():
+		activity_label.text = _intent_text(reason)
+	activity_label.tooltip_text = activity_label.text
+	_refresh_states(data)
 	refresh_work_task()
 
-func _state_line(title: String, value: int, description: String) -> String:
-	if show_state_numbers:
-		return "%s: %d — %s" % [title, value, description]
-	return "%s: %s" % [title, description]
+func _year_word(years: int) -> String:
+	if years % 100 in range(11, 15): return "лет"
+	if years % 10 == 1: return "год"
+	return "года" if years % 10 in [2, 3, 4] else "лет"
+
+func _icon(side: float) -> Icon:
+	var icon := Icon.new()
+	icon.custom_minimum_size = Vector2(side, side)
+	return icon
+
+func _progress_bar(height: float, color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.custom_minimum_size.y = height
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#273635")
+	track.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", track)
+	var fill := track.duplicate() as StyleBoxFlat
+	fill.bg_color = color
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+func _refresh_states(data: ResidentData) -> void:
+	_widget("Mood").configure(&"mood", Icon.mood_level(data.mood), Icon.mood_hint(data.mood))
+	for i in Icon.NEED_KINDS.size():
+		var deficit: int = data.get_need(i).value
+		var state := Icon.need_level(deficit)
+		var description := Icon.need_hint(i, deficit)
+		_need_icons[i].configure(Icon.NEED_KINDS[i], state, description)
+		_need_bar_icons[i].configure(Icon.NEED_KINDS[i], state, description)
+		_need_bars[i].value = 100 - deficit
+		_need_bars[i].tooltip_text = description
 
 func _activity_text(activity: Activity.Type) -> String:
 	match activity:
@@ -212,13 +272,12 @@ func _activity_text(activity: Activity.Type) -> String:
 		_: return "Бездельничает"
 
 func _on_selection_changed() -> void:
+	workplace_menu.get_popup().hide()
 	_disconnect_need_signals()
 	if _assignment_resident != null:
 		_assignment_resident.assignments_changed.disconnect(_refresh_assignments)
 		_assignment_resident.skill_changed.disconnect(_on_skill_changed)
 		_assignment_resident.traits_changed.disconnect(_refresh_traits)
-		_assignment_resident.relationship_changed.disconnect(_on_relationship_changed)
-		_assignment_resident.trait_preferences_changed.disconnect(_on_preferences_changed)
 	_assignment_resident = _selection.selected_resident
 	_bind_moodlets()
 	_relationship_snapshot = [null]
@@ -227,12 +286,9 @@ func _on_selection_changed() -> void:
 		_assignment_resident.assignments_changed.connect(_refresh_assignments)
 		_assignment_resident.skill_changed.connect(_on_skill_changed)
 		_assignment_resident.traits_changed.connect(_refresh_traits)
-		_assignment_resident.relationship_changed.connect(_on_relationship_changed)
-		_assignment_resident.trait_preferences_changed.connect(_on_preferences_changed)
 	_bind_equipment()
 	_refresh_skills()
 	_refresh_traits()
-	_refresh_preferences()
 	_on_roster_changed()
 	_widget("Scroll").scroll_vertical = 0
 	_refresh_assignments()
@@ -286,127 +342,265 @@ func _assignment_state_text(state: Assignment.State) -> String:
 func _intent_text(reason: String) -> String:
 	if reason == "vent_anger": return "Выпустить злость"
 	var labels := {"chop_tree": "Рубка дерева", "plant_tree": "Посадка дерева", "mine_rock": "Добыча камня", "mine_clay": "Добыча глины", "recipe_work": "Производственная работа", "builder_wait_materials": "Ожидает строительные материалы", "builder_source": "Идёт за строительным материалом", "builder_delivery": "Доставляет материалы на стройку", "builder_site": "Строительная работа", "eat": "Идёт поесть", "social": "Идёт к собеседнику", "leisure": "Отдыхает", "wander": "Прогулка", "day_work": "Работа по расписанию", "night_home": "Возвращается домой", "night_outdoor": "Спит снаружи", "haul_source": "Идёт за грузом", "haul_destination": "Доставляет груз", "player_move": "Идёт по приказу игрока", "critical_sleep": "Восстанавливает силы", "rest": "Отдыхает"}
-	return labels.get(reason, reason)
+	return labels.get(reason, "")
 
 
 func _on_home_changed(resident_id: String, _previous: StringName, _current: StringName) -> void:
 	if _selection != null and _selection.selected_resident != null and _selection.selected_resident.id == resident_id: _refresh_home()
 
+func _on_building_name_changed(id: StringName) -> void:
+	if _assignment_resident == null: return
+	if _assignment_resident.work_location_id == id: _refresh_work_place()
+	var home := _current_home()
+	if home != null and home.id == id: _refresh_home()
+
+func _current_home() -> RefCounted:
+	return _control.get_home(_assignment_resident.id) if _control != null and _assignment_resident != null else null
+
 func _refresh_home() -> void:
-	var home: RefCounted = _control.get_home(_selection.selected_resident.id) if _control != null and _selection != null and _selection.selected_resident != null else null
-	var household: RefCounted = _control.get_household(_selection.selected_resident.household_id) if home!=null else null
-	home_label.text = "Дом: %s (%s)\nХозяйство: №%d" % [home.display_name, home.id,household.local_index] if household!=null else "Жильё: Не назначено"
-	get_node("%ClearHome").visible = home != null
+	var home := _current_home()
+	home_label.text = home.display_name if home != null else "Без жилья"
+	home_label.disabled = home == null
+	home_label.tooltip_text = "Переместить камеру к дому: " + home.display_name if home != null else ""
+	if home != null:
+		var household: RefCounted = _control.get_household(_assignment_resident.household_id)
+		if household != null: home_label.tooltip_text += "\nДомохозяйство №%d" % household.local_index
+	_widget("ClearHome").visible = home != null
+
+func _focus_home() -> void:
+	var home := _current_home()
+	if home != null: home_focus_requested.emit(home.position)
 
 func _on_skill_changed(_skill: int, _amount: int, _previous_rank: int) -> void:
 	_refresh_skills()
+
 func _refresh_skills() -> void:
 	var visitor_skills: Label = _widget("VisitorSkills")
 	visitor_skills.hide()
-	if _assignment_resident != null and _assignment_resident.is_visitor:
-		var skills: Array = Skill.Type.values().filter(func(skill): return _assignment_resident.get_skill_xp(skill) > 0)
+	var skills: Array = []
+	if _assignment_resident != null:
+		skills = Skill.Type.values().filter(func(skill): return _assignment_resident.get_skill_xp(skill) > 0)
 		skills.sort_custom(func(first, second):
 			var a := _assignment_resident.get_skill_xp(first)
 			var b := _assignment_resident.get_skill_xp(second)
 			return a > b if a != b else first < second)
-		var top := PackedStringArray()
-		for skill in skills.slice(0, 3):
-			top.append("%s: %s" % [Skill.display_name(skill), Skill.rank_name(_assignment_resident.get_skill_rank(skill))])
-		visitor_skills.text = "Навыки\n" + "\n".join(top)
-		visitor_skills.visible = not top.is_empty()
-	if _assignment_resident == null:
-		skills_label.text = ""
-		return
-	var lines := PackedStringArray(["Навыки"])
-	for skill in Skill.Type.values():
-		lines.append("%s: %s" % [Skill.display_name(skill), Skill.rank_name(_assignment_resident.get_skill_rank(skill))])
-	skills_label.text = "\n".join(lines)
+	var best := skills.slice(0, 3)
+	if _assignment_resident != null and _assignment_resident.is_visitor:
+		var lines := PackedStringArray()
+		for skill in best:
+			lines.append("%s · %s" % [Skill.display_name(skill), Skill.rank_name(_assignment_resident.get_skill_rank(skill))])
+		visitor_skills.text = "Навыки\n" + "\n".join(lines)
+		visitor_skills.visible = not best.is_empty()
+	_render_skills(_widget("Skills"), best)
+	if _widget("SkillsToggle").button_pressed:
+		_render_skills(_widget("FullSkills"), Skill.Type.values() if _assignment_resident != null else [])
+
+func _show_full_skills(expanded: bool) -> void:
+	_widget("SkillsToggle").text = "Свернуть список навыков" if expanded else "Все навыки"
+	_widget("Skills").visible = not expanded
+	_widget("FullSkills").visible = expanded
+	if expanded and _assignment_resident != null:
+		_render_skills(_widget("FullSkills"), Skill.Type.values())
+
+func _render_skills(container: VBoxContainer, skills: Array) -> void:
+	_clear_children(container)
+	for skill in skills:
+		var rank := _assignment_resident.get_skill_rank(skill)
+		var row := HBoxContainer.new()
+		container.add_child(row)
+		var icon := _icon(28)
+		row.add_child(icon)
+		icon.configure(&"skill", 0, Skill.display_name(skill))
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(details)
+		var label := Label.new()
+		label.text = "%s · %s" % [Skill.display_name(skill), Skill.rank_name(rank)]
+		label.add_theme_font_size_override("font_size", 13)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		details.add_child(label)
+		var bar := _progress_bar(6, Icon.GOLD)
+		if rank == Skill.Rank.MASTER:
+			bar.value = 100
+			bar.tooltip_text = "Высший ранг"
+		else:
+			bar.value = 100 * inverse_lerp(Balance.SKILL_RANK_XP[rank], Balance.SKILL_RANK_XP[rank + 1], _assignment_resident.get_skill_xp(skill))
+			bar.tooltip_text = "Прогресс до ранга «%s»" % Skill.rank_name(rank + 1)
+		details.add_child(bar)
+
+func _clear_children(container: Node) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+func _trait_detail(trait_type: Trait.Type) -> String:
+	return Trait.adjective(trait_type, _assignment_resident.sex) + " — " + TRAIT_DETAILS[trait_type]
 
 func _refresh_traits() -> void:
 	_refresh_moodlets()
-	var names := PackedStringArray()
-	if _assignment_resident != null:
-		for trait_type in _assignment_resident.traits: names.append("• " + Trait.display_name(trait_type))
-	traits_label.text = "Характер: " + _assignment_resident.trait_description() + "\n" + "\n".join(names) if not names.is_empty() else "Черты: нет"
-	_widget("VisitorTraits").text = traits_label.text
+	var extra: HFlowContainer = _widget("ExtraTraits")
+	_clear_children(extra)
+	traits_label.text = ""
+	traits_label.tooltip_text = ""
+	_widget("VisitorTraits").text = ""
+	if _assignment_resident == null: return
+	var traits := _assignment_resident.traits
+	traits_label.text = _assignment_resident.trait_description()
+	traits_label.visible = not traits.is_empty()
+	var details := PackedStringArray()
+	var visitor_traits := PackedStringArray([traits_label.text])
+	for i in traits.size():
+		if i < 2:
+			details.append(_trait_detail(traits[i]))
+			continue
+		var chip := Label.new()
+		chip.text = Trait.adjective(traits[i], _assignment_resident.sex)
+		chip.mouse_filter = Control.MOUSE_FILTER_PASS
+		chip.tooltip_text = _trait_detail(traits[i])
+		chip.add_theme_font_size_override("font_size", 12)
+		chip.add_theme_color_override("font_color", Icon.BLUE)
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Icon.TILE
+		pill.set_corner_radius_all(4)
+		pill.content_margin_left = 7
+		pill.content_margin_right = 7
+		chip.add_theme_stylebox_override("normal", pill)
+		extra.add_child(chip)
+		visitor_traits.append(chip.text)
+	traits_label.tooltip_text = "\n".join(details)
+	_widget("VisitorTraits").text = "\n".join(visitor_traits)
+	_widget("VisitorTraits").tooltip_text = "\n".join(traits.map(_trait_detail))
 
-func _on_relationship_changed(_other_id: StringName) -> void:
-	_refresh_relationships()
-func _refresh_relationships() -> void:
-	_refresh_known_relationships()
-
-func _on_preferences_changed() -> void:
-	_refresh_preferences()
-	_refresh_relationships()
-func _refresh_preferences() -> void:
-	var liked := "Нет"
-	var disliked := "Нет"
-	if _assignment_resident != null:
-		liked = _preference_names(_assignment_resident.liked_traits)
-		disliked = _preference_names(_assignment_resident.disliked_traits)
-	preferences_label.text = "Предпочтения\nНравятся: %s\nНе нравятся: %s" % [liked, disliked]
-func _preference_names(list: Array[Trait.Type]) -> String:
-	var names := PackedStringArray()
-	for trait_type in list: names.append(Trait.display_name(trait_type))
-	return ", ".join(names) if not names.is_empty() else "Нет"
 func _on_roster_changed() -> void:
-	_refresh_relationships()
 	_refresh_family()
+
+func _on_link_transition(receipt: Result) -> void:
+	if _assignment_resident == null: return
+	for person in receipt.snapshot().participants:
+		if person.instance == _assignment_resident.get_instance_id():
+			_refresh_family()
+			return
 
 func _on_romance_changed(first_id: String, second_id: String, _previous: Family.Romance, _current: Family.Romance) -> void:
 	if _assignment_resident != null and _assignment_resident.id in [first_id, second_id]: _refresh_family()
 
 func _refresh_family() -> void:
-	if _family == null or _assignment_resident == null:
-		family_label.text = ""
-		return
-	var partner := _family.partner_of(_assignment_resident)
-	var status := "Романтический статус: нет пары"
-	if not partner.is_empty():
-		var title := "Супруги" if _family.romantic_status(_assignment_resident) == Family.Romance.MARRIED else "Пара"
-		status = "%s: %s" % [title, partner.name]
-	var lines := PackedStringArray([status])
-	var relatives := _family.relatives_of(_assignment_resident)
-	if relatives.is_empty(): lines.append("Родство: нет известных связей")
-	for relative in relatives:
-		lines.append("%s: %s" % [Family.kinship_name(relative.kind, relative.sex), relative.name])
-	family_label.text = "\n".join(lines)
+	var entries := {}
+	var status := "Нет пары"
+	if _family != null and _assignment_resident != null:
+		var partner := _family.partner_of(_assignment_resident)
+		if not partner.is_empty():
+			var married := _family.romantic_status(_assignment_resident) == Family.Romance.MARRIED
+			status = "В браке" if married else "В паре"
+			var female: bool = partner.sex == Sex.Type.FEMALE
+			var role := "Супруга" if female else "Супруг"
+			if not married: role = "Партнёрша" if female else "Партнёр"
+			_add_relation(entries, partner, role)
+		for relative in _family.relatives_of(_assignment_resident):
+			_add_relation(entries, relative, Family.kinship_name(relative.kind, relative.sex))
+	if _links != null and _assignment_resident != null:
+		for other in _links.linked_residents(_assignment_resident):
+			var level := _links.get_level(_assignment_resident, other)
+			_add_relation(entries, {"id": other.id, "name": other.resident_name, "instance": other.get_instance_id()}, Links.level_name(level), level)
+	family_label.text = "Семья и отношения · " + status
+	var snapshot := entries.values()
+	snapshot.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
+	if snapshot == _relationship_snapshot: return
+	relationship_rebuild_count += 1
+	_relationship_snapshot = snapshot
+	var list: VBoxContainer = _widget("RelationshipLinks")
+	_clear_children(list)
+	for entry: Dictionary in snapshot:
+		var button := Button.new()
+		button.text = "%s · %s" % [entry.name, ", ".join(entry.titles)]
+		button.tooltip_text = button.text
+		button.clip_text = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.flat = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.disabled = not entry.available
+		if entry.level != 0:
+			button.add_theme_color_override("font_color", Icon.GREEN if entry.level > 0 else Icon.RED)
+		button.pressed.connect(_select_related.bind(entry.id, entry.instance))
+		list.add_child(button)
 
+func _add_relation(entries: Dictionary, person: Dictionary, title: String, level: int = 0) -> void:
+	var current: RefCounted = _control.get_resident(person.id) if _control != null else null
+	var available: bool = current != null and current.get_instance_id() == person.instance
+	if not entries.has(person.instance):
+		entries[person.instance] = {"id": person.id, "name": current.resident_name if available else person.name,
+			"instance": person.instance, "available": available, "titles": PackedStringArray(), "level": 0}
+	var row: Dictionary = entries[person.instance]
+	row.titles.append(title)
+	if level != 0: row.level = level
+
+func _select_related(id: String, instance: int) -> void:
+	var current: RefCounted = _control.get_resident(id) if _control != null else null
+	if current != null and current.get_instance_id() == instance: _selection.select(current)
+
+func _add_work_button(button: Button, pictogram: StringName) -> void:
+	button.custom_minimum_size = Vector2(32, 29)
+	_work_place_row.add_child(button)
+	var icon := _icon(25)
+	button.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.configure(pictogram, 0, "")
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _work_changed(_resident_id: String) -> void: _refresh_work_place()
-func _areas_changed() -> void:
-	if area_choice == null: return
-	area_choice.clear()
-	area_choice.add_item("Использовать созданную область…")
-	if _control != null and _control.get("work_areas") != null:
-		for area in _control.get("work_areas").all():
-			area_choice.add_item("%s (%s)" % [area.display_name,area.id])
-			area_choice.set_item_metadata(area_choice.item_count-1,area.id)
-	_refresh_work_place()
-func _choose_area(index: int) -> void:
-	if index > 0 and _selection != null and _selection.selected_resident != null:
-		existing_area_requested.emit(_selection.selected_resident.id,area_choice.get_item_metadata(index))
-	area_choice.select(0)
-func _clear_work_assignment() -> void:
-	var resident = _selection.selected_resident if _selection != null else null
-	if resident != null and _control != null and _control.get_resident(resident.id)==resident: _control.clear_work_assignment(resident.id)
+func _areas_changed() -> void: _refresh_work_place()
+
+func _can_assign_work_building(resident: ResidentData) -> bool:
+	return resident.profession not in [Profession.Type.NONE, Profession.Type.BUILDER]
+
+func _prepare_work_menu() -> void:
+	var menu := workplace_menu.get_popup()
+	menu.clear()
+	var resident := _assignment_resident
+	if resident == null or _control == null: return
+	menu.add_item("Назначить здание", WorkAction.ASSIGN_BUILDING)
+	menu.set_item_disabled(0, not _can_assign_work_building(resident))
+	menu.add_item("Назначить область", WorkAction.ASSIGN_AREA)
+	menu.set_item_disabled(1, not _control.can_assign_work_area(resident.id))
+	if _work_place(resident) != null:
+		menu.add_item("Снять назначение", WorkAction.CLEAR)
+
+func _choose_work_action(action: int) -> void:
+	var resident := _assignment_resident
+	if resident == null or _control == null or _control.get_resident(resident.id) != resident: return
+	match action:
+		WorkAction.ASSIGN_BUILDING:
+			if _can_assign_work_building(resident): workplace_requested.emit(resident.id)
+		WorkAction.ASSIGN_AREA:
+			if _control.can_assign_work_area(resident.id): work_area_requested.emit(resident.id)
+		WorkAction.CLEAR:
+			if _work_place(resident) != null: _control.clear_work_assignment(resident.id)
+
+func _work_place(data: ResidentData) -> RefCounted:
+	if _control == null or data == null: return null
+	if not data.work_location_id.is_empty():
+		var building: RefCounted = _control.get_building(data.work_location_id)
+		if building != null: return building
+	if data.work_area_id.is_empty(): return null
+	var areas: RefCounted = _control.get("work_areas")
+	return areas.get_area(data.work_area_id) if areas != null else null
+
+func _open_work_place() -> void:
+	var place := _work_place(_assignment_resident)
+	if place == null: return
+	if not _assignment_resident.work_location_id.is_empty() and _control.get_building(_assignment_resident.work_location_id) == place:
+		work_building_requested.emit(place.id)
+	else:
+		work_area_view_requested.emit(place.id)
+
 func _refresh_work_place() -> void:
 	if work_place_label == null or _selection == null or _selection.selected_resident == null: return
-	var data = _selection.selected_resident
-	var label := "Носильщик без рабочего места" if data.profession == Profession.Type.PORTER else "Место работы не назначено"
-	if _control != null and not data.work_location_id.is_empty():
-		var building = _control.get_building(data.work_location_id)
-		if building != null: label = "При здании: %s (%s)" % [building.display_name,building.id]
-	elif _control != null and _control.get("work_areas") != null and _control.get("work_areas").get_area(data.work_area_id) != null:
-		var area = _control.work_areas.get_area(data.work_area_id)
-		label = "Свободная область: %s (%s)" % [area.display_name,area.id]
-	work_place_label.text = label
-	var enabled: bool = _control != null and _control.can_assign_work_area(data.id)
-	workplace_button.visible = data.profession not in [Profession.Type.NONE,Profession.Type.BUILDER]
-	area_button.visible = enabled
-	area_choice.visible = enabled
-	clear_work_button.visible = enabled or data.profession == Profession.Type.PORTER or ((not data.work_location_id.is_empty() or not data.work_area_id.is_empty()))
-	clear_work_button.text = "Снять назначение области" if not data.work_area_id.is_empty() else "Снять место работы"
+	var data: ResidentData = _selection.selected_resident
+	var place := _work_place(data)
+	work_place_label.text = place.display_name if place != null else ""
+	work_place_label.tooltip_text = work_place_label.text
+	workplace_target.visible = place != null
+	workplace_menu.disabled = _control == null
 
 var job_provider: Callable
 var _needs_connected: Array = []
@@ -420,10 +614,18 @@ func apply_presentation(expanded: bool, tab: StringName) -> void:
 	var visitor := _selection != null and _selection.selected_resident != null and _selection.selected_resident.is_visitor
 	_widget("InviteVisitor").visible = visitor
 	_widget("VisitorBio").visible = visitor
-	for label in [summary_label, mood_label, activity_label]: label.visible = not visitor
+	for widget in [summary_label, activity_label, _widget("States")]: widget.visible = not visitor
+	_widget("NeedIcons").visible = not (expanded and tab == &"bio")
+	_widget("ResidentTabs").visible = expanded and not visitor
 	get_node("%Bio").visible = not visitor and tab == &"bio"
 	get_node("%Work").visible = not visitor and tab == &"work"
-	get_node("%Relations").visible = not visitor and tab == &"relations"
+	if expanded and not visitor and tab == &"work":
+		summary_label.add_theme_font_size_override("font_size", 20)
+		summary_label.add_theme_color_override("font_color", Color(0.95, 0.83, 0.57))
+	else:
+		summary_label.add_theme_font_size_override("font_size", 15)
+		summary_label.remove_theme_color_override("font_color")
+		workplace_menu.get_popup().hide()
 	inventory_body.visible = not visitor and tab == &"inventory"
 	_bind_equipment()
 	_bind_moodlets()
@@ -441,25 +643,49 @@ func _refresh_moodlets(_entry_id: String = "") -> void:
 	_moodlet_rows.clear()
 	if _moodlet_store != null:
 		for entry: Dictionary in _moodlet_store.find():
-			var need_title := NeedMoodlets.display_name(entry.type, _assignment_resident.sex)
-			var title: Variant = entry.context.get("display_name", need_title if not need_title.is_empty() else MOODLET_NAMES.get(entry.type, entry.type))
-			if not title is String or title.is_empty(): title = entry.type
-			_moodlet_rows.append({"type":entry.type,"title":title,"created":entry.created_minute,"expiry":entry.expires_at_minute})
+			var title := NeedMoodlets.display_name(entry.type, _assignment_resident.sex)
+			if title.is_empty(): title = MOODLET_NAMES.get(entry.type, "Мудлет")
+			title = str(entry.context.get("display_name", title))
+			var description := str(entry.context.get("description", ""))
+			var mood := 0.0
+			var other_effect := 0
+			for modifier: Dictionary in entry.modifiers:
+				match modifier.get("channel"):
+					"mood.offset": mood += float(modifier.value)
+					"xp_double_chance": other_effect = 1
+					"need_growth_rate": other_effect = int(signf(1.0 - float(modifier.multiplier)))
+			var tone := int(signf(mood)) if not is_zero_approx(mood) else other_effect
+			if description.is_empty():
+				description = "Поднимает настроение." if mood > 0 else ("Снижает настроение." if mood < 0 else "Временное состояние жителя.")
+			_moodlet_rows.append({"type":entry.type, "title":title, "description":description, "tone":tone,
+				"created":entry.created_minute, "expiry":entry.expires_at_minute})
 	_update_moodlet_times()
 
 func _update_moodlet_times() -> void:
-	if moodlets_label == null: return
+	if moodlet_icons == null: return
 	var now: int = clock.total_minutes if clock != null else 0
-	var lines: PackedStringArray = []
 	var visible_types := {}
 	for row: Dictionary in _moodlet_rows:
 		if now < row.created or (row.expiry != null and now >= row.expiry): continue
 		var previous: Dictionary = visible_types.get(row.type,{})
 		if previous.is_empty() or (previous.expiry != null and (row.expiry == null or row.expiry > previous.expiry)):
 			visible_types[row.type] = row
+	for type in _visible_moodlets.keys():
+		if visible_types.has(type): continue
+		var icon: Icon = _visible_moodlets[type]
+		moodlet_icons.remove_child(icon)
+		icon.queue_free()
+		_visible_moodlets.erase(type)
 	for row: Dictionary in visible_types.values():
-		lines.append("%s — %s" % [row.title, "без срока" if row.expiry == null else "%d мин." % (row.expiry-now)])
-	moodlets_label.text = "Мудлеты: нет" if lines.is_empty() else "Мудлеты:\n" + "\n".join(lines)
+		var icon: Icon = _visible_moodlets.get(row.type)
+		if icon == null:
+			icon = _icon(26)
+			_visible_moodlets[row.type] = icon
+			moodlet_icons.add_child(icon)
+		var duration := "без срока" if row.expiry == null else "%d мин." % (row.expiry - now)
+		icon.configure(&"moodlet", row.tone, "%s — %s\n%s" % [row.title, duration, row.description])
+	moodlet_icons.visible = not visible_types.is_empty()
+
 func _clear_home() -> void:
 	if _control != null and _selection.selected_resident != null:
 		_control.clear_household(_selection.selected_resident.id)
@@ -475,35 +701,6 @@ func _disconnect_need_signals() -> void:
 		if need.changed.is_connected(_refresh): need.changed.disconnect(_refresh)
 	_needs_connected.clear()
 	if _assignment_resident != null and _assignment_resident.activity_changed.is_connected(_refresh): _assignment_resident.activity_changed.disconnect(_refresh)
-func _refresh_known_relationships() -> void:
-	var snapshot: Array = []
-	if _assignment_resident != null and _control != null:
-		for id in _assignment_resident.relationships:
-			var other = _control.get_resident(String(id))
-			if other != null: snapshot.append([other.id, other.resident_name, _assignment_resident.get_opinion(id)])
-	if snapshot == _relationship_snapshot: return
-	relationship_rebuild_count += 1
-	_relationship_snapshot = snapshot
-	var list: VBoxContainer = get_node("%RelationshipLinks")
-	for child in list.get_children():
-		list.remove_child(child)
-		child.queue_free()
-	relationships_label.text = "Пока нет известных отношений" if snapshot.is_empty() else "Направленные отношения"
-	for entry in snapshot:
-		var button := Button.new()
-		button.text = "%s: %+d" % [entry[1], entry[2]]
-		button.clip_text = true
-		if str(entry[1]).length()>24:
-			var full_name := Label.new()
-			full_name.text = str(entry[1])
-			full_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			list.add_child(full_name)
-		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(_select_related.bind(entry[0]))
-		list.add_child(button)
-func _select_related(id: String) -> void:
-	var current = _control.get_resident(id) if _control != null else null
-	if current != null: _selection.select(current)
 func refresh_work_task() -> void:
 	if _assignment_resident == null or _control == null: return
 	var intent = _control.current_intent(_assignment_resident.id)
@@ -511,21 +708,23 @@ func refresh_work_task() -> void:
 	var job = job_provider.call(_assignment_resident.id) if job_provider.is_valid() else null
 	if job != null and job.is_active():
 		var destination = _control.get_building(job.destination_location_id)
-		var title: String = destination.display_name if destination != null else String(job.destination_location_id)
+		var title: String = destination.display_name if destination != null else "Место доставки"
 		var stage: String = _intent_text(reason)
 		if intent != null and not intent.resource_handling.is_empty(): stage = "Погрузка" if intent.resource_handling == &"loading" else "Разгрузка"
 		intent_label.text = "Рабочая задача: %s ×%d → %s\n%s" % [preload("res://scripts/resource_type.gd").display_name(job.resource_type), job.amount, title, stage]
 	else:
 		var is_work := reason.begins_with("builder_") or reason in ["haul_source","haul_destination","chop_tree","plant_tree","mine_rock","mine_clay","recipe_work","day_work"]
-		intent_label.text = "Рабочая задача: " + (_intent_text(reason) if is_work else "нет активной задачи")
-	intent_label.show()
+		intent_label.text = _intent_text(reason) if is_work else ""
+	intent_label.visible = not intent_label.text.is_empty()
 func _exit_tree() -> void:
 	if _moodlet_store != null and _moodlet_store.changed.is_connected(_refresh_moodlets): _moodlet_store.changed.disconnect(_refresh_moodlets)
 	if _equipment_view!=null and _equipment_view.changed.is_connected(_refresh_equipment):_equipment_view.changed.disconnect(_refresh_equipment)
 	_disconnect_need_signals()
 	if _assignment_resident != null:
-		for pair in [["assignments_changed",_refresh_assignments],["skill_changed",_on_skill_changed],["traits_changed",_refresh_traits],["relationship_changed",_on_relationship_changed],["trait_preferences_changed",_on_preferences_changed]]:
+		for pair in [["assignments_changed",_refresh_assignments],["skill_changed",_on_skill_changed],["traits_changed",_refresh_traits]]:
 			if _assignment_resident.is_connected(pair[0],pair[1]): _assignment_resident.disconnect(pair[0],pair[1])
+	if _links != null:
+		_links.transition_committed.disconnect(_on_link_transition)
 	if _control != null:
 		for pair in [["home_changed",_on_home_changed],["residents_changed",_on_roster_changed],["work_assignment_changed",_work_changed]]:
 			if _control.is_connected(pair[0],pair[1]): _control.disconnect(pair[0],pair[1])

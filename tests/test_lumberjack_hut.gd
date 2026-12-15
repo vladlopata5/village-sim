@@ -59,7 +59,7 @@ func run() -> void:
 	check(scene.player_control.get_workplace_workers(hut.id)==[actor.data],"Workers derived from resident relationship")
 	scene.resident_selection.select_building(hut)
 	scene.building_card_view()._refresh()
-	check("Бревно" in scene.building_card_view().resources_label.text and scene.building_card_view().get_node("%People").get_children().any(func(row): return row is HBoxContainer and row.get_child(0).text == "Марина"),"Card exposes LOG and assigned worker")
+	check("Бревно" in preload("res://tests/residents_ui_fixture.gd").widget_text(scene.building_card_view().get_node("%Buffers")) and scene.building_card_view().get_node("%People").get_children().any(func(row): return row is HBoxContainer and row.get_child(0) is Button and row.get_child(0).text == "Марина"),"Card exposes LOG and assigned worker")
 	scene.game_time.debug_skip_minutes(60)
 	check(worker.best_task().kind==&"CHOP","No loose LOG gives chopping")
 	var remote_drop = Stacks.create(scene.ground_resources,Resources.LOG,1,Coordinates.to_sim(Vector3(40,0,20)))

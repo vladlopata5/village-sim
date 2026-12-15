@@ -99,17 +99,17 @@ func card_lifecycle() -> void:
 	var panel: Node=world.game_ui.info_panel;var card: Node=world.resident_card_view();var now: int=world.game_time.total_minutes
 	first.moodlets.add_or_refresh(timed_record("well_fed",now,now+120));second.moodlets.add(timed_record("other",now))
 	world.resident_selection.select(first);panel.set_expanded(true);panel.select_tab(&"bio")
-	check(card.moodlets_label.text.contains("Вкусно поел — 120 мин.") and first.moodlets.changed.is_connected(card._refresh_moodlets),"Bio renders actual title/time and binds local store")
-	world.game_time.debug_skip_minutes(1);check(card.moodlets_label.text.contains("119 мин."),"Existing UI minute updates countdown")
-	first.moodlets.add_or_refresh(timed_record("well_fed",now+1,now+121));check(card.moodlets_label.text.contains("120 мин.") and first.moodlets.size()==1,"Singleton refresh updates visible deadline without duplicate")
+	check(_moodlet_text(card).contains("Вкусно поел — 120 мин.") and first.moodlets.changed.is_connected(card._refresh_moodlets),"Bio renders actual title/time and binds local store")
+	world.game_time.debug_skip_minutes(1);check(_moodlet_text(card).contains("119 мин."),"Existing UI minute updates countdown")
+	first.moodlets.add_or_refresh(timed_record("well_fed",now+1,now+121));check(_moodlet_text(card).contains("120 мин.") and first.moodlets.size()==1,"Singleton refresh updates visible deadline without duplicate")
 	world.resident_selection.select(second)
-	check(not first.moodlets.changed.is_connected(card._refresh_moodlets) and second.moodlets.changed.is_connected(card._refresh_moodlets) and card.moodlets_label.text.contains("без срока"),"Changing selection disconnects old store and shows indefinite state")
+	check(not first.moodlets.changed.is_connected(card._refresh_moodlets) and second.moodlets.changed.is_connected(card._refresh_moodlets) and _moodlet_text(card).contains("без срока"),"Changing selection disconnects old store and shows indefinite state")
 	panel.select_tab(&"work");check(not second.moodlets.changed.is_connected(card._refresh_moodlets),"Hidden moodlet section unsubscribes")
 	world.game_time.debug_skip_minutes(120);check(first.moodlets.size()==0,"Closed section does not prevent automatic expiration")
-	world.resident_selection.select(first);panel.select_tab(&"bio");check(card.moodlets_label.text=="Мудлеты: нет","Expired record never shown on reopen")
+	world.resident_selection.select(first);panel.select_tab(&"bio");check(_moodlet_text(card).is_empty(),"Expired record never shown on reopen")
 	var tabs: int=panel.tab_rebuild_count;first.moodlets.add(timed_record("future",now+125,now+130))
-	check(card.moodlets_label.text=="Мудлеты: нет","Future record remains hidden before activation")
-	world.game_time.debug_skip_minutes(4);check(card.moodlets_label.text.contains("5 мин.") and panel.tab_rebuild_count==tabs,"Projection handles creation boundary without rebuilding tabs")
+	check(_moodlet_text(card).is_empty(),"Future record remains hidden before activation")
+	world.game_time.debug_skip_minutes(4);check(_moodlet_text(card).contains("5 мин.") and panel.tab_rebuild_count==tabs,"Projection handles creation boundary without rebuilding tabs")
 	world.free();await process_frame
 	check(first.moodlets.get_signal_connection_list("changed").size()==1 and first.moodlets.get_signal_connection_list("changed")[0].callable.get_method()==&"_on_store_changed" and first.moodlets.modifiers_changed.get_connections().is_empty(),"Freed card leaves only the internal cache subscription")
 func hundred_residents() -> void:
@@ -142,3 +142,6 @@ func hundred_residents() -> void:
 		results.append({"scenario":scenario,"residents":100,"initial_records":0 if scenario=="empty" else 800,"ticks":200,"p50_ms":times[100],"p95_ms":times[190],"p99_ms":times[198],"max_ms":times[-1],"max_due_ms":due_times[-1] if not due_times.is_empty() else 0.0,"index_passes":stores.reduce(func(sum,store):return sum+store.index_passes,0),"expiry_entry_visits":stores.reduce(func(sum,store):return sum+store.expiry_visits,0)})
 	print("MOODLET_100 ",JSON.stringify(results))
 	world.free();await process_frame
+
+func _moodlet_text(card: Node) -> String:
+	return "\n".join(card.moodlet_icons.get_children().map(func(icon): return icon.tooltip_text))

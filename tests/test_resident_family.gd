@@ -175,14 +175,18 @@ func main_route() -> void:
 		return
 	world.resident_selection.select(a)
 	var card: Control = world.resident_card_view()
-	check(card.sex_label.text.contains("Мужской") and card.age_label.text.contains("Взрослый") and card.family_label.text.contains(b.resident_name), "Card reads sex, age and partner")
+	check(card.name_label.text.contains("♂") and card.age_label.tooltip_text == "Взрослый" and card.family_label.text.contains("В паре") and _relation_labels(card).contains(b.resident_name), "Card reads sex, age and partner")
+	check(_relation_labels(card).count(b.resident_name) == 1 and _relation_labels(card).contains("Приятели"), "Partner and friendship appear in one row")
 	var child := make_person(registry,"child",Sex.FEMALE,0)
-	check(registry.family.add_parent(a,child) and card.family_label.text.contains("Дочь: " + child.resident_name), "Visible card reacts to pedigree changes")
+	check(registry.family.add_parent(a,child) and _relation_labels(card).contains(child.resident_name + " · Дочь"), "Visible card reacts to pedigree changes")
 	set_level(registry,a,b,-1,world.game_time.total_minutes)
 	a.set_opinion(b.id,-20)
 	b.set_opinion(a.id,-20)
 	world.day_events.rng.seed = gate_seed(true)
 	var negative := contact(world,SocialResult.Context.CONVERSATION,[0,0])
-	check(negative != null and outcomes == [JOIN,BREAK] and card.family_label.text.contains("нет пары"), "A real negative contact removes partnership and updates the card")
+	check(negative != null and outcomes == [JOIN,BREAK] and card.family_label.text.contains("Нет пары"), "A real negative contact removes partnership and updates the card")
 	world.free()
 	await process_frame
+
+func _relation_labels(card: Node) -> String:
+	return "\n".join(card.get_node("%RelationshipLinks").get_children().map(func(row): return row.text))

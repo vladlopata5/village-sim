@@ -137,7 +137,7 @@ func ui() -> void:
 	world.resident_selection.select(actor.data);world.game_ui.info_panel.set_expanded(true);world.game_ui.info_panel.select_tab(&"inventory")
 	await process_frame;await process_frame
 	var card=world.game_ui.info_panel.resident_details
-	check(world.game_ui.info_panel._tabs==[&"bio",&"work",&"relations",&"inventory"] and card.equipment_label.text=="Одежда: отсутствует" and card.equipment_quality.text=="Примитивные обмотки","Inventory tab preserves existing tabs and displays empty clothing")
+	check(world.game_ui.info_panel._tabs==[&"bio",&"work",&"inventory"] and card.equipment_label.text=="Одежда: отсутствует" and card.equipment_quality.text=="Примитивные обмотки","Inventory tab preserves existing tabs and displays empty clothing")
 	actor.data.equipment.set_item(Equipment.Slot.CLOTHING,Item.new(R.WOOL_CLOTHING))
 	check(card.equipment_label.text=="Шерстяная одежда" and card.equipment_quality.text=="Простая одежда" and card.durability_bar.value==100,"Concrete title, quality and full visual durability")
 	actor.data.equipment.advance(2160)

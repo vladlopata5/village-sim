@@ -58,7 +58,7 @@ func _run() -> void:
 		scene.resident_selection.select(runtime.data)
 		check(scene.resident_selection.selected_resident == runtime.data, "Mouse selects the concrete simulation resident")
 		check(scene.resident_runtimes.filter(func(other): return other.view.selected).size() == 1 and runtime.view.selected, "Exactly one highlighted resident")
-		check(card.visible and runtime.data.resident_name in card.name_label.text and not card.intent_label.text.is_empty(), "Panel reads selected resident and action")
+		check(card.visible and runtime.data.resident_name in card.name_label.text and not card.activity_label.text.is_empty(), "Panel reads selected resident and action")
 	scene.resident_selection.clear()
 	check(scene.resident_selection.selected_resident == null and not card.visible and scene.resident_runtimes.all(func(runtime): return not runtime.view.selected), "Empty field clears data selection, panel and highlight")
 	var resident = scene.resident_runtimes[1]
@@ -71,7 +71,7 @@ func _run() -> void:
 	card.bind_control(scene.player_control)
 	for profession in [Profession.PORTER, Profession.GATHERER, Profession.NONE]:
 		card.profession_choice.item_selected.emit(card.profession_choice.get_item_index(profession))
-		check(resident.data.profession == profession and profession_text(profession) in card.profession_label.text, "Panel changes profession and reads live result")
+		check(resident.data.profession == profession and profession_text(profession) in card.summary_label.text, "Panel changes profession and reads live result")
 		check(resident.data.work_location_id.is_empty(), "Profession selection does not choose a workplace")
 	check(not scene.player_control.assign_profession("missing", Profession.PORTER), "Unknown ID cannot mutate anyone")
 	check(not scene._work_available(resident), "NONE has no professional work")

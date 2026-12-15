@@ -54,21 +54,21 @@ func run() -> void:
 	await settle()
 	check(town.resources.is_warehouse() and town.resources.shared_capacity==100 and town.resources.get_total_amount()==20,"Canonical Town Center preserves initial stock in shared capacity")
 	for category in C.values(): check(town.resources.get_category_quota(category)==Balance.TOWN_CENTER_CATEGORY_QUOTAS.get(category,0),"Approved Town Center preset, wool initially unallocated")
-	check(card.storage_rows.size()==15 and card.get_node("%StorageSummary").text=="Занято: 20 / 100\nВ пути: 0\nРаспределено: 100 / 100","All fifteen category rows and approved starter totals")
+	check(card.storage_rows.size()==15 and card.get_node("%StorageSummary").text=="Распределено: 100 / 100\nНераспределено: 0" and card._meters[&"storage"].caption.text.contains("20 / 100"),"All fifteen category rows and approved starter totals")
 	await capture("town-initial")
 	card.storage_rows[C.SIMPLE_FOOD].expand.button_pressed = true
-	check(card.storage_rows[C.SIMPLE_FOOD].contents.visible and card.storage_rows[C.SIMPLE_FOOD].contents.text == "  FOOD: 20","Expanded category shows real concrete stock")
+	check(card.storage_rows[C.SIMPLE_FOOD].contents.visible and F.widget_text(card.storage_rows[C.SIMPLE_FOOD].contents).contains("Готовая еда  20"),"Expanded category shows real concrete stock")
 	await capture("town-food-expanded")
 	var tab_rebuilds: int = panel.tab_rebuild_count
 	check(town.resources.add(R.PLANK,30),"Explicit stock for over-quota UI regression")
 	var row = card.storage_rows[C.PLANK]
 	await edit(card,C.PLANK,"10")
 	check(town.resources.get_amount(R.PLANK)==30 and town.resources.get_capacity(R.PLANK)==10 and row.amount.text=="30 /" and row.editor.text=="10","Inline edit preserves and displays over-quota stock")
-	check(card.get_node("%StorageSummary").text.contains("Распределено: 60 / 100") and panel.tab_rebuild_count==tab_rebuilds,"Quota edit updates totals without rebuilding tabs")
+	check(card.get_node("%StorageSummary").text=="Распределено: 60 / 100\nНераспределено: 40" and panel.tab_rebuild_count==tab_rebuilds,"Quota edit updates totals without rebuilding tabs")
 	await capture("town-surplus")
 	for invalid in ["-1","1.5","abc","100","99999999999999999999"]:
 		await edit(card,C.PLANK,invalid)
-		check(town.resources.get_capacity(R.PLANK)==10 and not card.get_node("%StorageError").text.is_empty(),"Invalid edit rejected with an explanation")
+		check(town.resources.get_capacity(R.PLANK)==10 and card.get_node("%StorageSummary").text.ends_with("Нераспределено: 40") and not card.get_node("%StorageError").text.is_empty(),"Invalid edit rejected with an explanation")
 		check(card.get_node("%StorageError").text.contains("Сумма") if invalid=="100" else card.get_node("%StorageError").text.contains("целое"),"Error for %s: %s" % [invalid,card.get_node("%StorageError").text])
 	await edit(card,C.PLANK,"100")
 	await capture("town-invalid")
@@ -81,10 +81,13 @@ func run() -> void:
 	town.resources.reserve_in(R.FOOD,0) # Invalid operations must not disturb the draft either.
 	card._process(0.3)
 	check(editor.text=="17" and town.resources.get_capacity(R.LOG)==10,"Resource updates preserve an unfinished draft")
-	card.storage_rows[C.LOG].apply.pressed.emit()
-	check(town.resources.get_capacity(R.LOG)==17 and card.get_node("%StorageError").text.is_empty(),"Inline apply button uses PlayerControl")
+	editor.release_focus()
+	check(town.resources.get_capacity(R.LOG)==17 and card.get_node("%StorageSummary").text.ends_with("Нераспределено: 33") and card.get_node("%StorageError").text.is_empty(),"Leaving the field applies the quota via PlayerControl")
 	await edit(card,C.LOG,"0")
 	check(card.storage_rows[C.LOG].row.visible and card.storage_rows[C.LOG].editor.text=="0","Zero quota remains visible")
+	card.get_node("%UsedOnly").button_pressed = true
+	check(not card.storage_rows[C.LOG].row.visible and card.storage_rows[C.PLANK].row.visible, "Used-only filter hides empty zero quota and retains stocks")
+	card.get_node("%UsedOnly").button_pressed = false
 	var store = F.building(world,T.STORAGE,Vector3(30,0,24))
 	for category in C.values(): check(store.resources.get_category_quota(category)==Balance.STORAGE_CATEGORY_QUOTAS.get(category,0),"Activated Storage gets approved preset; wool quota is zero")
 	check(store.resources.is_warehouse() and store.resources.get_total_amount()==0 and store.resources.shared_capacity==100,"New Storage starts empty with shared capacity")
@@ -92,6 +95,7 @@ func run() -> void:
 	check(not card.storage_rows[C.SIMPLE_FOOD].contents.visible and not card.storage_rows[C.SIMPLE_FOOD].expand.button_pressed,"Selection clears category expansion")
 	check(not town.resources.changed.is_connected(card._on_resources_changed) and not town.resources.reservations_changed.is_connected(card._on_reservations_changed) and not town.resources.quotas_changed.is_connected(card._refresh),"Changing selection disconnects all old container callbacks")
 	await edit(card,C.LOG,"5")
+	check(card.get_node("%StorageSummary").text.ends_with("Нераспределено: %d" % (store.resources.shared_capacity - store.resources.get_allocated_capacity())), "Independent warehouse immediately shows its own remaining capacity")
 	check(store.resources.get_capacity(R.LOG)==5 and town.resources.get_capacity(R.LOG)==0,"Warehouse settings are independent")
 	var refreshes: int = card.refresh_count
 	control.set_warehouse_category_quota(town.id,C.LOG,1)
@@ -100,9 +104,9 @@ func run() -> void:
 	check(store.resources.quotas_changed.get_connections().filter(func(c): return c.callable==card._refresh).size()==1,"Repeated selection does not duplicate local subscriptions")
 	var editor_before = card.storage_rows[C.SIMPLE_FOOD].editor
 	store.resources.reserve_in(R.FOOD,1)
-	check(card.get_node("%StorageSummary").text.contains("В пути: 1") and card.storage_rows[C.SIMPLE_FOOD].editor==editor_before,"Inbound-only event updates totals while retaining widgets")
+	check(card._meters[&"storage"].caption.text.contains("В пути: 1") and card.storage_rows[C.SIMPLE_FOOD].editor==editor_before,"Inbound-only event updates totals while retaining widgets")
 	store.resources.release_in(R.FOOD,1)
-	check(card.get_node("%StorageSummary").text.contains("В пути: 0"),"Inbound release immediately refreshes totals")
+	check(card._meters[&"storage"].caption.text.contains("В пути: 0"),"Inbound release immediately refreshes totals")
 	var saw = F.building(world,T.SAWMILL,Vector3(-15,0,-14))
 	check(not saw.resources.is_warehouse() and saw.resources.get_capacity(R.LOG)==12 and saw.resources.get_capacity(R.PLANK)==12,"Production buffers remain independent and unchanged")
 	check(not control.set_warehouse_category_quota(saw.id,C.LOG,1).ok and not control.set_warehouse_category_quota(&"missing",C.LOG,1).ok,"Management API rejects production and absent targets")

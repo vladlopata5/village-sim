@@ -46,9 +46,9 @@ func _run() -> void:
 	var clock = scene.get_node("GameTime")
 	check(data.hunger == 20 and data.fatigue >= 0 and data.fatigue <= 100 and data.mood == MoodSetup.expected(data), "Stepan starts with explicit test values")
 	selection.select(data)
-	check(card.hunger_label.text == "Голод: 20 — Сыт", "Initial hunger display")
-	check(card.fatigue_label.text == "Усталость: 35 — Немного устал", "Initial fatigue display")
-	check(card.mood_label.text == "Настроение: 50/100 — Хорошее", "Initial mood display: " + card.mood_label.text)
+	check(card._need_icons[0].tooltip_text == "Голод: Сыт", "Initial hunger display")
+	check(card._need_icons[1].tooltip_text == "Усталость: Немного устал", "Initial fatigue display")
+	check(card.get_node("%Mood").tooltip_text == "Настроение: Обычное", "Initial mood display: " + card.get_node("%Mood").tooltip_text)
 	clock.set_process(false)
 	for speed in [1, 2, 4]:
 		clock.set_speed(speed)
@@ -63,20 +63,19 @@ func _run() -> void:
 	paused = true
 	await process_frame
 	await process_frame
-	check(card.hunger_label.text == "Голод: 75 — Очень голоден", "Card reads updated hunger on pause")
-	check(card.fatigue_label.text == "Усталость: 50 — Устал", "Card reads updated fatigue on pause")
-	check(card.mood_label.text == "Настроение: 0/100 — Очень плохое", "Card reads updated mood on pause: " + card.mood_label.text)
-	card.show_state_numbers = false
+	check(card._need_icons[0].tooltip_text == "Голод: Очень голоден", "Card reads updated hunger on pause")
+	check(card._need_icons[1].tooltip_text == "Усталость: Устал", "Card reads updated fatigue on pause")
+	check(card.get_node("%Mood").tooltip_text == "Настроение: Очень плохое", "Card reads updated mood on pause: " + card.get_node("%Mood").tooltip_text)
 	card._process(0.25)
 	await process_frame
 	await process_frame
-	check(card.hunger_label.text == "Голод: Очень голоден", "Numbers can be hidden without changing data")
-	check(card.fatigue_label.text == "Усталость: Устал" and card.mood_label.text == "Настроение: Очень плохое", "Description-only display")
+	check(card._need_bars[0].value == 25 and card._need_bars[1].value == 50, "Bars show satisfaction as inverse deficit")
+	check(card._need_icons[1].tooltip_text == "Усталость: Устал" and card.get_node("%Mood").tooltip_text == "Настроение: Очень плохое", "Description-only display")
 	check(data.hunger == 75 and data.fatigue == 50 and data.mood == 0, "UI only reads state data")
 	selection.select(independent)
 	await process_frame
 	await process_frame
-	check(card.hunger_label.text == "Голод: Немного голоден", "Switching resident reads its own states")
+	check(card._need_icons[0].tooltip_text == "Голод: Немного голоден", "Switching resident reads its own states")
 	selection.select(data)
 	await process_frame
 	await process_frame

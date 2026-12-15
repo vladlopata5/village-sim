@@ -72,7 +72,7 @@ func placements() -> void:
 	var before: int=world.buildings.size()
 	var chronicle_before: Array=world.chronicle.entries()
 	var built=world._confirm_building_placement()
-	check(built!=null and world.buildings.size()==before+1 and sink.texts==["Староста; Размещено строительство; Дом."],"Real player confirmation creates one site and immediately one elder message")
+	check(built!=null and world.buildings.size()==before+1 and sink.texts==["Староста; Размещено строительство; %s." % built.display_name],"Real player confirmation creates one site and immediately one elder message")
 	check(world.placement.is_active(),"Repeated placement tool remains active as before")
 	check(world._confirm_building_placement()==null and sink.texts.size()==1,"Occupied placement fails without a second message")
 	world._sync_catalogue();world.building_ghost.refresh()

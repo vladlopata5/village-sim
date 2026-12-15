@@ -188,9 +188,12 @@ func actual_ui() -> void:
 	for type in N.values(): person.get_need(type).value = 91
 	await process_frame
 	var card: Control = world.resident_card_view()
-	check(person.mood == 10 and card.mood_label.text.contains("10/100"), "Real card shows derived mood")
-	for name in ["Голодная","Измотанная","Одинокая","Скучающая"]: check(card.moodlets_label.text.contains(name), "Real feminine state label: " + name)
+	check(person.mood == 10 and card.get_node("%Mood").tooltip_text == "Настроение: Очень плохое", "Real card shows derived mood")
+	for name in ["Голодная","Измотанная","Одинокая","Скучающая"]: check(_moodlet_text(card).contains(name), "Real feminine state label: " + name)
 	person.sex = Trait.Sex.Type.MALE
-	check(card.moodlets_label.text.contains("Голодный") and not card.moodlets_label.text.contains("Голодная"), "Gender switch updates cached display titles")
+	check(_moodlet_text(card).contains("Голодный") and not _moodlet_text(card).contains("Голодная"), "Gender switch updates cached display titles")
 	check(world.chronicle.size() == history_before, "Need states have no UI-created narrative output")
 	world.free(); await process_frame
+
+func _moodlet_text(card: Node) -> String:
+	return "\n".join(card.moodlet_icons.get_children().map(func(icon): return icon.tooltip_text))

@@ -22,6 +22,8 @@ var visitors: Node
 var generated_map: Map
 var foundation: Foundation
 var _initial_pause := false
+const BuildingNameGenerator = preload("res://scripts/building_name_generator.gd")
+var building_names: BuildingNameGenerator
 var _map_seed_is_explicit := false
 var navigation = preload("res://scripts/navigation_grid.gd").new()
 var navigation_debug = preload("res://scripts/world_3d/navigation_grid_debug.gd").new()
@@ -88,6 +90,7 @@ func _ready() -> void:
 		if not _prepare_procedural_map():
 			_show_map_error()
 			return
+	building_names = BuildingNameGenerator.new(MapGenerator.stage_seed(map_seed, 0, "building_names"))
 	var stacks_enabled: bool=ground_resources.enable_stack_mode(build_grid.bounds)
 	assert(stacks_enabled,"A new canonical world starts with an empty stack registry")
 	decision_dispatcher = preload("res://scripts/ai_decision_dispatcher.gd").new()
@@ -120,7 +123,6 @@ func _ready() -> void:
 	game_ui.register_pointer_control(area_confirm)
 	_setup_area_edit_controls()
 	resident_card_view().work_area_requested.connect(_choose_resident_area)
-	resident_card_view().existing_area_requested.connect(_choose_existing_resident_area)
 	player_control.work_assignment_changed.connect(_work_assignment_updated)
 	player_control.building_work_area_changed.connect(_building_work_area_updated)
 	work_areas.changed.connect(_work_areas_updated)
@@ -151,6 +153,10 @@ func _ready() -> void:
 	game_ui.info_panel.area_details.assign_building_requested.connect(_choose_area_building)
 	game_ui.info_panel.area_details.assign_resident_requested.connect(_choose_area_resident)
 	settlement_panel.context_requested.connect(_context_resident_selected)
+	settlement_panel.building_requested.connect(_view_registered_building)
+	settlement_panel.area_requested.connect(_view_work_area)
+	settlement_panel.profession_requested.connect(_open_roster_resident_menu.bind(true))
+	settlement_panel.workplace_menu_requested.connect(_open_roster_resident_menu.bind(false))
 	buildings_window.context_requested.connect(_context_building_selected)
 	for window in [work_areas_window,buildings_window,settlement_panel]: window.visibility_changed.connect(_validate_area_assignment)
 	resident_selection.selection_changed.connect(_validate_area_assignment)
@@ -181,6 +187,9 @@ func _ready() -> void:
 	buildings_window.resident_assignment_requested.connect(assignment_dialog.open_for_building.bind(buildings_window))
 	assignment_dialog.focus_requested.connect(_focus_assignment_target)
 	resident_card_view().workplace_requested.connect(_choose_resident_workplace)
+	resident_card_view().home_focus_requested.connect(_focus_work_area)
+	resident_card_view().work_building_requested.connect(_view_registered_building)
+	resident_card_view().work_area_view_requested.connect(_view_work_area)
 	settlement_panel.visibility_changed.connect(func():
 		if not settlement_panel.visible: assignment_dialog.close())
 	building_card_view().settlement_management_requested.connect(_open_residents)
@@ -353,9 +362,25 @@ func get_animal_executor(id: StringName) -> Node3D:
 	for body in animal_executors:
 		if is_instance_valid(body) and body.data.id==id: return body
 	return null
+func _open_roster_resident_menu(id: String, profession: bool) -> void:
+	var person = player_control.get_resident(id)
+	if person == null: return
+	resident_selection.select(person)
+	var panel: Control = game_ui.info_panel
+	panel.set_expanded(true)
+	panel.select_tab(&"work")
+	await get_tree().process_frame
+	if resident_selection.selected_resident != person or not panel.expanded or panel.active_tab != &"work": return
+	var card = resident_card_view()
+	if profession:
+		card.profession_choice.show_popup()
+	else:
+		card.workplace_menu.show_popup()
+
 func _open_household_residents(household_id: StringName) -> void:
 	game_ui.info_panel.set_expanded(true)
-	game_ui.info_panel.select_tab(household_id)
+	game_ui.info_panel.select_tab(&"info")
+	building_card_view().show_household(household_id)
 	_open_residents()
 	assignment_dialog.begin_household_selection(household_id,settlement_panel)
 func _open_residents(role: int=-1) -> void:
@@ -547,7 +572,7 @@ func _confirm_building_placement() -> BuildingInstance:
 	_sync_catalogue()
 	if building!=null:
 		# Only this player confirmation path reports placement, after its normal commit/UI work.
-		var receipt = preload("res://scripts/confirmed_game_result.gd").new(self,"building.placed",String(building.id),game_time.total_minutes,[],{"building_id":String(building.id),"building_type":building.type})
+		var receipt = preload("res://scripts/confirmed_game_result.gd").new(self,"building.placed",String(building.id),game_time.total_minutes,[],{"building_id":String(building.id),"building_type":building.type,"building_name":building.display_name})
 		if is_instance_valid(chat_controller): chat_controller.publish_result(receipt)
 	return building
 func _process(_delta: float) -> void:
@@ -1103,6 +1128,7 @@ func _create_starting_buildings() -> void:
 	warehouse_data.resources.configure_warehouse(Balance.WAREHOUSE_SHARED_CAPACITY, Balance.TOWN_CENTER_CATEGORY_QUOTAS)
 	warehouse_data.resources.add(ResourceType.Type.FOOD,Balance.TOWN_CENTER_STARTING_FOOD)
 	buildings.append(warehouse_data)
+	_assign_building_name(warehouse_data)
 	var view = _create_building_presentation(warehouse_data)
 	_register_building_location(warehouse_data,view)
 	warehouse_data.construction_changed.connect(_activate_completed_building.bind(warehouse_data))
@@ -1135,11 +1161,6 @@ func _choose_resident_area(id: String) -> void:
 	var resident = player_control.get_resident(id)
 	if resident==null or resident_selection.selected_resident!=resident or not player_control.can_assign_work_area(id): return
 	game_ui.open_window(&"areas")
-func _choose_existing_resident_area(id: String, area_id: StringName) -> void:
-	var resident = player_control.get_resident(id)
-	if resident==null or resident_selection.selected_resident!=resident or not player_control.can_assign_work_area(id) or work_areas.get_area(area_id)==null: return
-	game_ui.open_window(&"areas")
-	_context_area_selected(area_id)
 func _choose_area_resident(id: StringName) -> void:
 	var area = work_areas.get_area(id)
 	if area==null or resident_selection.selected_work_area!=area: return
@@ -1175,7 +1196,7 @@ func _offer_resident_area(resident: RefCounted, area: RefCounted) -> void:
 	_resident_area_offer={"resident":resident,"area":area,"area_revision":area.revision,"revision":resident.work_assignment_revision,"building":building}
 	var text := "Назначить область «%s» жителю «%s»?" % [area.display_name,resident.resident_name]
 	if building!=null:
-		text+="\nЭто снимет рабочее назначение здания «%s». " % building.display_name
+		text+="\nЭто снимет рабочее назначение здания %s. " % building.display_name
 		text+=("Профессия сохраняется. Несовместимая добыча глины будет отменена." if resident.profession==Profession.Type.CLAY_DIGGER else "Профессия и принятая работа сохраняются.")
 	area_departure_dialog.open(text)
 	area_departure_dialog.confirm_button.text="Назначить область жителю"
@@ -1243,7 +1264,7 @@ func _context_resident_selected(id: String) -> void:
 func _offer_building_area(building: RefCounted, area: RefCounted) -> void:
 	if area_departure_dialog.visible or area==null or not preload("res://scripts/building_work_area.gd").supports(building): return
 	_building_area_offer={"building":building,"area":area,"area_revision":area.revision,"previous":building.work_area_override_id}
-	area_departure_dialog.open("Назначить область «%s» зданию «%s»?" % [area.display_name,building.display_name])
+	area_departure_dialog.open("Назначить область «%s» зданию %s?" % [area.display_name,building.display_name])
 	area_departure_dialog.confirm_button.text="Назначить область зданию"
 	var target: RefCounted = building if _area_assignment_kind==AreaAssignment.AREA_BUILDING else area
 	var caption := "Открыть карточку здания" if target==building else "Открыть карточку области"
@@ -1272,7 +1293,12 @@ func _inspect_area_target(target: RefCounted, focus: bool = false) -> void:
 		if work_areas.get_area(target.id)==target: _focus_work_area(target.center)
 		else: _focus_assignment_target(target)
 
+func _assign_building_name(building: BuildingInstance) -> void:
+	if building.proper_name.is_empty():
+		building.set_proper_name(building_names.generate(building.type, buildings))
+
 func _show_building(building: BuildingInstance) -> void:
+	_assign_building_name(building)
 	super._show_building(building)
 	# Sites enter the shared registry before workplace activation; expose the same object.
 	if is_instance_valid(buildings_window): buildings_window.observe(building)

@@ -23,7 +23,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(selection.selected_building==building and card.visible,"Real perspective ray selects original building")
-	check(card.name_label.text==building.display_name,"Common header name")
+	check(card.name_label.tooltip_text==building.display_name,"Common header name")
 	world.game_ui.info_panel.set_expanded(true)
 	world.game_ui.info_panel.select_tab(&"storage")
 	check(card.storage_rows[C.PLANK].amount.text=="%d /" % building.resources.get_amount(R.PLANK) and card.storage_rows[C.PLANK].editor.text==str(building.resources.get_capacity(R.PLANK)),"Real stock and per-resource quota")
@@ -44,7 +44,7 @@ func run() -> void:
 	check(card.construction_section.visible and card.available_tabs()==[&"info"],"Construction has only applicable tab")
 	preload("res://tests/construction_recipe_expectations.gd").complete(site,false)
 	check(site.complete_construction(),"One-way real construction lifecycle")
-	check(not card.construction_section.visible and &"production" in card.available_tabs(),"Same selected object updates tabs on BUILT")
+	check(selection.selected_building == site and not card.construction_section.visible and card.production_section.visible and card.available_tabs() == [&"info"], "Same selected object shows physical gathering in Info on BUILT")
 	site.production_progress=17
 	card._process(0.25)
 	check(card.production_label.text.contains("сбор 10 мин") and card.production_label.text.contains("разгрузка 10 мин") and not card.production_label.text.contains("17 / 30"),"Gatherer card describes physical collection instead of removed virtual progress")

@@ -73,7 +73,7 @@ func run() -> void:
 	check(dialog.execute(P.SAWYER) and a.profession==P.SAWYER and a.work_location_id==saw.id,"Explicit real PlayerControl assignment")
 	check(not dialog.visible and window.visible and world.resident_selection.selected_building==saw,"Success closes only dialog, keeps window/building")
 	window._flush()
-	check(window.rows[a.id].get_text(1)=="Пильщик" and pc.get_production_workers(saw.id)==[a],"Actual row and personnel count updated")
+	check(window.rows[a.id].get_text(window.Column.PROFESSION)=="Пильщик" and pc.get_production_workers(saw.id)==[a],"Actual row and personnel count updated")
 	dialog.open_for(a.id)
 	check(dialog.buttons[P.SAWYER].disabled and dialog.reasons[P.SAWYER].visible and dialog.reasons[P.SAWYER].text.contains("уже"),"Already assigned disabled with visible reason")
 	dialog.close()
@@ -101,11 +101,11 @@ func run() -> void:
 	dialog.open_for(b.id)
 	check(dialog.buttons.has(&"home") and dialog.buttons.has(&"clear_home") and not dialog.buttons.has(P.PORTER),"House housing actions, no fictional Porter")
 	check(dialog.execute(&"home") and b.household_id==HH.id_for(house.id),"Housing through existing assign_home")
-	check(world.building_card_view().housing_count.text=="Жильцы: 1 / 4","Home signal updates Blue housing counter without a different general snapshot")
+	check(world.building_card_view().housing_count.text.begins_with("Жильцы: 1 / 4"),"Home signal updates Blue housing counter without a different general snapshot")
 	dialog.open_for(b.id)
 	check(dialog.buttons[&"home"].disabled and not dialog.buttons[&"clear_home"].disabled,"Already housed state and existing clear_home action")
 	check(dialog.execute(&"clear_home") and b.household_id==&"","Existing clear_home executes")
-	check(world.building_card_view().housing_count.text=="Жильцы: 0 / 4","Clear home updates Blue count immediately")
+	check(world.building_card_view().housing_count.text.begins_with("Жильцы: 0 / 4"),"Clear home updates Blue count immediately")
 	pc.assign_home(b.id,house2.id)
 	# Normal registered residents fill all four beds, without changing house capacity.
 	var extras:=[]

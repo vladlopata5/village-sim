@@ -108,7 +108,7 @@ func run() -> void:
 	check(actor.schedule._fallback_id.is_empty() and actor.intents.current_intent.target_position==world.world_locations.get_position(home.id),"Normal HOME has priority over fallback housing")
 	world.resident_selection.select_building(center)
 	var card = world.building_card_view()
-	check(card.management_button.visible and card.resources_label.text.contains("50"),"Town Center card exposes stock and management")
+	check(card.management_button.visible and card.storage_rows[preload("res://scripts/resource_category.gd").Type.PLANK].editor.text == "50","Town Center card exposes stock and management")
 	card.management_button.pressed.emit()
 	check(world.settlement_panel.visible and world.settlement_panel.rows.size()==4,"Settlement panel lists current residents")
 	world.settlement_panel.activate_row(world.residents[1].id)

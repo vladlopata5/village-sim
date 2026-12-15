@@ -127,7 +127,7 @@ func run() -> void:
 	world.resident_selection.select_building(saw)
 	var card = world.building_card_view()
 	card._refresh()
-	check("Бревно" in card.resources_label.text and "Доски" in card.resources_label.text and card.get_node("%People").get_children().any(func(row): return row is HBoxContainer and row.get_child(0).text == "Анна") and (preload("res://scripts/work_progress.gd").display_minutes(resumed_work)+" / 30") in card.recipe_views[&"sawmill_plank"].batches.text,"Existing card shows storage, Sawyer and progress")
+	check("Бревно" in preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")) and "Доски" in preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")) and card.get_node("%People").get_children().any(func(row): return row is HBoxContainer and row.get_child(0) is Button and row.get_child(0).text == "Анна") and (preload("res://scripts/work_progress.gd").display_minutes(resumed_work)+" / 30") in card.recipe_views[&"sawmill_plank"].batches.text,"Existing card shows storage, Sawyer and progress")
 	world.free()
 
 	# Real event-driven normal AI, no forced WORK and no retry polling.

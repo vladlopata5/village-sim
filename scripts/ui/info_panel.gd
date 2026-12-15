@@ -2,7 +2,7 @@ extends PanelContainer
 ## Owns only presentation state. Selection and simulation objects remain external.
 signal preview_close_requested
 signal presentation_changed # Read-only map overlays; never an action request.
-const TITLES = {&"bio":"Био",&"work":"Работа",&"relations":"Отношения",&"inventory":"Инвентарь",&"info":"Инфо",&"production":"Производство",&"storage":"Склад"}
+const TITLES = {&"bio":"Био",&"work":"Работа",&"inventory":"Инвентарь",&"info":"Инфо",&"production":"Производство",&"storage":"Склад"}
 var tab_rebuild_count := 0
 var selection: Node
 var clock: Node
@@ -21,7 +21,10 @@ func _ready() -> void:
 	$Column/Tabs.add_theme_constant_override("separation",2)
 	$Column/Header/Expand.pressed.connect(func(): set_expanded(not expanded))
 	$Column/Header/Close.pressed.connect(_close)
+	building_details.get_node("%Expand").pressed.connect(func(): set_expanded(not expanded))
+	building_details.close_button.pressed.connect(_close)
 	building_details.presentation_changed.connect(_sync_tabs)
+	building_details.minimum_size_changed.connect(_layout_compact_building.call_deferred)
 	_layout()
 func setup(time: Node, selected: Node, player: RefCounted, job_provider: Callable, visitors_provider: Callable, natural_progress: Callable = Callable()) -> void:
 	clock = time
@@ -50,37 +53,43 @@ func _sync_tabs() -> void:
 	if selection == null: return
 	var tabs: Array[StringName] = []
 	if selection.selected_resident != null:
-		if not selection.selected_resident.is_visitor: tabs.assign([&"bio",&"work",&"relations",&"inventory"])
+		if not selection.selected_resident.is_visitor: tabs.assign([&"bio",&"work",&"inventory"])
 	elif selection.selected_building != null: tabs = building_details.available_tabs()
 	elif selection.selected_work_area != null: tabs.assign([&"info"])
 	if active_tab not in tabs: active_tab = tabs[0] if not tabs.is_empty() else &""
 	if tabs != _tabs:
 		tab_rebuild_count += 1
 		_tabs = tabs
-		for child in $Column/Tabs.get_children():
-			$Column/Tabs.remove_child(child)
-			child.queue_free()
-		for id in _tabs:
+		var container := _tabs_container()
+		for holder in [$Column/Tabs, resident_details.get_node("%ResidentTabs"), building_details.get_node("%BuildingTabs")]:
+			for child in holder.get_children():
+				holder.remove_child(child)
+				child.queue_free()
+		for id in (_tabs if selection.selected_building == null or _tabs.size() > 1 else []):
 			var button := Button.new()
-			button.text = TITLES.get(id,building_details.tab_title(id))
+			button.text = TITLES[id]
 			button.add_theme_font_size_override("font_size",14)
 			button.toggle_mode = true
 			button.focus_mode = Control.FOCUS_NONE
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.pressed.connect(select_tab.bind(id))
 			button.set_meta("tab_id",id)
-			$Column/Tabs.add_child(button)
+			container.add_child(button)
 			if _tabs.size()>3:
 				for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 					var style: StyleBox=button.get_theme_stylebox(state).duplicate()
 					style.content_margin_left=3;style.content_margin_right=3
 					button.add_theme_stylebox_override(state,style)
 		var width := 0.0
-		for button in $Column/Tabs.get_children(): width = maxf(width,button.get_minimum_size().x)
-		# Four resident tabs fit their natural widths; do not multiply the longest title.
+		for button in container.get_children(): width = maxf(width,button.get_minimum_size().x)
 		if _tabs.size()<4:
-			for button in $Column/Tabs.get_children(): button.custom_minimum_size.x = width
+			for button in container.get_children(): button.custom_minimum_size.x = width
 	_apply()
+func _tabs_container() -> HBoxContainer:
+	if selection != null and selection.selected_resident != null: return resident_details.get_node("%ResidentTabs")
+	if selection != null and selection.selected_building != null: return building_details.get_node("%BuildingTabs")
+	return $Column/Tabs
+
 func select_tab(id: StringName) -> void:
 	if id not in _tabs: return
 	active_tab = id
@@ -100,18 +109,28 @@ func _apply() -> void:
 	area_details.visible = area
 	$Column/Body/PreviewScroll.visible = is_preview
 	day_summary.visible = not resident and not building and not area and not is_preview
-	$Column/Header.visible = not day_summary.visible
-	$Column/Tabs.visible = expanded and not _tabs.is_empty()
+	$Column/Header.visible = not day_summary.visible and not building
+	$Column/Tabs.visible = not resident and not building and expanded and not _tabs.is_empty()
 	$Column/Header/Expand.text = "▼" if expanded else "▲"
-	for button in $Column/Tabs.get_children(): button.set_pressed_no_signal(button.get_meta("tab_id")==active_tab)
+	building_details.get_node("%Expand").text = $Column/Header/Expand.text
+	for button in _tabs_container().get_children(): button.set_pressed_no_signal(button.get_meta("tab_id")==active_tab)
 	resident_details.apply_presentation(expanded,active_tab)
 	building_details.apply_presentation(expanded,active_tab)
 	preview.apply_presentation(expanded)
 	area_details.apply_presentation(expanded)
 	_layout()
 	presentation_changed.emit()
+func _layout_compact_building() -> void:
+	if not expanded and selection != null and selection.selected_building != null:
+		_layout()
+
 func _layout() -> void:
 	var height := 52.0 if day_summary.visible else (568.0 if expanded else 208.0)
+	if selection != null and selection.selected_resident != null:
+		height = (252.0 if expanded else 146.0) if selection.selected_resident.is_visitor else (568.0 if expanded else 145.0)
+	elif not expanded and selection != null and selection.selected_building != null:
+		var minimum := building_details.get_combined_minimum_size().y + get_theme_stylebox("panel").get_minimum_size().y
+		height = minf(568.0, minimum + 2.0)
 	reset_size()
 	offset_left = -320.0
 	offset_right = 0.0

@@ -23,12 +23,12 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(selection.selected_resident==actor.data and card.visible,"Real perspective ray selects original resident")
-	check(card.name_label.text=="Имя: Степан" and card.age_label.text.begins_with("Возраст: 30 г."),"Resident name/age")
-	check(card.profession_label.text=="Профессия: Носильщик","Profession")
+	check(card.name_label.text.begins_with("Степан  ♂") and card.age_label.text=="Возраст: 30 лет","Resident name/age")
+	check(card.summary_label.text=="Носильщик","Profession")
 	actor.data.resident_name="Проверка"
 	world.game_time.total_minutes += preload("res://scripts/season.gd").DAYS_PER_YEAR * 1440
 	card._process(0.25)
-	check(card.name_label.text=="Имя: Проверка" and card.age_label.text.begins_with("Возраст: 31 г."),"Visible polling reads live fields")
+	check(card.name_label.text.begins_with("Проверка  ♂") and card.age_label.text=="Возраст: 31 год","Visible polling reads live fields")
 	Fixture.click(self,card.name_label.get_global_rect().get_center())
 	await physics_frame
 	await physics_frame

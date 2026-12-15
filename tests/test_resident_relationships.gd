@@ -73,28 +73,27 @@ func _run() -> void:
 	var card = scene.resident_card_view()
 	card.set_process(false)
 	scene.resident_selection.select(actor.data)
-	check(card.relationships_label.text=="Пока нет известных отношений", "Canonical sparse empty state")
-	check(not card.relationships_label.text.contains(actor.data.resident_name + ":"), "Selected resident excluded")
+	check(card.get_node("%RelationshipLinks").get_child_count() == 0, "Canonical sparse empty state")
+	check(not relationship_text(card).contains(actor.data.resident_name), "Selected resident excluded")
 	for other in scene.residents:
 		if other != actor.data: check(not actor.data.relationships.has(StringName(other.id)), "Unknown neutral links are not generated")
 	actor.data.set_opinion(StringName(target.data.id), 25)
 	target.data.set_opinion(StringName(actor.data.id), -10)
-	check(relationship_text(card).contains("Степан: +25"), "Card shows selected to other, not reverse")
+	check(relationship_text(card).is_empty(), "Directed opinions at a neutral link stay hidden")
+	var links = scene.player_control.social_links
 	paused = true
-	actor.data.change_opinion(StringName(target.data.id), -15)
-	check(relationship_text(card).contains("Степан: +10"), "Signal refreshes immediately on pause")
-	paused = false
-	card.relationships_label.text = "event marker"
+	check(links.commit_transition(links.prepare_transition(actor.data, target.data, 1, 420), 420), "Link can change while paused")
+	check(relationship_text(card) == "Степан · Приятели", "Link transition refreshes immediately on pause")
+	var before: int = card.relationship_rebuild_count
+	actor.data.set_opinion(StringName(target.data.id), 11)
 	card._refresh()
 	card._process(1)
-	check(card.relationships_label.text == "event marker", "Ordinary frame refresh does not poll relationships")
+	check(card.relationship_rebuild_count == before and relationship_text(card) == "Степан · Приятели", "Opinion-only updates leave the shared presentation stable")
+	paused = false
 	scene.resident_selection.select(target.data)
-	check(relationship_text(card).contains("Анна: -10"), "Reverse selection shows reverse opinion")
-	var shown: String = card.relationships_label.text
-	actor.data.change_opinion(StringName(target.data.id), 1)
-	check(card.relationships_label.text == shown, "Old resident relationship signal disconnected")
-	target.data.change_opinion(StringName(actor.data.id), 10)
-	check(relationship_text(card).contains("Анна: +0"), "Directed zero uses canonical numeric format")
+	check(relationship_text(card) == "Анна · Приятели", "Reverse selection shows the same qualitative link")
+	check(links.commit_transition(links.prepare_transition(target.data, actor.data, 0, 421), 421), "Link can return to neutral")
+	check(relationship_text(card).is_empty(), "Neutral link disappears")
 	OpinionSetup.seed(target.data, &"unknown_person", -15)
 	check(not relationship_text(card).contains("unknown_person"), "Records for absent target not shown in current roster")
 	var newcomer = Data.new("newcomer", "Иван", 24)
@@ -153,7 +152,7 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 func relationship_text(card: Node) -> String:
-	var lines=PackedStringArray([card.relationships_label.text])
+	var lines := PackedStringArray()
 	for row in card.get_node("%RelationshipLinks").get_children():
 		if row is Button: lines.append(row.text)
 	return "\n".join(lines)

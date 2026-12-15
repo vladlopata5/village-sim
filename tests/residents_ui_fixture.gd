@@ -40,6 +40,27 @@ static func click_at(tree: SceneTree, point: Vector2, button: MouseButton=MOUSE_
 		var event:=InputEventMouseButton.new()
 		event.position=point;event.pressed=down;event.button_index=button
 		tree.root.push_input(event,true)
+static func choose_work_action(tree: SceneTree, card: Control, action: int) -> bool:
+	var button: MenuButton = card.workplace_menu
+	click(tree, button)
+	await tree.process_frame
+	await tree.process_frame
+	var menu := button.get_popup()
+	var index := menu.get_item_index(action)
+	if not menu.visible or index < 0 or menu.is_item_disabled(index):
+		menu.hide()
+		return false
+	var font := menu.get_theme_font("font")
+	var row_height := font.get_height(menu.get_theme_font_size("font_size")) + menu.get_theme_constant("v_separation")
+	var offset := Vector2(menu.size.x * 0.5, menu.get_theme_stylebox("panel").get_content_margin(SIDE_TOP) + row_height * (index + 0.5))
+	await tree.create_timer(0.25, true).timeout
+	click_at(tree, Vector2(menu.position) + offset)
+	await tree.process_frame
+	if menu.visible:
+		menu.hide()
+		return false
+	return true
+
 static func key(tree: SceneTree, code: Key) -> void:
 	for down in [true,false]:
 		var event:=InputEventKey.new()
@@ -56,3 +77,9 @@ static func walk(world: Node, actor: Node) -> void:
 		world.game_time.total_minutes=420
 		preload("res://tests/handling_test_step.gd").move_3d(actor,0.05)
 		if not actor.view.movement.is_moving(): break
+
+static func widget_text(node: Node) -> String:
+	var lines := PackedStringArray()
+	if node is Label or node is Button: lines.append(node.text)
+	for child in node.get_children(): lines.append(widget_text(child))
+	return "\n".join(lines)

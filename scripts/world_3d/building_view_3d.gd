@@ -110,6 +110,7 @@ func setup(data: RefCounted) -> void:
 	rebuild_marker_index()
 	_create_layout_visuals()
 	data.construction_changed.connect(_refresh)
+	data.display_name_changed.connect(_refresh_caption)
 	_refresh()
 func _refresh() -> void:
 	var colors := [Color("bd976b"), Color("829ba7"), Color("9aaa70"), Color("c2aa91"),Color("88735d"),Color("a28559"),Color("547ea8"),Color("89918b"),Color("b5a677"),Color("9186b0"),Color("bb8393"),Color("b69e69"),Color("d4c6a3"),Color("c59a79"),Color("b58259"),Color("c16e4c"),Color("8d969e"),Color("a99270"),Color("796248"),Color("bc9f74"),Color("a4815a")]
@@ -148,7 +149,10 @@ func _refresh() -> void:
 	if level_visual!=null:level_visual.visible=not staged
 	for marker in _marker_groups.get(preload("res://scripts/world_3d/building_slot_3d.gd"),[]):marker.visible=marker.minimum_level<=building_data.level
 	set_inside_count(inside_count)
-	caption.text = building_data.display_name + (" II" if building_data.level==2 else "") + (" — улучшение II" if building_data.is_upgrading() else "" if building_data.is_built() else " — " + building_data.work_status().to_lower())
+	_refresh_caption()
+
+func _refresh_caption() -> void:
+	caption.text = building_data.display_name + (" — улучшение II" if building_data.is_upgrading() else "" if building_data.is_built() else " — " + building_data.work_status().to_lower())
 func set_selected(value: bool) -> void:
 	_selected = value
 	indicator.visible = _selected or _workplace_highlighted

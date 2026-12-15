@@ -156,7 +156,7 @@ func run() -> void:
 	var collect = world.logistics.get_job(miner.data.id)
 	world.resident_selection.select_building(quarry)
 	world.building_card_view()._refresh()
-	check("Камень" in world.building_card_view().resources_label.text,"Real BuildingCard describes actual stone resource")
+	check("Камень" in preload("res://tests/residents_ui_fixture.gd").widget_text(world.building_card_view().get_node("%Buffers")),"Real BuildingCard describes actual stone resource")
 	check(collect!=null and collect.admission==Job.Admission.INTERNAL and quarry.resources.get_reserved_in(R.STONE)==1,"Owned inbound created only at COLLECT")
 	walk(miner)
 	world.game_time.debug_skip_minutes(10)

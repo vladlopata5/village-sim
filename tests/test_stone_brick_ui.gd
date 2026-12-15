@@ -18,7 +18,7 @@ func run() -> void:
 	world.resident_selection.select_building(shop);world.game_ui.info_panel.set_expanded(true);world.game_ui.info_panel.select_tab(&"info")
 	var card=world.building_card_view()
 	check(card.staffing_buttons.has(P.STONEMASON) and card.staffing_buttons.has(P.PORTER) and not card.upgrade_section.visible,"Shared card shows one mason, one porter, no unsupported upgrade")
-	check(card.resources_label.text.contains("Камень: 0 / 10") and card.resources_label.text.contains("Каменный кирпич: 0 / 10") and card.consumable_rows.is_empty(),"Input/output stock labels without fuel/water rows")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Камень  0 / 10") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Каменный кирпич  0 / 10") and card.consumable_rows.is_empty(),"Input/output stock labels without fuel/water rows")
 	var worker=world.resident_runtimes[0]
 	check(world.player_control.assign_workplace(worker.data.id,shop.id) and worker.data.profession==P.STONEMASON,"Shared staffing command assigns new profession")
 	world.resident_selection.select(worker.data)
@@ -27,13 +27,15 @@ func run() -> void:
 	check(index>=0 and resident_card.profession_choice.get_item_text(index)=="Каменотёс","Existing profession selector exposes new role")
 	world.resident_selection.select_building(shop);world.game_ui.info_panel.select_tab(&"production");await process_frame
 	var view=card.recipe_views[&"cut_stone_brick"]
-	check(view.title.text=="Каменный кирпич" and view.composition.text.contains("Камень ×1 → Каменный кирпич ×1") and view.composition.text.contains("30 рабочих минут") and not view.composition.text.contains("Топливо"),"Shared recipe UI reads no-consumable recipe")
-	view.mode.select(B.ProductionMode.ORDER);view.mode.item_selected.emit(B.ProductionMode.ORDER);view.amount.text="1";view.amount.text_changed.emit("1")
-	await ui_click(world,view.apply_button)
+	check(view.header.text.contains("Каменный кирпич") and preload("res://tests/residents_ui_fixture.gd").widget_text(view.details).contains("Камень  ×1") and preload("res://tests/residents_ui_fixture.gd").widget_text(view.details).contains("Каменный кирпич  ×1") and preload("res://tests/residents_ui_fixture.gd").widget_text(view.details).contains("30 рабочих мин.") and not preload("res://tests/residents_ui_fixture.gd").widget_text(view.details).contains("Топливо"),"Shared recipe UI reads no-consumable recipe")
+	await ui_click(world,view.header)
+	await ui_click(world,view.mode_buttons[B.ProductionMode.ORDER])
+	view.amount.text="1";view.amount.text_changed.emit("1")
+	view.amount.release_focus()
 	check(shop.get_recipe_mode(&"cut_stone_brick")==B.ProductionMode.ORDER and shop.get_order_remaining(&"cut_stone_brick")==1,"Actual Apply click configures one output order")
 	shop.resources.add(R.STONE,1)
 	world.game_ui.info_panel.select_tab(&"info");await process_frame
-	check(card.resources_label.text.contains("Камень: 1 / 10"),"Local stock event updates shared card")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Камень  1 / 10"),"Local stock event updates shared card")
 	await observe(world,"stone-stock")
 	if await start_recipe(world,worker):
 		world.game_time.debug_skip_minutes(7)

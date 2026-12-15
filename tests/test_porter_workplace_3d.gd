@@ -210,7 +210,12 @@ func run() -> void:
 	await capture(f,"sawmill-staff-categories",hut)
 	f.world.resident_selection.select(f.other.data)
 	f.world.player_control.clear_work_assignment(f.other.data.id)
-	check(f.world.resident_card_view().work_place_label.text.contains("Носильщик без рабочего места"),"Visible unassigned Porter status")
+	var card = f.world.resident_card_view()
+	check(card.workplace_menu.visible and not card.workplace_target.visible and not card.profession_choice.disabled,"Unassigned Porter keeps the gear and profession controls")
+	card.workplace_menu.show_popup()
+	var menu: PopupMenu = card.workplace_menu.get_popup()
+	check(menu.get_item_index(card.WorkAction.CLEAR) == -1,"Unassigned Porter has no clear command")
+	menu.hide()
 	f.world.decision_dispatcher.clear()
 	f.actor.decision._deciding=false
 	f.actor.decision.request_decision("pending")

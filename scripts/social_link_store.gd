@@ -176,6 +176,15 @@ func _within_limits(first: RefCounted, second: RefCounted, previous: int, next: 
 		if most >= limits[index]: return false
 	return true
 
+## Read only the resident's current non-neutral pairs for the card.
+func linked_residents(resident: RefCounted) -> Array:
+	var linked: Array = []
+	if resident == null or resident_for(resident.id) != resident: return linked
+	for id in _neighbors.get(resident.id, {}):
+		var other := resident_for(id)
+		if get_level(resident, other) != 0: linked.append(other)
+	return linked
+
 func has_positive_link(resident: RefCounted) -> bool:
 	if resident == null or resident_for(resident.id) != resident: return false
 	for other in _neighbors.get(resident.id, {}):

@@ -65,9 +65,9 @@ func card_and_reverse() -> void:
 	world.placement.select(D.for_type(T.STORAGE));world.placement.update_world_position(Vector3(-12,0,16))
 	var site=world.placement.confirm();world.resident_selection.select_building(site)
 	var card=world.building_card_view()
-	check(card.construction_work.text.contains("этап 1/3") and card.construction_materials.text.contains("Камень: 0 / 4") and not card.construction_materials.text.contains("Доски"),"Card shows only active materials and stage title")
+	check(card.structural_progress.value == 0 and preload("res://tests/residents_ui_fixture.gd").widget_text(card.construction_materials).contains("Камень  0 / 4") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.construction_materials).contains("Бревно  0 / 8"),"Card shows all materials and overall progress from the start")
 	site.add_delivered_material(R.STONE,4);site.add_construction_work(60)
-	check(card.construction_work.text.contains("этап 2/3") and card.construction_work.text.contains("0 / 100") and card.structural_progress.value==25 and card.construction_materials.text.contains("Бревно: 0 / 8"),"UI changes stage while cumulative work bar stays25 percent")
+	check(card.structural_progress.value == 25 and preload("res://tests/residents_ui_fixture.gd").widget_text(card.construction_materials).contains("Камень  4 / 4") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.construction_materials).contains("Бревно  0 / 8"),"Delivered materials remain shown after the stage advances")
 	site.add_delivered_material(R.LOG,1)
 	var delivered: Dictionary=site.construction_delivered
 	check(site.set_work_direction(B.WorkDirection.DEMOLISH),"Cancel after a completed stage begins existing reverse work")

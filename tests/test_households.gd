@@ -99,7 +99,7 @@ func world_contract() -> void:
 		card.staffing_buttons[&"home"].pressed.emit()
 		world.settlement_panel.activate_row(actors[index].data.id)
 		check(world.assignment_dialog.execute(&"home"),"Existing UI assigns HOME I through unit adapter")
-	check(card.housing_count.text=="Жильцы: 4 / 4" and pc.get_home_occupants(a.id).size()==4,"Existing blue card shows all four tenants")
+	check(card.housing_count.text.begins_with("Жильцы: 4 / 4") and pc.get_home_occupants(a.id).size()==4,"Existing blue card shows all four tenants")
 	card.staffing_buttons[&"home"].pressed.emit();world.settlement_panel.activate_row(actors[4].data.id)
 	check(world.assignment_dialog.buttons[&"home"].disabled and not world.assignment_dialog.execute(&"home"),"Fifth UI assignment refused without weakening admission")
 	world.assignment_dialog.close()

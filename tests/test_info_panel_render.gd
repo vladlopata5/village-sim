@@ -1,4 +1,6 @@
 extends SceneTree
+const Balance = preload("res://scripts/balance_config.gd")
+const Building = preload("res://scripts/building_instance.gd")
 const Def = preload("res://scripts/building_definition.gd")
 const Types = preload("res://scripts/building_type.gd").Type
 const P = preload("res://scripts/resident_profession.gd").Type
@@ -34,10 +36,51 @@ func capture(world: Node, label: String, rendered: bool) -> void:
 	check(frame.position.y >= 139.9 or not panel.expanded,"Expanded card remains below time block: "+label)
 	check(not frame.intersects(world.game_ui.time_controls.get_global_rect()),"Time and info never overlap: "+label)
 	check(not world.settlement_panel.visible or not frame.intersects(world.settlement_panel.get_global_rect()),"Ordinary window never overlaps blue: "+label)
+	if panel.expanded and world.resident_selection.selected_building != null:
+		check(frame.size.is_equal_approx(Vector2(320, 568)), "Expanded building retains the agreed frame: " + label)
 	measurements.append({"case":label,"window":str(root.size),"viewport":str(root.get_visible_rect()),"stretch":str(root.get_stretch_transform()),"info":str(frame),"window_rect":str(world.settlement_panel.get_global_rect()),"expanded":panel.expanded,"tab":panel.active_tab,"camera":str(camera.global_transform),"zoom":camera.get_zoom_distance()})
 	if rendered:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OUT+label+".png")
+func check_all_building_frames(world: Node) -> void:
+	var panel: Control = world.game_ui.info_panel
+	var card = world.building_card_view()
+	var scroll: ScrollContainer = card.get_node("%Scroll")
+	for kind in Types.values():
+		var building := Building.new(StringName("layout_fixture_%d" % kind), Def.for_type(kind))
+		if building.definition.is_storage:
+			var quotas := Balance.TOWN_CENTER_CATEGORY_QUOTAS if kind == Types.TOWN_CENTER else Balance.STORAGE_CATEGORY_QUOTAS
+			building.resources.configure_warehouse(Balance.WAREHOUSE_SHARED_CAPACITY, quotas)
+		world.player_control.register_building(building)
+		world.resident_selection.select_building(building)
+		panel.set_expanded(true)
+		await process_frame
+		await process_frame
+		var original := panel.get_global_rect()
+		check(original.size.is_equal_approx(Vector2(320, 568)), "Expanded %s is 320 × 568" % Types.keys()[kind])
+		for tab in panel._tabs:
+			panel.select_tab(tab)
+			await process_frame
+			await process_frame
+			check(original.is_equal_approx(panel.get_global_rect()), "Switching %s to %s preserves the frame" % [Types.keys()[kind], tab])
+			match tab:
+				&"info":
+					for view in card.household_views.values(): view.title.button_pressed = true
+				&"production":
+					for view in card.recipe_views.values(): view.header.button_pressed = true
+				&"storage":
+					card.get_node("%UsedOnly").button_pressed = false
+					for row in card.storage_rows.values(): row.expand.button_pressed = true
+			await process_frame
+			await process_frame
+			check(original.is_equal_approx(panel.get_global_rect()), "Unfolding %s contents preserves the frame: %s" % [tab, Types.keys()[kind]])
+			if tab == &"storage":
+				check(scroll.get_v_scroll_bar().visible, "Expanded warehouse categories overflow through a vertical scrollbar")
+				scroll.scroll_vertical = 10000
+				await process_frame
+				check(scroll.scroll_vertical > 0 and original.is_equal_approx(panel.get_global_rect()), "Warehouse scrolling moves content within the fixed frame")
+		world.player_control.unregister_building(building.id)
+
 func run() -> void:
 	var rendered: bool="--rendered" in OS.get_cmdline_user_args()
 	var world=load("res://scenes/main_3d.tscn").instantiate()
@@ -96,8 +139,8 @@ func run() -> void:
 		check(panel.expanded,"Actual GUI expand button")
 		await process_frame
 		await process_frame # Godot Container layout before the next GUI click.
-		for tab in [&"bio",&"work",&"relations"]:
-			for button in panel.get_node("Column/Tabs").get_children():
+		for tab in [&"bio",&"work",&"inventory"]:
+			for button in panel.get_node("Column/Body/ResidentDetails").get_node("%ResidentTabs").get_children():
 				if button.get_meta("tab_id")==tab: click(button)
 			check(panel.active_tab==tab,"Actual tab GUI click: "+String(tab))
 			await capture(world,prefix+"resident_"+String(tab),rendered)
@@ -116,7 +159,14 @@ func run() -> void:
 		check(camera.get_zoom_distance()==original_zoom,"Wheel on real expanded card never zooms camera")
 		for entity in [home,saw,store,world.warehouse_data,site]:
 			selection.select_building(entity)
+			panel.set_expanded(false)
+			await process_frame
+			var card = world.building_card_view()
+			check(panel.get_node("Column/Header").visible == false and card.close_button.is_visible_in_tree(), "Building controls sit in its own header")
+			click(card.get_node("%Expand"))
+			check(panel.expanded, "Actual click expands the building card")
 			panel.select_tab(&"info")
+			check(card.get_node("%BuildingTabs").visible == (panel._tabs.size() > 1), "Single Info view has no tab strip")
 			var tag: String=String(entity.definition.id)+( "_construction" if not entity.is_built() else "")
 			await capture(world,prefix+tag+"_info",rendered)
 			if entity.type == Types.HOME:
@@ -139,6 +189,7 @@ func run() -> void:
 		await capture(world,prefix+"type_preview",rendered)
 		panel.clear_type_preview()
 		check(camera.global_transform==original_transform and camera.get_zoom_distance()==original_zoom,"No card action changes camera at either resolution")
+	await check_all_building_frames(world)
 	if rendered:
 		var file:=FileAccess.open(OUT+"rendered-measurements.json",FileAccess.WRITE)
 		file.store_string(JSON.stringify(measurements,"\t"))

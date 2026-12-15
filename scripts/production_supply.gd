@@ -34,27 +34,33 @@ func _outputs(resource: int, except_id: StringName = &"") -> int:
 	for need in needs:
 		if need.id!=except_id: total+=int(need.recipe.outputs.get(resource,0))
 	return total
+enum Availability { NO_TASK, OUTPUT_FULL, AVAILABLE }
+
 func allows(recipe_id: StringName, replacement: Dictionary = {}) -> bool:
+	return availability(recipe_id, replacement) == Availability.AVAILABLE
+
+## The card reads the same gates as production without opening a supply kit.
+func availability(recipe_id: StringName, replacement: Dictionary = {}) -> Availability:
 	var building: RefCounted=_owner.get_ref()
-	if building==null or building.production_removed or not building.is_built(): return false
+	if building==null or building.production_removed or not building.is_built(): return Availability.NO_TASK
 	var recipe = building.definition.get_production_recipe(recipe_id)
-	if recipe==null or not recipe.is_valid(): return false
+	if recipe==null or not recipe.is_valid(): return Availability.NO_TASK
 	var mode: int=building.get_recipe_mode(recipe_id)
-	if mode<=building.ProductionMode.OFF: return false
+	if mode<=building.ProductionMode.OFF: return Availability.NO_TASK
 	var replaced := _replacement(recipe_id) if replacement.is_empty() else replacement
 	var ignored: StringName=replaced.get("id",&"")
-	if building._active_batch_count()+needs.size()-(0 if ignored.is_empty() else 1)>=building.production_capacity(): return false
+	if building._active_batch_count()+needs.size()-(0 if ignored.is_empty() else 1)>=building.production_capacity(): return Availability.NO_TASK
 	if mode==building.ProductionMode.ORDER:
 		var promised: int=building._promised_for_recipe(recipe_id)
 		for need in needs:
 			if need.id!=ignored and need.recipe_id==recipe_id: promised+=need.recipe.output_quantity()
-		if building.get_order_remaining(recipe_id)-promised<1: return false
+		if building.get_order_remaining(recipe_id)-promised<1: return Availability.NO_TASK
 	if mode==building.ProductionMode.MAINTAIN:
 		var product: int=recipe.counted_product()
-		if building._maintain_stock(product)+_outputs(product,ignored)>=int(building.get_recipe_settings(recipe_id).target): return false
+		if building._maintain_stock(product)+_outputs(product,ignored)>=int(building.get_recipe_settings(recipe_id).target): return Availability.NO_TASK
 	for resource in recipe.outputs:
-		if building.resources.get_available_free_capacity(resource)-_outputs(resource,ignored)<int(recipe.outputs[resource]): return false
-	return true
+		if building.resources.get_available_free_capacity(resource)-_outputs(resource,ignored)<int(recipe.outputs[resource]): return Availability.OUTPUT_FULL
+	return Availability.AVAILABLE
 func deficits(recipe_id: StringName) -> Dictionary:
 	if not allows(recipe_id): return {}
 	var building: RefCounted=_owner.get_ref()

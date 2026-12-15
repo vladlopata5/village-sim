@@ -66,7 +66,7 @@ func run() -> void:
 	var card = world.building_card_view()
 	world.game_time.debug_skip_minutes(10)
 	check(target.construction_progress==10 and actor.builder.work_minutes==10,"10 minutes immediately become10 domain work")
-	check("10 / 180" in card.construction_work.text,"Existing card updates from construction_changed during cycle")
+	check(is_equal_approx(card.structural_progress.value, 100.0 * 10 / 180),"Existing card updates from construction_changed during cycle")
 	world.game_time.debug_skip_minutes(20)
 	check(target.construction_progress==30 and actor.data.get_skill_xp(Skill.CONSTRUCTION)==0 and starts==1,"Progress30, XP0, only one WORK start")
 	actor.builder._on_minute(world.game_time.total_minutes)

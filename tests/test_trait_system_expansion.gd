@@ -111,14 +111,14 @@ func _ui() -> void:
 	world.resident_selection.select(person)
 	var card = world.resident_card_view()
 	var original: String = card.traits_label.text
-	check(original.begins_with("Характер: Заботливый балбес") and original.contains("• Заботливый") and original.contains("• Балбес"), "Existing card shows compound and full trait list")
+	check(original == "Заботливый балбес" and card.traits_label.tooltip_text.contains("Заботливый") and card.traits_label.tooltip_text.contains("Чудаковатый"), "Compound and both trait tooltips")
 	for repeat in 5:
 		world.resident_selection.select(other); world.resident_selection.select(person)
 		check(card.traits_label.text == original, "Selection changes preserve description order")
 	paused = true
 	person.sex = Gender.FEMALE
-	check(card.traits_label.text.begins_with("Характер: Заботливая балбеска"), "Gender refreshes selected card even on pause")
-	check(not person.set_traits([Trait.Type.CALM, Trait.Type.HOTHEADED]) and card.traits_label.text.begins_with("Характер: Заботливая балбеска"), "Rejected replacement does not change UI")
+	check(card.traits_label.text.begins_with("Заботливая балбеска"), "Gender refreshes selected card even on pause")
+	check(not person.set_traits([Trait.Type.CALM, Trait.Type.HOTHEADED]) and card.traits_label.text.begins_with("Заботливая балбеска"), "Rejected replacement does not change UI")
 	world.resident_selection.select(other)
 	var other_text: String = card.traits_label.text
 	person.sex = Gender.MALE

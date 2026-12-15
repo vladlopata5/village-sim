@@ -213,7 +213,7 @@ func _runtime_tests() -> void:
 
 	var card=scene.resident_card_view()
 	scene.resident_selection.select(actor.data)
-	check(card.moodlets_label!=null,"Resident card keeps moodlet presentation")
+	check(card.moodlet_icons!=null,"Resident card keeps moodlet presentation")
 
 	scene.free()
 	# Real gatherer and builder hooks each fire once per started cycle.

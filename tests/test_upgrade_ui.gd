@@ -21,7 +21,7 @@ func run() -> void:
 	await click(world,card.upgrade_back)
 	check(not card.upgrade_confirm.visible and hut.is_built(),"Backing out leaves original building intact")
 	await click(world,card.upgrade_button);await click(world,card.upgrade_confirm)
-	check(hut.is_upgrading() and card.upgrade_cancel.visible and card.construction_work.text.contains("этап 1/3"),"Real confirmation click starts one B1 project")
+	check(hut.is_upgrading() and card.upgrade_cancel.visible and card.structural_progress.visible and card.structural_progress.value == 0,"Real confirmation click starts one B1 project")
 	await observe(world,"ui_started",hut)
 	await click(world,card.upgrade_cancel)
 	check(hut.is_built() and hut.level==1 and not hut.is_upgrading() and card.upgrade_button.visible,"Zero-work cancel click restores original level immediately after cleanup")
@@ -35,7 +35,7 @@ func run() -> void:
 	await click(world,card.upgrade_button);await click(world,card.upgrade_confirm)
 	finish_plan(hut)
 	await process_frame;await process_frame
-	check(hut.level==2 and not card.upgrade_section.visible and card.name_label.text.ends_with("II"),"Final UI exposes II with no false next upgrade")
+	check(hut.level==2 and not card.upgrade_section.visible and card.name_label.tooltip_text == hut.display_name and card.name_label.text.begins_with(hut.type_and_level() + "\n"),"Final UI exposes II with no false next upgrade")
 	await observe(world,"ui_hut_II",hut)
 	world.resident_selection.select_building(world.warehouse_data);await process_frame
 	check(not card.upgrade_section.visible,"Warehouse has no level button after switching selection")

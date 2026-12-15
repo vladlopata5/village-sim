@@ -327,7 +327,7 @@ func _format_result(packet: Dictionary) -> String:
 	if not packet.get("context") is Dictionary or not packet.get("participants") is Array: return ""
 	var details: Dictionary=packet.context
 	if packet.result_type=="building.placed":
-		var building_name:=_building_name(details.get("building_type"))
+		var building_name := str(details.get("building_name", _building_name(details.get("building_type"))))
 		return "Староста; Размещено строительство; %s." % building_name if not building_name.is_empty() else ""
 	if packet.result_type=="relationship.changed":
 		return _format_relationship_change(packet.participants, details)
@@ -448,7 +448,8 @@ func _discussion(context: Dictionary) -> Dictionary:
 	if context.get("result_type") in ["building.placed", "building.unlocked"]:
 		var category: int = details.building_type
 		var building = BuildingDefinition.for_type(category)
-		topic = ("Строительство · " if kind == "mayor" else "Открытие · ") + building.display_name
+		var label: String = details.get("building_name", building.display_name)
+		topic = ("Строительство · " if kind == "mayor" else "Открытие · ") + label
 		if kind == "mayor": professions.append(Profession.Type.BUILDER)
 		if building.worker_profession != Profession.Type.NONE: professions.append(building.worker_profession)
 	elif context.get("result_type") == "shepherd.status":

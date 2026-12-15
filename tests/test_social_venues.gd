@@ -45,7 +45,7 @@ func formation_and_joining() -> void:
 	var world=prepare(2);var actors: Array=world.resident_runtimes
 	world.resident_selection.select_building(gazebo(world))
 	var group=begin_pair(world)
-	check(world.building_card_view().get_node("%Summary").text.contains("2 / 4"),"Local claim events update selected gazebo visitor count")
+	check(world.building_card_view().get_node("%StaffSummary").text.contains("2 / 4"),"Local claim events update selected gazebo visitor count")
 	if group==null:world.free();return
 	await observe(world,"pair")
 	var fixed: Dictionary={}
@@ -59,7 +59,7 @@ func formation_and_joining() -> void:
 		fixed[actors[index].data.id]=actors[index].view.global_position
 	check(not actors[4].social.try_social_at(actors[0].data.id,5600) and occupied(world)==4,"Fifth cannot enter a full four-place group")
 	check(world.social_world.options_for(actors[4].data.id).all(func(option):return option.group_id!=group.id),"Full group is absent from ordinary social options")
-	check(world.building_card_view().get_node("%Summary").text.contains("4 / 4"),"Selected card shows all four occupied/reserved positions")
+	check(world.building_card_view().get_node("%StaffSummary").text.contains("4 / 4"),"Selected card shows all four occupied/reserved positions")
 	await observe(world,"four")
 	# An occupied pavilion does not suppress unrelated conversations.
 	check(actors[4].social.try_social_at(actors[5].data.id,5600) and not actors[4].social._option.has("venue_group"),"Another pair uses old street action beside occupied gazebo")

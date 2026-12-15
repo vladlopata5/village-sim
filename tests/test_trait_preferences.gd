@@ -105,27 +105,22 @@ func _run() -> void:
 	var card = scene.resident_card_view()
 	card.set_process(false)
 	scene.resident_selection.select(actor.data)
-	check(card.preferences_label.text.contains("Нравятся: Обжора") and card.preferences_label.text.contains("Не нравятся: Балбес"), "Compact UI uses Russian catalog names")
-	check(not card.preferences_label.text.contains("+10") and not card.preferences_label.text.contains("-10"), "Preferences block does not expose numeric effects")
-	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Степан")[0]) == +10, "Relationship row shows selected-to-other derived score")
+	check(card.find_child("Preferences", true, false) == null, "Preferences are hidden in the resident card")
+	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Степан")[0]) == +10, "Selected-to-other preference score stays available to the simulation")
 	paused = true
 	target.data.remove_trait(Trait.Type.GLUTTON)
 	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Степан")[0]) == 0, "Target traits signal refreshes score on pause")
 	target.data.add_trait(Trait.Type.RESTLESS)
 	actor.data.add_liked_trait(Trait.Type.RESTLESS)
-	check(card.preferences_label.text.contains("Неусидчивый") and scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents[0])==10, "Selected preference signal refreshes both sections")
+	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents[0]) == 10, "Preferences still change the internal score")
 	actor.data.remove_liked_trait(Trait.Type.RESTLESS)
 	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Степан")[0]) == 0, "Remove updates derived score immediately")
 	paused = false
 	scene.resident_selection.select(target.data)
 	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Анна")[0]) == -10, "Reverse selection presents reverse score")
-	card.preferences_label.text = "preference marker"
-	card.relationships_label.text = "score marker"
 	card._refresh()
 	card._process(1)
-	check(card.preferences_label.text == "preference marker" and card.relationships_label.text == "score marker", "Neither section polls during frame refresh")
 	actor.data.add_liked_trait(Trait.Type.SOCIABLE)
-	check(card.preferences_label.text == "preference marker" and card.relationships_label.text == "score marker", "Old resident preferences unsubscribed after selection")
 	actor.data.remove_trait(Trait.Type.FOOLISH)
 	check(scene.resident_selection.selected_resident.get_trait_preference_score(scene.residents.filter(func(person): return person.resident_name=="Анна")[0]) == 0, "New selection watches other resident traits")
 	var newcomer = Data.new("new_pref_target", "Иван", 25)
@@ -133,9 +128,7 @@ func _run() -> void:
 	newcomer.add_trait(Trait.Type.FOOLISH)
 	check(scene.resident_selection.selected_resident.get_trait_preference_score(newcomer) == -10, "Roster update subscribes newly added target")
 	scene.resident_selection.clear()
-	card.relationships_label.text = "closed marker"
 	newcomer.remove_trait(Trait.Type.FOOLISH)
-	check(card.relationships_label.text == "closed marker", "Clear selection removes target trait subscriptions")
 	scene.free()
 	# No preferences feed social categories, options, conversations or TALK_TO.
 	scene = Setup.make_scene(self)

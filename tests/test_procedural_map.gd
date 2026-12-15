@@ -244,6 +244,7 @@ func playing() -> void:
 	var center: RefCounted=world.warehouse_data
 	check(center!=null and center.is_built() and world.player_control.get_building(&"town_center")==center,"Only one built Town Center enters ordinary registries")
 	if center==null: world.free();return
+	check(center.display_name.begins_with("Стартовый лагерь I «") and not center.proper_name.is_empty(),"Founding names the same starting building in the settlement registry")
 	var expected := Foundation.supply_amounts(world.map_profile.starting_food)
 	for resource in expected:
 		check(center.resources.get_amount(resource)==expected[resource],"Receives exact authored materials and food, without clearing yield")

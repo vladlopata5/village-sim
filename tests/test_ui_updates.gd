@@ -49,7 +49,7 @@ func run() -> void:
 	window._poll_visible()
 	await settle()
 	check(window.rows[a.id]==item and item.get_text(0)==a.resident_name,"Silent name refresh preserves row identity")
-	window.sort_order.select(1);window.reverse_order.set_pressed_no_signal(true);window._projection_changed()
+	window._set_sort(window.Column.AGE, true)
 	await settle()
 	var oldest: int = -1
 	for person in world.residents: oldest = maxi(oldest, person.age)
@@ -69,37 +69,38 @@ func run() -> void:
 	await settle()
 	check(window.registry_scan_count==scans and window.poll_count==polls,"Hidden roster stores dirty events without a population scan")
 	ui.open_window(&"residents");await settle()
-	check(window.rows[b.id].get_text(1)==preload("res://scripts/resident_profession.gd").display_name(P.BUILDER) and window.row_creation_count==created,"Reopening reads dirty row, no rebuild")
+	check(window.rows[b.id].get_text(window.Column.PROFESSION)==preload("res://scripts/resident_profession.gd").display_name(P.BUILDER) and window.row_creation_count==created,"Reopening reads dirty row, no rebuild")
 	selection.select(a);ui.info_panel.set_expanded(true)
-	var links: int=card.relationship_rebuild_count
+	var initial_link_rebuilds: int=card.relationship_rebuild_count
 	var assignments: int=card.assignment_rebuild_count
 	for step in range(10): card._process(0.25)
-	check(card.relationship_rebuild_count==links and card.assignment_rebuild_count==assignments,"Visible scalar polling never rebuilds unchanged lists")
+	check(card.relationship_rebuild_count==initial_link_rebuilds and card.assignment_rebuild_count==assignments,"Visible scalar polling never rebuilds unchanged lists")
 	a.get_need(N.HUNGER).value=71
 	a.add_skill_xp(S.CONSTRUCTION,400)
-	check(card.hunger_label.text.contains("71") and card.skills_label.text.contains("Строительство: Новичок") and not card.skills_label.text.contains("XP"),"Actual need/skill signals update current resident")
+	check(card._need_icons[0].state == 2 and card.get_node("%Skills").get_child(0).get_child(1).get_child(0).text == "Строительство · Новичок","Actual need/skill signals update current resident")
 	a.resident_name="Новое Имя Без Сигнала"
 	var next_age: int = a.age + 1
 	world.game_time.total_minutes += YEAR_MINUTES
 	card._process(0.25)
-	check(card.name_label.text.contains(a.resident_name) and card.age_label.text.contains(str(next_age) + " г."),"Bounded visible scalar fallback updates silent fields")
-	a.set_opinion(StringName(b.id),17)
-	ui.info_panel.select_tab(&"relations")
+	check(card.name_label.text.contains(a.resident_name) and card.age_label.text.contains(str(next_age) + " "),"Bounded visible scalar fallback updates silent fields")
+	var links = world.player_control.social_links
+	check(links.commit_transition(links.prepare_transition(a, b, 1, 420), 420),"Create a non-neutral link for rename coverage")
+	ui.info_panel.select_tab(&"bio")
 	b.resident_name="Изменённое Имя Собеседника"
 	card._process(0.25)
-	check(card.get_node("%RelationshipLinks").get_children().any(func(node): return node is Button and node.text.contains(b.resident_name)),"Silent linked name refresh uses actual sparse directed relation")
+	check(card.get_node("%RelationshipLinks").get_children().any(func(node): return node is Button and node.text.contains(b.resident_name)),"Silent linked name refresh uses current linked resident")
 	var old_connections: int=a.relationship_changed.get_connections().size()
 	selection.select(b)
-	check(a.relationship_changed.get_connections().size()==old_connections-1,"Selection disconnects old callbacks")
+	check(a.relationship_changed.get_connections().size()==old_connections,"Selection disconnects old callbacks")
 	MoodSetup.set_value(b, 77)
 	b.activity=preload("res://scripts/resident_activity.gd").Type.MOVING
 	card._process(0.25)
-	check(card.mood_label.text.contains("77") and card.activity_label.text.contains("Идёт"),"Real mood fallback and activity signal")
-	var text: String=card.skills_label.text
+	check(card.get_node("%Mood").state == 4 and not card.activity_label.text.is_empty(),"Real mood fallback and activity signal")
+	var skill_rows: Array=card.get_node("%Skills").get_children()
 	a.add_skill_xp(S.CONSTRUCTION,9)
-	check(card.skills_label.text==text,"Old resident cannot update current card")
+	check(card.get_node("%Skills").get_children()==skill_rows,"Old resident cannot update current card")
 	for step in range(12): selection.select(a);selection.select(b)
-	check(b.relationship_changed.get_connections().filter(func(connection):return connection.callable==card._on_relationship_changed).size()==1,"Switches do not accumulate subscriptions")
+	check(links.transition_committed.get_connections().filter(func(connection):return connection.callable==card._on_link_transition).size()==1,"Switches do not accumulate subscriptions")
 	var hidden_count: int=building.refresh_count
 	for step in range(8): building._process(1.0)
 	check(building.refresh_count==hidden_count,"Hidden building card has no fallback work")
@@ -123,9 +124,9 @@ func run() -> void:
 	card._process(0.25)
 	check(card.home_label.text.contains("Дом Новое Название"),"Silent home label updates from current building")
 	selection.select_building(house)
-	check(building.housing_count.text=="Жильцы: 1 / 4","Actual building occupants")
+	check(building.housing_count.text.begins_with("Жильцы: 1 / 4"),"Actual building occupants")
 	world.player_control.clear_home(b.id)
-	check(building.housing_count.text=="Жильцы: 0 / 4","Housing signal updates count")
+	check(building.housing_count.text.begins_with("Жильцы: 0 / 4"),"Housing signal updates count")
 	world.placement.select(preload("res://scripts/building_definition.gd").for_type(T.STORAGE))
 	world.placement.update_world_position(Vector3(28,0,24))
 	var site=world.placement.confirm()

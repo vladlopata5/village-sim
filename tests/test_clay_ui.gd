@@ -50,19 +50,21 @@ func run() -> void:
 	var pottery=F.building(world,T.POTTERY_WORKSHOP,Vector3(5,0,16))
 	world.resident_selection.select_building(hut);world.game_ui.info_panel.set_expanded(true);world.game_ui.info_panel.select_tab(&"info")
 	var card=world.building_card_view()
-	check(card.staffing_buttons.has(P.CLAY_DIGGER) and card.staffing_buttons.has(P.PORTER) and card.resources_label.text.contains("Глина: 0 / 12") and card.work_area_section.visible,"Hut card exposes actual staffing, clay buffer and building area")
+	check(card.staffing_buttons.has(P.CLAY_DIGGER) and card.staffing_buttons.has(P.PORTER) and preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Глина  0 / 12") and card.work_area_section.visible,"Hut card exposes actual staffing, clay buffer and building area")
 	check(not card.upgrade_section.visible,"No unsupported upgrade button")
 	await observe(world,"ui-clay-hut")
 	world.resident_selection.select_building(pottery);world.game_ui.info_panel.select_tab(&"production");await process_frame
 	var view=card.recipe_views[&"fire_brick"]
-	check(view.title.text=="Кирпич" and view.composition.text.contains("Глина ×1 → Кирпич ×1") and view.composition.text.contains("30 рабочих минут") and view.composition.text.contains("Топливо ×1"),"Recipe UI reads exact generic recipe/fuel contract")
+	check(view.header.text.contains("Кирпич") and F.widget_text(view.details).contains("Глина  ×1") and F.widget_text(view.details).contains("Кирпич  ×1") and F.widget_text(view.details).contains("30 рабочих мин.") and F.widget_text(view.details).contains("Топливо ×1"),"Recipe UI reads exact generic recipe/fuel contract")
 	check(card.staffing_buttons.has(P.POTTER) and card.staffing_buttons.has(P.PORTER),"Pottery staffing includes both existing worker/courier roles")
-	view.mode.select(B.ProductionMode.ORDER);view.mode.item_selected.emit(B.ProductionMode.ORDER);view.amount.text="2";view.amount.text_changed.emit("2")
-	await ui_click(world,view.apply_button)
-	check(pottery.get_recipe_mode(&"fire_brick")==B.ProductionMode.ORDER and pottery.get_order_remaining(&"fire_brick")==2,"Actual Apply click uses common player recipe command")
+	await ui_click(world,view.header)
+	await ui_click(world,view.mode_buttons[B.ProductionMode.ORDER])
+	view.amount.text="2";view.amount.text_changed.emit("2")
+	view.amount.release_focus()
+	check(pottery.get_recipe_mode(&"fire_brick")==B.ProductionMode.ORDER and pottery.get_order_remaining(&"fire_brick")==2,"Finishing the order field uses the common player recipe command")
 	await observe(world,"ui-pottery-recipe")
 	world.game_ui.info_panel.select_tab(&"info");await process_frame
-	check(card.resources_label.text.contains("Глина: 0 / 10") and card.resources_label.text.contains("Кирпич: 0 / 10") and card.consumable_rows[&"fuel"].label.text.contains("0 / 20"),"Physical stocks and separate numerical fuel are shown")
+	check(preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Глина  0 / 10") and preload("res://tests/residents_ui_fixture.gd").widget_text(card.get_node("%Buffers")).contains("Кирпич  0 / 10") and card.consumable_rows[&"fuel"].label.text.contains("0 / 20"),"Physical stocks and separate numerical fuel are shown")
 	await observe(world,"ui-pottery-stocks")
 	world.resident_selection.select_building(world.warehouse_data);world.game_ui.info_panel.select_tab(&"storage");await process_frame
 	check(card.storage_rows.has(C.CLAY) and card.storage_rows.has(C.BRICK),"Warehouse category quota editor includes both new physical goods")

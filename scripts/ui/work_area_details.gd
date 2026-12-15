@@ -71,6 +71,7 @@ func setup(selected: Node, player: RefCounted) -> void:
 	control.residents_changed.connect(refresh)
 	control.work_assignment_changed.connect(_assignment_changed)
 	control.building_work_area_changed.connect(_building_changed)
+	control.building_name_changed.connect(_building_changed)
 	control.building_unregistered.connect(_building_changed)
 	refresh()
 
@@ -113,5 +114,5 @@ func _exit_tree() -> void:
 		if control.work_areas != null and control.work_areas.presentation_changed.is_connected(refresh): control.work_areas.presentation_changed.disconnect(refresh)
 		if control.residents_changed.is_connected(refresh): control.residents_changed.disconnect(refresh)
 		if control.work_assignment_changed.is_connected(_assignment_changed): control.work_assignment_changed.disconnect(_assignment_changed)
-		for source in [control.building_work_area_changed,control.building_unregistered]:
+		for source in [control.building_work_area_changed,control.building_unregistered,control.building_name_changed]:
 			if source.is_connected(_building_changed): source.disconnect(_building_changed)

@@ -113,17 +113,17 @@ func _run() -> void:
 	var new_house = scene.player_control.get_home(scene.residents[1].id)
 	for resident in scene.residents: scene.player_control.clear_home(resident.id)
 	scene.resident_selection.select(actor.data)
-	check(resident_card.home_label.text == "Жильё: Не назначено", "Resident card shows homeless")
+	check(resident_card.home_label.text == "Без жилья", "Resident card shows homeless")
 	await process_frame
 	await process_frame
 	scene.interaction_menu.open_for([actor.data.id],old_house.id,Vector2(200,200))
 	check(scene.interaction_menu.visible and scene.interaction_menu.options.any(func(option): return option.id == &"assign_home" and option.enabled), "Actual RMB on house opens housing interaction")
 	var assign_option = housing_options(scene.interactions, actor.data.id, old_house.id)[0]
 	scene.interaction_menu._choose(assign_option)
-	check(actor.data.household_id == HH.id_for(old_house.id) and resident_card.home_label.text == "Дом: %s (%s)\nХозяйство: №1" % [old_house.display_name, old_house.id], "Assign updates resident card synchronously without frame")
+	check(actor.data.household_id == HH.id_for(old_house.id) and resident_card.home_label.text == old_house.display_name and "Домохозяйство №1" in resident_card.home_label.tooltip_text, "Assign updates resident card synchronously without frame")
 	check(actor.commands.active_command == null and actor.data.assignments.is_empty(), "Housing creates no command or assignment")
 	scene.resident_selection.select_building(old_house)
-	check(building_card.housing_section.visible and building_card.housing_count.text == "Жильцы: 1 / 4" and scene.player_control.get_home_occupants(scene.player_control.get_home(scene.residents[0].id).id).has(scene.residents[0]), "House card shows count and names")
+	check(building_card.housing_section.visible and building_card.housing_count.text.begins_with("Жильцы: 1 / 4") and scene.player_control.get_home_occupants(scene.player_control.get_home(scene.residents[0].id).id).has(scene.residents[0]), "House card shows count and names")
 	# A second card demonstrates that both old and new views receive the same change.
 	var second_selection = preload("res://scripts/resident_selection.gd").new()
 	root.add_child(second_selection)
@@ -134,14 +134,14 @@ func _run() -> void:
 	second_card.bind_selection(second_selection)
 	second_card.bind_control(scene.player_control)
 	second_selection.select_building(new_house)
-	check(second_card.housing_count.text == "Жильцы: 0 / 4" and scene.player_control.get_home_occupants(new_house.id).is_empty(), "Empty house UI explicit")
+	check(second_card.housing_count.text.begins_with("Жильцы: 0 / 4") and scene.player_control.get_home_occupants(new_house.id).is_empty(), "Empty house UI explicit")
 	check(scene.player_control.assign_home(actor.data.id, new_house.id), "Real reassign")
-	check(building_card.housing_count.text == "Жильцы: 0 / 4" and second_card.housing_count.text == "Жильцы: 1 / 4", "Old/new cards update synchronously on reassign event")
+	check(building_card.housing_count.text.begins_with("Жильцы: 0 / 4") and second_card.housing_count.text.begins_with("Жильцы: 1 / 4"), "Old/new cards update synchronously on reassign event")
 	scene.resident_selection.select(actor.data)
-	check(resident_card.home_label.text.contains(new_house.id), "Selection refresh shows current home")
-	check(scene.player_control.clear_home(actor.data.id) and resident_card.home_label.text == "Жильё: Не назначено" and second_card.housing_count.text == "Жильцы: 0 / 4", "Clear immediately updates both presentations")
+	check(resident_card.home_label.text == new_house.display_name, "Selection refresh shows current home")
+	check(scene.player_control.clear_home(actor.data.id) and resident_card.home_label.text == "Без жилья" and second_card.housing_count.text.begins_with("Жильцы: 0 / 4"), "Clear immediately updates both presentations")
 	actor.data.household_id = &"absent"
-	check(resident_card.home_label.text == "Жильё: Не назначено", "Invalid housing reference safely renders homeless")
+	check(resident_card.home_label.text == "Без жилья", "Invalid housing reference safely renders homeless")
 	for building in [scene.warehouse_data, scene.kitchen_data, scene.gatherer_hut_data]:
 		scene.resident_selection.select_building(building)
 		check(not building_card.housing_section.visible, "Non-house card has no housing block")
@@ -153,7 +153,7 @@ func _run() -> void:
 	check(building_card.construction_section.visible and not building_card.housing_section.visible and not scene.player_control.assign_home(actor.data.id, placed.id), "Placed unfinished house has no active housing")
 	preload("res://tests/construction_recipe_expectations.gd").complete(placed,false)
 	placed.complete_construction()
-	check(building_card.housing_section.visible and building_card.housing_count.text == "Жильцы: 0 / 4" and not building_card.construction_section.visible, "Completion event reveals empty housing section")
+	check(building_card.housing_section.visible and building_card.housing_count.text.begins_with("Жильцы: 0 / 4") and not building_card.construction_section.visible, "Completion event reveals empty housing section")
 	check(housing_options(scene.interactions, actor.data.id, placed.id)[0].enabled, "Main registers completed house housing interaction")
 	# Management preserves a committed action, command, and existing assignment instance.
 	scene.resident_selection.select(actor.data)

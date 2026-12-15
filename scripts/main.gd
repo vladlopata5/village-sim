@@ -543,7 +543,7 @@ func _show_building(building: BuildingInstance) -> void:
 	building.bind_result_context(game_time,player_control)
 	_observe_building_completion(building)
 	var view = _create_building_presentation(building)
-	world_locations.register(WorldLocation.new(building.id, building.display_name), view)
+	_register_building_location(building, view)
 	# The same registry/view is reactivated after construction or restoration.
 	building.construction_changed.connect(_activate_completed_building.bind(building))
 	for runtime in resident_runtimes:
@@ -599,6 +599,14 @@ func _activate_completed_building(building: BuildingInstance) -> void:
 func _register_building_location(building: BuildingInstance, view: Node) -> void:
 	world_locations.register(WorldLocation.new(building.id, building.display_name), view)
 	interactions.register_building(building, world_locations.get_position.bind(building.id))
+	building.display_name_changed.connect(_building_name_changed.bind(building.id))
+
+func _building_name_changed(id: StringName) -> void:
+	var building := player_control.get_building(id)
+	var location = world_locations.get_location(id)
+	if building == null or location == null: return
+	location.display_name = building.display_name
+	player_control.building_name_changed.emit(id)
 func _create_resident_runtime(data: ResidentData, start: Vector2) -> ResidentRuntime:
 	var view = _create_resident_presentation(data, start)
 	var runtime = ResidentRuntime.new()

@@ -41,7 +41,9 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation",4)
 	add_child(column)
 	title_label=Label.new()
-	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	title_label.clip_text = true
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	title_label.add_theme_font_size_override("font_size",14)
 	column.add_child(title_label)
 	var scroll := ScrollContainer.new()
@@ -72,7 +74,7 @@ func _ready() -> void:
 	hide()
 func setup(player: RefCounted, selected: Node, ui: Control) -> void:
 	control=player; selection=selected; coordinator=ui
-	for pair in [[&"residents_changed",_availability_changed],[&"profession_changed",_resident_changed],[&"work_assignment_changed",_resident_changed],[&"home_changed",_home_changed],[&"resident_unregistered",_resident_removed],[&"building_unregistered",_building_removed]]:
+	for pair in [[&"residents_changed",_availability_changed],[&"profession_changed",_resident_changed],[&"work_assignment_changed",_resident_changed],[&"home_changed",_home_changed],[&"resident_unregistered",_resident_removed],[&"building_unregistered",_building_removed],[&"building_name_changed",_building_removed]]:
 		control.connect(pair[0],pair[1])
 		_connections.append([control,pair[0],pair[1]])
 	selection.selection_changed.connect(_context_changed)
@@ -87,11 +89,12 @@ func open_for(id: String, owner_window: Control = null) -> bool:
 		household=_household.get_ref()
 	elif selection.selected_building!=null:
 		var home: RefCounted=selection.selected_building
-		household=home.get_household(coordinator.info_panel.active_tab)
+		household=home.get_household(coordinator.info_panel.building_details.open_household_id())
 		if household==null and home.households.size()==1:household=home.households[0]
 		if household!=null:
 			coordinator.info_panel.set_expanded(true)
-			coordinator.info_panel.select_tab(household.id)
+			coordinator.info_panel.select_tab(&"info")
+			coordinator.info_panel.building_details.show_household(household.id)
 	return _open(control.get_resident(id),selection.selected_building,selection.selected_building,owner_window,false,household)
 func open_for_building(id: StringName, owner_window: Control = null) -> bool:
 	return _open(selection.selected_resident,control.get_building(id),selection.selected_resident,owner_window,true)
@@ -168,7 +171,7 @@ func _valid_context(require_resident: bool = true) -> bool:
 		var panel: Control=coordinator.info_panel
 		if _household==null or control.get_household(household_id)!=_household.get_ref():return false
 		if control.get_household_home(household_id)!=_building.get_ref() or not control.is_housing_target(_building.get_ref()) or _building.get_ref().removal_started:return false
-		if not panel.expanded or not panel.building_details.is_visible_in_tree() or panel.active_tab!=household_id:return false
+		if not panel.expanded or not panel.building_details.household_open(household_id):return false
 	return not require_resident or (_resident!=null and control.get_resident(resident_id)==_resident.get_ref())
 func _error(key: Variant) -> String:
 	if not _valid_context(): return "Контекст назначения устарел"
@@ -190,8 +193,9 @@ func _refresh() -> void:
 	refresh_count += 1
 	var resident = control.get_resident(resident_id)
 	var building = control.get_building(building_id)
-	title_label.text="Назначение жителя «%s»\nЗдание: «%s»" % [resident.resident_name,building.display_name]
+	title_label.text="Назначение жителя «%s»\nЗдание: %s" % [resident.resident_name,building.display_name]
 	if _household!=null:title_label.text+="\nХозяйство №%d" % _household.get_ref().local_index
+	title_label.tooltip_text = title_label.text
 	for key in buttons:
 		var error := _error(key)
 		buttons[key].disabled=not error.is_empty()

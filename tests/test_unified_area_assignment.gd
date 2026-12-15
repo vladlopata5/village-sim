@@ -24,17 +24,22 @@ func open_list(scene: Node, direction: String, path: String) -> void:
 	var key: StringName=&"buildings" if direction=="C" else (&"residents" if direction=="D" else &"areas")
 	var button: Button
 	if direction=="A": button=scene.building_card_view().assign_area_button
-	elif direction=="B": button=scene.resident_card_view().area_button
 	elif direction=="C": button=scene.game_ui.info_panel.area_details.assign_building_button
-	else: button=scene.game_ui.info_panel.area_details.assign_resident_button
+	elif direction=="D": button=scene.game_ui.info_panel.area_details.assign_resident_button
 	if path=="green": F.click(self,scene.construction_panel.buttons[key])
 	else:
 		if path=="already": scene.game_ui.open_window(key)
-		await press(button)
+		await press_assignment(scene, direction, button)
 		if path=="reopen":
 			await press(list_for(scene,direction).close_button)
-			await press(button)
+			await press_assignment(scene, direction, button)
 	await settle()
+func press_assignment(scene: Node, direction: String, button: Button) -> void:
+	if direction == "B":
+		var card = scene.resident_card_view()
+		await choose_work_action(card, card.WorkAction.ASSIGN_AREA)
+	else:
+		await press(button)
 func row(scene: Node, direction: String, building: RefCounted, resident: RefCounted, area: RefCounted) -> void:
 	var id: String=str(building.id) if direction=="C" else (resident.id if direction=="D" else str(area.id))
 	await F.row_click(self,list_for(scene,direction),id)
@@ -141,10 +146,11 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 	await row(scene,"A",farm,actor.data,area)
 	check(not scene._building_area_offer.is_empty() and scene._resident_area_offer.is_empty(),"Pre-row source change uses the current building rather than an opening-time resident")
 	await press(scene.area_departure_dialog.cancel_button);scene.game_ui.close_window()
-	# Quick existing choice uses the same confirmation without a list mode.
+	# Choosing an existing area from the gear still uses normal confirmation.
 	pc.assign_workplace(actor.data.id,hut.id,P.LUMBERJACK);select_source(scene,"B",farm,actor.data,area)
-	scene.resident_card_view()._choose_area(1)
-	check(scene.area_departure_dialog.visible and actor.data.work_location_id==hut.id,"Quick existing choice cannot skip confirmation")
+	await open_list(scene,"B","card")
+	await row(scene,"B",farm,actor.data,area)
+	check(scene.area_departure_dialog.visible and actor.data.work_location_id==hut.id,"Existing area choice cannot skip confirmation")
 	await press(scene.area_departure_dialog.cancel_button);scene.game_ui.close_window()
 	# Creation from the resident card remains independent and returns the same list.
 	select_source(scene,"B",farm,actor.data,area);await open_list(scene,"B","card")
@@ -157,7 +163,9 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 	check(scene.work_areas.all().size()==count+1 and scene.work_areas_window.visible and actor.data.work_area_id==old_area and clean_offer(scene),"Creating an area never autoassigns the selected resident")
 	scene.game_ui.close_window()
 	# Ordinary workplace assignment remains independent of WorkArea.
-	selection.select(actor.data);scene.game_ui.open_window(&"buildings");await settle()
+	select_source(scene,"B",farm,actor.data,area)
+	var card = scene.resident_card_view()
+	await choose_work_action(card, card.WorkAction.ASSIGN_BUILDING)
 	await F.row_click(self,scene.buildings_window,str(hut.id))
 	check(scene.assignment_dialog.visible and not scene.area_departure_dialog.visible,"Resident to building still opens ordinary workplace assignment")
 	scene.assignment_dialog.close();scene.game_ui.close_window()

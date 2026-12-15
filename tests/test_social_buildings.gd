@@ -31,7 +31,7 @@ func run() -> void:
 		check(site.is_built() and site.construction_progress==definition.construction_work_required and site.construction_delivered==definition.construction_requirements,"Physical builder trips deliver exact approved cost and finish all stages")
 		var card=world.building_card_view();card._refresh()
 		check(card.available_tabs()==[&"info"] and card.staffing_buttons.is_empty() and card.recipe_views.is_empty() and not card.resources_label.visible and not card.upgrade_section.visible and not card.production_section.visible,"Info-only card without empty manufacturing/stock/jobs")
-		check(card.get_node("%Summary").text.contains("Постоянных работников нет") if pavilion or bench else card.get_node("%Summary").text.contains("Работников и производства нет"),"Card explicitly explains social/decor function")
+		check(not card.get_node("%Summary").visible and card.staffing_buttons.is_empty() and card.get_node("%StaffSummary").visible == (pavilion or bench),"Card explicitly explains social/decor function")
 		if pavilion or bench:
 			var markers: Array=world.building_uses.choices(site.id,2,Vector3(-15,0,18))
 			check(markers.size()==definition.visitor_capacity and markers.all(func(marker):return world.navigation.is_world_walkable(marker.global_position)),"All four open gazebo positions lie on walkable geometry")

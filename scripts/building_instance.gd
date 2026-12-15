@@ -117,8 +117,25 @@ signal logistics_policy_changed
 var _stock_targets: Dictionary = {}
 var logistics_weight: float = Balance.DEFAULT_BUILDING_LOGISTICS_WEIGHT
 # Compatibility accessors keep existing systems using the same instance data.
+signal display_name_changed
+var _proper_name := ""
+var proper_name: String:
+	get: return _proper_name
 var display_name: String:
-	get: return definition.display_name
+	get:
+		if proper_name.is_empty(): return definition.display_name
+		return "%s «%s»" % [type_and_level(), proper_name]
+
+func type_and_level() -> String:
+	return "%s %s" % [definition.display_name, "II" if level == 2 else "I"]
+
+func set_proper_name(value: String) -> bool:
+	var clean := value.strip_edges()
+	if clean.is_empty() or "\n" in clean or "\r" in clean: return false
+	if _proper_name == clean: return true
+	_proper_name = clean
+	display_name_changed.emit()
+	return true
 var type: int:
 	get: return definition.type
 func is_structural_work() -> bool:
@@ -646,6 +663,7 @@ func complete_upgrade() -> bool:
 	_upgrade_mutating=false
 	_notify_construction_changed()
 	logistics_policy_changed.emit();production_changed.emit()
+	display_name_changed.emit()
 	return true
 func finish_upgrade_cancellation() -> bool:
 	if _upgrade_mutating or upgrade==null or work_direction!=WorkDirection.DEMOLISH or not Work.reached(0.0,construction_progress) or not _construction_reserved_in.values().all(func(amount):return amount==0):return false

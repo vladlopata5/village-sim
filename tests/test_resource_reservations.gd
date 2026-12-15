@@ -61,7 +61,7 @@ func _run() -> void:
 	scene.resident_selection.select(scene.residents[0])
 	var card = scene.resident_card_view()
 	card._refresh()
-	check(card.profession_label.text == "Профессия: Носильщик", "Card translates assigned profession")
+	check(card.summary_label.text == "Носильщик", "Card translates assigned profession")
 	scene.residents[0].hunger = 75
 	scene.resident_runtimes[0].view._process(20.0)
 	scene.game_time.advance(5.0)

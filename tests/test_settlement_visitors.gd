@@ -134,7 +134,7 @@ func run() -> void:
 	var card: Node = world.resident_card_view()
 	var panel: Node = world.game_ui.info_panel
 	world.handle_world_click(MOUSE_BUTTON_LEFT, {"collider": first.view.view})
-	check(card.get_node("%Name").text.contains(first.data.resident_name) and card.get_node("%Age").visible and card.get_node("%Sex").visible and card.get_node("%InviteVisitor").visible, "Compact visitor card shows identity and invitation")
+	check(card.get_node("%Name").text.contains(first.data.resident_name) and card.get_node("%Age").visible and card.get_node("%Name").text.contains("♀" if first.data.sex == 1 else "♂") and card.get_node("%InviteVisitor").visible, "Compact visitor card shows identity and invitation")
 	check(not card.get_node("%Summary").visible and not card.get_node("%Activity").visible and not card.get_node("%Scroll").visible, "Compact card omits permanent-resident details")
 	panel.set_expanded(true)
 	check(card.get_node("%VisitorBio").is_visible_in_tree() and not card.get_node("%VisitorSkills").visible, "Expanded card shows traits and hides an empty skills section")

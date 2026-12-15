@@ -109,6 +109,7 @@ func try_escape() -> bool:
 		context_menu.hide()
 		blocking_ui_changed.emit()
 		return true
+	if building_card.cancel_name_edit(): return true
 	if _windows.has(_current_window) and _windows[_current_window].visible:
 		close_window()
 		return true

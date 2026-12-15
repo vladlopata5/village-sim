@@ -70,7 +70,10 @@ func run() -> void:
 		if quantity==0:
 			world.resident_selection.select_building(cancel_site)
 			check(world.building_card_view().get_node("%Demolish").text=="Отменить строительство","Actual card shows valid cancellation command")
-			world.building_card_view().get_node("%Demolish").pressed.emit()
+			var card = world.building_card_view()
+			card.get_node("%Demolish").pressed.emit()
+			check(cancel_site.work_direction==B.WorkDirection.BUILD and card._construction_confirmation.visible,"Cancellation asks once before changing the site")
+			card._construction_confirmation.get_child(0).pressed.emit()
 			check(cancel_site.state==B.State.REMOVED,"UI invokes immediate cancellation")
 		else: check(world.cancel_construction(cancel_site.id) and cancel_site.state==B.State.REMOVED,"Zero work cancels instantly")
 		check(ground_amount(R.LOG)-before==quantity,"Only actual delivered amount returns")

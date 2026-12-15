@@ -54,7 +54,7 @@ func supply(world: Node,site: RefCounted) -> void:
 		check(world.warehouse_data.resources.add(resource,site.get_required_amount(resource)),"Exact construction stock added through ordinary capacity checks")
 func admit(world: Node,home: RefCounted,unit: RefCounted,person: RefCounted) -> bool:
 	world.resident_selection.select_building(home)
-	world.game_ui.info_panel.set_expanded(true);world.game_ui.info_panel.select_tab(unit.id)
+	world.game_ui.info_panel.set_expanded(true);world.building_card_view().show_household(unit.id)
 	var button: Button=world.building_card_view().household_views[unit.id].button
 	if DisplayServer.get_name()=="headless":button.pressed.emit()
 	else:
@@ -88,7 +88,7 @@ func inhabited_upgrade() -> void:
 	await observe(world,home,"home_I_sleep")
 	card.upgrade_confirm.pressed.emit()
 	check(home.is_upgrading() and not home.work_paused and claim_snapshot(world,home)==original,"Starting B2 neither evicts sleepers nor waits for morning")
-	check(card.available_tabs()==[&"info",first.id] and card.household_views[first.id].button.disabled and card.household_views[first.id].title.text.contains("закрыты"),"Existing unit stays visible with an explicit admission block")
+	check(card.available_tabs()==[&"info"] and card.household_views[first.id].button.disabled and card.household_views[first.id].button.tooltip_text.contains("приостановлено"),"Existing unit stays visible with an explicit admission block")
 	check(not pc.assign_household(tenants[4].data.id,first.id),"Domain admission blocked independently of disabled button")
 	# Wake/re-enter one original tenant while the additional project exists.
 	tenants[0].schedule._on_phase_changed("Утро");tenants[0].schedule._on_phase_changed("Ночь");finish_sleep(tenants[0])
@@ -102,7 +102,7 @@ func inhabited_upgrade() -> void:
 	check(home.level==2 and home.households.size()==2 and home.households[0]==first and world.build_grid.occupied_cells(home.id)==footprint,"Two physical builders finish all material deliveries on the same inhabited footprint")
 	check(claim_snapshot(world,home)==original and world.building_uses.view(home.id).get_markers(Slot)==markers,"Completion preserves existing physical claims and authored layout objects")
 	check(Layouts.validate(world.building_uses.view(home.id).layout,home.definition),"Eight physical beds validate their level, groups and capsule separation")
-	check(card.available_tabs()==[&"info",first.id,home.households[1].id] and card.housing_count.text=="Жильцы: 4 / 8", "Atomic completion updates existing dynamic tabs and total count")
+	check(card.available_tabs()==[&"info"] and card.household_views.size()==2 and card.housing_count.text.begins_with("Жильцы: 4 / 8"), "Atomic completion updates existing dynamic tabs and total count")
 	check(world.building_uses.choices(home.id,3,Vector3.ZERO,home.households[1].id).size()==4 and world.building_uses.choices(home.id,3,Vector3.ZERO,first.id).is_empty(),"Free second household cannot satisfy a full first household")
 	check(world.building_uses.acquire(home.id,3,"ambiguous",Vector3.ZERO)==null,"HOME II refuses an ambiguous physical sleep without a committed unit")
 	await observe(world,home,"home_II_empty_second")
@@ -149,7 +149,7 @@ func cancellation_stages() -> void:
 		var world=F.create(self);var home=F.building(world,T.HOME,Vector3(-12,0,16));var builders=workers(world,1 if when==&"last" else 2)
 		var actor=world.resident_runtimes[2];var first=home.households[0];world.player_control.assign_household(actor.data.id,first.id);actor.schedule.work_decision=Callable()
 		actor.schedule._on_phase_changed("Ночь");finish_sleep(actor);var position: Vector3=actor.view.global_position
-		world.resident_selection.select_building(home);world.game_ui.info_panel.set_expanded(true);world.game_ui.info_panel.select_tab(first.id)
+		world.resident_selection.select_building(home);world.game_ui.info_panel.set_expanded(true);world.building_card_view().show_household(first.id)
 		world.building_card_view().household_views[first.id].button.pressed.emit()
 		world.settlement_panel.activate_row(world.resident_runtimes[3].data.id)
 		check(world.start_building_upgrade(home.id) and actor.data.activity==Activity.SLEEPING,"Cancellation fixture starts B2 without waking its tenant")

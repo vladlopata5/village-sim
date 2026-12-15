@@ -73,7 +73,7 @@ func run() -> void:
 		world.resident_selection.select_building(site)
 		for resource in R.values():
 			check(site.get_missing_amount(resource) == site.current_construction_stage().materials.get(resource,0),"Missing amount matches recipe")
-			check(((preload("res://scripts/resource_type.gd").display_name(resource) + ":") in card.construction_materials.text) == site.current_construction_stage().materials.has(resource),"Card only lists active-stage required resources")
+			check(((preload("res://scripts/resource_type.gd").display_name(resource) + "  ") in preload("res://tests/residents_ui_fixture.gd").widget_text(card.construction_materials)) == definition.construction_requirements.has(resource),"Card lists total requirements, including later stages")
 		var button: Button = world.construction_panel.catalogue.tile_for_type(category)
 		check(button != null,"Construction catalogue exposes type")
 		world.resident_selection.clear()

@@ -132,22 +132,28 @@ func _run() -> void:
 	var card = scene.resident_card_view()
 	card.set_process(false)
 	scene.resident_selection.select(actor.data)
-	for skill in Skill.Type.values(): check(card.skills_label.text.contains("%s: Профан" % Skill.display_name(skill)), "Selected card shows every skill")
+	var compact: VBoxContainer = card.get_node("%Skills")
+	var full: VBoxContainer = card.get_node("%FullSkills")
+	check(compact.get_child_count() == 0, "Untrained skills are absent from the summary")
+	card.get_node("%SkillsToggle").button_pressed = true
+	check(full.get_child_count() == Skill.Type.size(), "Full catalog remains available")
+	for skill in Skill.Type.values():
+		check(_skill_label(full, skill) == "%s · Профан" % Skill.display_name(skill), "Full catalog shows the starting rank")
+	card.get_node("%SkillsToggle").button_pressed = false
 	actor.data.add_skill_xp(Skill.Type.GATHERING, 400)
-	check(card.skills_label.text.contains("Собирательство: Новичок"), "XP signal updates the rank without showing numeric XP")
+	check(_skill_label(compact, 0) == "Собирательство · Новичок", "XP signal updates the rank")
 	become(scene, actor, Profession.Type.BUILDER)
-	check(card.skills_label.text.contains("Собирательство: Новичок"), "Profession change neither hides nor resets skills")
-	card.skills_label.text = "event-only marker"
+	check(_skill_label(compact, 0) == "Собирательство · Новичок", "Profession change preserves skills")
+	var displayed_rows := compact.get_children()
 	card._refresh()
-	check(card.skills_label.text == "event-only marker", "Regular refresh does not poll skills")
+	check(compact.get_children() == displayed_rows, "Regular refresh does not poll skills")
 	actor.data.add_skill_xp(Skill.Type.CONSTRUCTION, 10000)
-	check(card.skills_label.text.contains("Строительство: Мастер"), "Signal restores rank-only view at the XP cap")
+	check(_skill_label(compact, 0) == "Строительство · Мастер", "Summary sorts by XP and shows the highest rank")
 	var second = scene.resident_runtimes[3]
 	scene.resident_selection.select(second.data)
-	check(not card.skills_label.text.contains("Новичок") and card.skills_label.text.contains("Строительство: Профан") and not card.skills_label.text.contains("XP"), "Selection updates skills for another resident")
-	var shown: String = card.skills_label.text
+	check(compact.get_child_count() == 0, "Selection updates skills for another resident")
 	actor.data.add_skill_xp(Skill.Type.GATHERING, 1)
-	check(card.skills_label.text == shown, "Old resident signal is disconnected")
+	check(compact.get_child_count() == 0, "Old resident signal is disconnected")
 	# Skills have no effect on existing score or production parameters.
 	scene.free()
 	scene = scenario()
@@ -194,3 +200,6 @@ func _run() -> void:
 	scene.free()
 	print("Resident skill checks: %d, failures: %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+func _skill_label(container: VBoxContainer, row: int) -> String:
+	return container.get_child(row).get_child(1).get_child(0).text
