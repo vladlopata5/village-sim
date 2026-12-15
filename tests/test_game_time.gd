@@ -11,7 +11,44 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func check_frame_limit() -> void:
+	var clock := Clock.new()
+	root.add_child(clock)
+	clock.set_process(false)
+	clock.advance(0.875)
+	clock._last_tick_usec = Time.get_ticks_usec() - 2_000_000
+	clock._process(0.0)
+	check(clock.total_minutes == 360 and is_equal_approx(clock._fractional_minutes, 0.975), "Two-second stall contributes only 0.1 seconds at x1 and preserves the remainder")
+	clock.advance(0.0625)
+	check(clock.total_minutes == 361, "Next normal step uses the fraction without catching up the stall")
+
+	clock.set_speed(20)
+	clock.total_minutes = 1378
+	var events: Array[String] = []
+	clock.minute_changed.connect(func(minute: int): events.append(str(minute)))
+	clock.phase_changed.connect(func(phase: String): events.append(phase))
+	clock.set_process(true)
+	var now := Time.get_ticks_usec()
+	clock._last_tick_usec = now - 5_000_000
+	clock.set_speed(4)
+	clock.set_process(false)
+	check(clock.total_minutes == 1380 and clock.speed_multiplier == 4, "Changing speed after a stall caps the pending step at the previous speed")
+	check(events == ["1379", "1380", "Ночь"], "Capped step still emits every minute and the night phase in order")
+	check(clock._last_tick_usec >= now, "Frame clock discards all excess wall time instead of deferring it")
+
+	clock._last_tick_usec = Time.get_ticks_usec()
+	clock.toggle_pause()
+	var remainder := clock._fractional_minutes
+	clock._last_tick_usec = Time.get_ticks_usec() - 5_000_000
+	clock.toggle_pause()
+	check(not paused and clock.total_minutes == 1380 and is_equal_approx(clock._fractional_minutes, remainder), "Resuming discards paused wall time and keeps fractional minutes")
+	for _frame in range(4):
+		clock.advance(0.0625)
+	check(clock.total_minutes == 1381, "Normal frames resume at the selected speed")
+	clock.free()
+
 func _run() -> void:
+	check_frame_limit()
 	var clock = Clock.new()
 	root.add_child(clock)
 	clock.set_process(false)
@@ -19,7 +56,8 @@ func _run() -> void:
 	for speed in [1, 2, 4, 10, 20]:
 		clock.total_minutes = 360
 		clock.set_speed(speed)
-		clock.advance(10.0)
+		for _frame in range(160):
+			clock.advance(0.0625)
 		check(clock.total_minutes == 360 + 10 * speed, "Speed x%d" % speed)
 	clock.set_speed(1)
 	clock.total_minutes = 360
@@ -48,7 +86,7 @@ func _run() -> void:
 	clock.total_minutes = 360
 	clock.phase_changed.connect(func(phase: String): transitions.append(phase))
 	clock.advance(1440.0)
-	check(transitions == ["День", "Вечер", "Ночь", "Утро"], "Long frame emits every crossed phase")
+	check(transitions == ["День", "Вечер", "Ночь", "Утро"], "Explicit time advance emits every crossed phase")
 	# Equal elapsed time with different frame sizes gives equal simulation time.
 	var slow = Clock.new()
 	var fast = Clock.new()
@@ -57,9 +95,9 @@ func _run() -> void:
 	slow.set_process(false)
 	fast.set_process(false)
 	for _frame in range(30):
-		slow.advance(0.5)
+		slow.advance(0.0625)
 	for _frame in range(120):
-		fast.advance(0.125)
+		fast.advance(0.015625)
 	check(slow.total_minutes == fast.total_minutes, "Frame rate independence")
 	clock.queue_free()
 	slow.queue_free()

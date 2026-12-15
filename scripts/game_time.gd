@@ -2,6 +2,7 @@ extends Node
 ## Simulation time has no dependencies on the visual world.
 const Season = preload("res://scripts/season.gd")
 const SUPPORTED_SPEEDS := [1, 2, 4, 10, 20]
+const MAX_FRAME_SECONDS := 0.1
 const MINUTES_PER_DAY := 1440
 const NIGHT_START := 1380 # 23:00, existing schedule boundary.
 const NIGHT_END := 360 # 06:00 of the next day.
@@ -21,11 +22,11 @@ func _ready() -> void:
 	_last_tick_usec = Time.get_ticks_usec()
 
 func _process(_delta: float) -> void:
-	# Monotonic time includes long frames without the engine's delta clamping.
 	var now := Time.get_ticks_usec()
 	var elapsed := float(now - _last_tick_usec) / 1000000.0
+	# Reset to the real timestamp so time beyond the frame limit is discarded.
 	_last_tick_usec = now
-	advance(elapsed)
+	advance(minf(elapsed, MAX_FRAME_SECONDS))
 
 func advance(real_seconds: float) -> void:
 	if get_tree().paused or real_seconds <= 0.0:
