@@ -117,8 +117,16 @@ func continue_intent(previous: ResidentIntent, next: ResidentIntent) -> bool:
 
 func begin_player_intent(intent: ResidentIntent) -> bool:
 	if intent == null: return false
+	var previous := stage_player_intent(intent)
+	return publish_player_intent(intent,previous)
+
+func stage_player_intent(intent: ResidentIntent) -> ResidentIntent:
 	player_controlled = true # Lock before any reservation cleanup emits world events.
-	return _replace_forced(intent, 0)
+	return _stage_forced(intent,0)
+
+func publish_player_intent(intent: ResidentIntent, previous: ResidentIntent) -> bool:
+	if _forced_intent != intent: return false
+	return _finish_forced(intent,previous)
 
 func retain_current_as_critical(intent: ResidentIntent, critical_priority: int) -> bool:
 	# Protect compatible execution without reactivation, interrupt signals or lost pending.
@@ -135,10 +143,16 @@ func force_set_intent(intent: ResidentIntent, critical_priority: int = 1) -> boo
 	return _replace_forced(intent, critical_priority)
 
 func _replace_forced(intent: ResidentIntent, critical_priority: int) -> bool:
+	return _finish_forced(intent,_stage_forced(intent,critical_priority))
+
+func _stage_forced(intent: ResidentIntent, critical_priority: int) -> ResidentIntent:
 	var previous := current_intent
 	forced_priority = critical_priority
 	pending_intent = ResidentIntent.new()
 	_forced_intent = intent # Reject ordinary submissions during cleanup too.
+	return previous
+
+func _finish_forced(intent: ResidentIntent, previous: ResidentIntent) -> bool:
 	forced_interrupt.emit(previous)
 	if _forced_intent != intent:
 		return false # A newer critical action won during synchronous cleanup.
@@ -169,6 +183,10 @@ func cancel_current(intent: ResidentIntent) -> bool:
 	return true
 
 ## Executor failure is cancellation, never arrival/completion. Reuses forced cleanup.
+func cancel_player_intent(expected: ResidentIntent) -> bool:
+	if player_controlled and _forced_intent == expected: return abort_current(current_intent)
+	return abort_current(expected)
+
 func abort_current(expected: ResidentIntent) -> bool:
 	if expected != current_intent: return false
 	player_controlled = false

@@ -3,6 +3,7 @@ extends "res://scripts/main.gd"
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 const Executor = preload("res://scripts/world_3d/resident_executor_3d.gd")
 const SELECTION_DRAG_THRESHOLD := 7.0
+const GroupMovePositions = preload("res://scripts/world_3d/group_move_positions.gd")
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const ResidentView = preload("res://scripts/world_3d/resident_view_3d.gd")
@@ -113,6 +114,7 @@ func _ready() -> void:
 	player_control.upgrade_cancel_command = cancel_building_upgrade
 	game_ui.cancel_world_tool = _cancel_active_world_tool
 	game_ui.bind_context_menu(interaction_menu)
+	interactions.plan_group_move = _plan_group_move
 	_selection_box.name = "SelectionBox"
 	_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_selection_box.z_index = 5
@@ -1044,15 +1046,29 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 			else: resident_selection.select(collider.resident_data)
 		elif collider is BuildingView: resident_selection.select_building(collider.building_data)
 		else: resident_selection.clear()
-	elif button == MOUSE_BUTTON_RIGHT and resident_selection.selected_resident != null:
-		var data = resident_selection.selected_resident
-		if data.is_visitor: return
-		if collider is ResidentView: interaction_menu.open_for([data.id], StringName(collider.resident_data.id), screen)
-		elif collider is BuildingView: interaction_menu.open_for([data.id], collider.building_data.id, screen)
-		elif collider!=null and collider.has_meta("animal_id"):interaction_menu.open_for([data.id],collider.get_meta("animal_id"),screen)
+	elif button == MOUSE_BUTTON_RIGHT:
+		var ids: Array = resident_selection.resident_ids
+		if ids.is_empty() or (resident_selection.selected_resident != null and resident_selection.selected_resident.is_visitor): return
+		if collider is ResidentView: interaction_menu.open_for(ids,StringName(collider.resident_data.id),screen)
+		elif collider is BuildingView: interaction_menu.open_for(ids,collider.building_data.id,screen)
+		elif collider != null and collider.has_meta("animal_id"): interaction_menu.open_for(ids,collider.get_meta("animal_id"),screen)
 		elif collider == $World/Ground and hit.has("position"):
 			interaction_menu.hide()
-			player_control.move_to(data.id, Coordinates.to_sim(hit.position))
+			var destination := Coordinates.to_sim(hit.position)
+			if ids.size() == 1: player_control.move_to(ids[0],destination)
+			else: player_control.move_group(_plan_group_move(ids,destination))
+
+func _plan_group_move(ids: Array, destination: Vector2) -> Dictionary:
+	var required := {}
+	for id: String in ids:
+		if not player_control.can_stage_move(id): return {}
+		required[id] = true
+	var origins := {}
+	for runtime in resident_runtimes:
+		if is_instance_valid(runtime) and is_instance_valid(runtime.view) and required.has(runtime.data.id):
+			origins[runtime.data.id] = runtime.view.get_exit_world_position()
+	if origins.size() != ids.size(): return {}
+	return GroupMovePositions.plan(navigation,origins,Coordinates.to_world(destination))
 
 func _set_navigation_debug(enabled: bool) -> void:
 	navigation_debug.set_enabled(enabled)

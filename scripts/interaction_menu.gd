@@ -1,6 +1,8 @@
 extends PanelContainer
 ## Renders options and delegates execution. No knowledge of buildings, needs or jobs.
 var service: RefCounted
+var group_position: Callable
+var group_style: StyleBox
 var resident_ids: Array = []
 var options: Array = []
 var _column := VBoxContainer.new()
@@ -9,7 +11,10 @@ func _ready() -> void:
 	add_child(_column)
 	hide()
 func open_for(ids: Array, target_id: StringName, screen_position: Vector2) -> void:
+	hide()
 	resident_ids = ids.duplicate()
+	if ids.size() > 1 and group_style != null: add_theme_stylebox_override("panel",group_style)
+	else: remove_theme_stylebox_override("panel")
 	options = service.get_interactions(resident_ids, target_id)
 	for child in _column.get_children():
 		_column.remove_child(child)
@@ -26,7 +31,11 @@ func open_for(ids: Array, target_id: StringName, screen_position: Vector2) -> vo
 		button.pressed.connect(_choose.bind(option))
 		_column.add_child(button)
 	size = Vector2.ZERO
-	position = screen_position.clamp(Vector2.ZERO, (get_viewport_rect().size - get_combined_minimum_size()).max(Vector2.ZERO))
+	var extent := get_combined_minimum_size()
+	position = screen_position.clamp(Vector2.ZERO, (get_viewport_rect().size - extent).max(Vector2.ZERO))
+	if ids.size() > 1 and group_position.is_valid():
+		var candidate: Variant = group_position.call(screen_position,extent)
+		if candidate is Vector2: position = candidate
 	show()
 func _choose(option: RefCounted) -> void:
 	hide()

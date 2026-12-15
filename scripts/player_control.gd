@@ -79,6 +79,26 @@ func add_assignment(resident_id: String, assignment: Assignment) -> bool:
 	var controller: Node = _assignments.get(resident_id)
 	return is_instance_valid(controller) and controller.add(assignment)
 
+func assignment_error(resident_id: String, assignment: Assignment) -> String:
+	var controller: Node = _assignments.get(resident_id)
+	if not _residents.has(resident_id) or _unregistering_residents.has(resident_id) or not is_instance_valid(controller):
+		return "Житель недоступен"
+	return controller.addition_error(assignment)
+
+func add_group_assignments(ids: Array, type: StringName, target: StringName) -> bool:
+	if ids.is_empty() or type not in [Assignment.EAT_AT_TARGET,Assignment.TALK_TO]: return false
+	var orders := {}
+	for id: String in ids:
+		if orders.has(id): return false
+		var order := Assignment.new(&"",id,type,target)
+		if not assignment_error(id,order).is_empty(): return false
+		orders[id] = [_assignments[id],order]
+	# Publish after all personal queues contain the order.
+	for entry in orders.values(): entry[0].stage_assignment(entry[1])
+	for entry in orders.values():
+		if is_instance_valid(entry[0]): entry[0].publish_assignment(entry[1])
+	return true
+
 func cancel_assignment(resident_id: String, assignment_id: StringName) -> bool:
 	var controller: Node = _assignments.get(resident_id)
 	return is_instance_valid(controller) and controller.cancel(assignment_id)
@@ -170,12 +190,51 @@ func move_to(resident_id: String, destination: Vector2) -> bool:
 	var controller: Node = _commands.get(resident_id)
 	return is_instance_valid(controller) and controller.move_to(destination)
 
+func can_stage_move(id: String) -> bool:
+	return _residents.has(id) and not _unregistering_residents.has(id) and is_instance_valid(_commands.get(id))
+
+func move_group(destinations: Dictionary) -> bool:
+	if destinations.is_empty(): return false
+	for id: String in destinations:
+		if not can_stage_move(id) or not destinations[id].is_finite(): return false
+	var orders: Array = []
+	for id: String in destinations:
+		var controller: Node = _commands[id]
+		orders.append([controller,controller.stage_move(destinations[id])])
+	for entry in orders:
+		if is_instance_valid(entry[0]): entry[0].publish_move(entry[1])
+	return true
+
 func assign_workplace(resident_id: String, location_id: StringName, profession: int = -1) -> bool:
 	var role := _default_profession(get_building(location_id)) if profession == -1 else profession
 	var error := workplace_assignment_error(resident_id,location_id,role)
 	if error == ALREADY_ASSIGNED: return true # Preserve idempotent domain calls; the UI disables the action.
 	if not error.is_empty(): return false
 	return _assign(resident_id,role,location_id)
+
+func _has_duplicate_members(ids: Array) -> bool:
+	var unique := {}
+	for id in ids: unique[id] = true
+	return unique.size() != ids.size()
+
+func group_workplace_error(ids: Array, location_id: StringName, profession: int = -1) -> String:
+	if ids.is_empty(): return "Группа пуста"
+	if _has_duplicate_members(ids): return "Повторяющиеся участники группы"
+	var role := _default_profession(get_building(location_id)) if profession == -1 else profession
+	for id: String in ids:
+		var error := _workplace_assignment_error(id,location_id,role,false)
+		if not error.is_empty(): return error
+	var places := get_free_staff_places(location_id,role)
+	return "Для всей группы не хватает вакансий" if places >= 0 and places < ids.size() else ""
+
+func assign_group_workplace(ids: Array, location_id: StringName, profession: int = -1) -> bool:
+	if not group_workplace_error(ids,location_id,profession).is_empty(): return false
+	var role := _default_profession(get_building(location_id)) if profession == -1 else profession
+	var residents := ids.map(func(id): return _residents[id])
+	for resident in residents: _stage_workplace(resident,role,location_id)
+	for resident in residents:
+		if is_resident_active(resident): _publish_workplace(resident)
+	return true
 
 func register_intents(resident_id: String, controller: Node) -> void:
 	_intents[resident_id] = controller
@@ -200,14 +259,20 @@ func _assign(resident_id: String, profession: Profession.Type, location_id: Stri
 	var resident: RefCounted = _residents.get(resident_id)
 	if resident == null: return false
 	if resident.profession == profession and resident.work_location_id == location_id and resident.work_area_id.is_empty(): return true
+	_stage_workplace(resident,profession,location_id)
+	_publish_workplace(resident)
+	return true
+
+func _stage_workplace(resident: RefCounted, profession: int, location_id: StringName) -> void:
 	resident.profession = profession
 	resident.work_location_id = location_id
 	resident.work_area_id = &""
+
+func _publish_workplace(resident: RefCounted) -> void:
 	# No intent replacement or decision request: finish the committed operation first.
-	if logger != null: logger.info(EventLog.AI, "%s: назначение профессии — %s" % [resident.resident_name, Profession.display_name(profession)])
-	profession_changed.emit(resident_id)
-	work_assignment_changed.emit(resident_id)
-	return true
+	if logger != null: logger.info(EventLog.AI, "%s: назначение профессии — %s" % [resident.resident_name, Profession.display_name(resident.profession)])
+	profession_changed.emit(resident.id)
+	work_assignment_changed.emit(resident.id)
 
 
 func get_building(building_id: StringName) -> RefCounted:
@@ -236,6 +301,9 @@ func profession_eligibility_error(resident_id: String, profession: int) -> Strin
 	if profession not in Profession.Type.values(): return "Профессия недоступна"
 	return "" # No age/skill/building/vacancy requirement exists for eligibility.
 func home_assignment_error(resident_id: String, building_id: StringName) -> String:
+	return _home_assignment_error(resident_id,building_id,true)
+
+func _home_assignment_error(resident_id: String, building_id: StringName, check_capacity: bool) -> String:
 	var resident = _residents.get(resident_id)
 	var building := get_building(building_id)
 	if resident == null: return "Житель не найден"
@@ -246,7 +314,7 @@ func home_assignment_error(resident_id: String, building_id: StringName) -> Stri
 	if not is_housing_target(building): return "Здание не предназначено для заселения"
 	if get_household_home(resident.household_id)==building: return "Житель уже живёт здесь"
 	if building.households.size()!=1: return "Выберите конкретное хозяйство"
-	if get_home_occupants(building_id).size() >= building.housing_capacity(): return "В доме нет свободных мест"
+	if check_capacity and get_home_occupants(building_id).size() >= building.housing_capacity(): return "В доме нет свободных мест"
 	return ""
 
 func get_household_home(household_id: StringName) -> RefCounted:
@@ -303,6 +371,35 @@ func get_home_occupants(building_id: StringName) -> Array:
 func assign_home(resident_id: String, building_id: StringName) -> bool:
 	if not home_assignment_error(resident_id,building_id).is_empty(): return false
 	return assign_household(resident_id,get_building(building_id).households[0].id)
+func group_home_error(ids: Array, building_id: StringName, leaving := false) -> String:
+	if ids.is_empty(): return "Группа пуста"
+	if _has_duplicate_members(ids): return "Повторяющиеся участники группы"
+	var building := get_building(building_id)
+	if not is_housing_target(building) or _unregistering_buildings.has(building_id): return "Дом недоступен"
+	for id: String in ids:
+		if leaving:
+			var resident: RefCounted = _residents.get(id)
+			if not is_resident_active(resident) or get_household_home(resident.household_id) != building:
+				return "Не все выбранные жители живут здесь"
+		else:
+			var error := _home_assignment_error(id,building_id,false)
+			if not error.is_empty(): return error
+	if not leaving and get_home_occupants(building_id).size() + ids.size() > building.housing_capacity():
+		return "В доме не хватает мест для всей группы"
+	return ""
+
+func assign_group_home(ids: Array, building_id: StringName, leaving := false) -> bool:
+	if not group_home_error(ids,building_id,leaving).is_empty(): return false
+	var household: StringName = &"" if leaving else get_building(building_id).households[0].id
+	var previous := {}
+	for id: String in ids:
+		var resident: RefCounted = _residents[id]
+		previous[resident] = resident.stage_household(household)
+	for resident in previous:
+		if is_resident_active(resident) and resident.household_id == household:
+			resident.household_changed.emit(previous[resident],household)
+	return true
+
 func clear_home(resident_id: String) -> bool: return clear_household(resident_id)
 func _on_resident_household_changed(previous: StringName, current: StringName, resident_id: String) -> void:
 	var resident = get_resident(resident_id)
@@ -344,6 +441,9 @@ func get_free_staff_places(location_id: StringName, profession: int) -> int:
 	return maxi(0,capacity-workers.size())
 
 func workplace_assignment_error(resident_id: String, location_id: StringName, profession: int = -1) -> String:
+	return _workplace_assignment_error(resident_id,location_id,profession,true)
+
+func _workplace_assignment_error(resident_id: String, location_id: StringName, profession: int, check_capacity: bool) -> String:
 	var building := get_building(location_id)
 	if building == null or _unregistering_buildings.has(location_id): return "Здание недоступно"
 	if not building.is_built(): return "Здание ещё строится"
@@ -356,6 +456,7 @@ func workplace_assignment_error(resident_id: String, location_id: StringName, pr
 	elif role == Profession.Type.NONE or role != building.definition.worker_profession:
 		return "Здание не поддерживает эту профессию"
 	if resident.work_location_id == location_id and resident.profession == role: return ALREADY_ASSIGNED
+	if not check_capacity: return ""
 	var capacity := get_staff_capacity(location_id,role)
 	var workers := get_porters(location_id) if role == Profession.Type.PORTER else get_production_workers(location_id)
 	if (role == Profession.Type.PORTER or capacity > 0) and workers.size() >= capacity:

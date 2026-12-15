@@ -31,12 +31,19 @@ var work_location_id: StringName = &"":
 		work_assignment_revision += 1
 signal household_changed(previous: StringName, current: StringName)
 # Sole permanent housing relationship. Invalid/empty references are homeless data.
-var household_id: StringName = &"":
+var _household_id: StringName = &""
+var household_id: StringName:
+	get: return _household_id
 	set(value):
-		if household_id==value: return
-		var previous := household_id
-		household_id=value
+		if _household_id == value: return
+		var previous := stage_household(value)
 		household_changed.emit(previous,value)
+
+func stage_household(value: StringName) -> StringName:
+	var previous := _household_id
+	_household_id = value
+	return previous
+
 var id: String
 var resident_name: String:
 	set(value):

@@ -128,6 +128,8 @@ func close_top_dialog(dialog: Control=null) -> void:
 func bind_context_menu(menu: Control) -> void:
 	context_menu = menu
 	menu.z_index=4 # Context actions remain above the new overlapping surfaces.
+	menu.group_position = placement_hint_position
+	menu.group_style = get_theme_stylebox("panel","WindowPanel")
 	register_pointer_control(menu)
 func try_escape() -> bool:
 	if is_instance_valid(_top_dialog) and _top_dialog.visible:

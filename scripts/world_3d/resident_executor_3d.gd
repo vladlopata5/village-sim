@@ -30,10 +30,12 @@ func setup(data: RefCounted) -> void:
 func get_world_position() -> Vector3: return global_position
 func get_sim_position() -> Vector2: return Coordinates.to_sim(get_world_position())
 # Interrupted cargo cannot be left inside a hard-blocked interior.
-func get_drop_sim_position() -> Vector2:
+func get_drop_sim_position() -> Vector2: return Coordinates.to_sim(get_exit_world_position())
+
+func get_exit_world_position() -> Vector3:
 	if not is_instance_valid(_marker):
-		return Coordinates.to_sim(_entry_position) if not _building.is_empty() else get_sim_position()
-	return Coordinates.to_sim(_entry_position) if _marker.purpose!=Slot.Purpose.CONSTRUCTION else get_sim_position()
+		return _entry_position if not _building.is_empty() else get_world_position()
+	return _entry_position if _marker.purpose != Slot.Purpose.CONSTRUCTION else get_world_position()
 func set_selected(value: bool) -> void: view.set_selected(value)
 func set_time_speed(multiplier: int) -> void: _time_speed = multiplier
 func move_to(target: Vector2, prepared: Dictionary = {}) -> void:

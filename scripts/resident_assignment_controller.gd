@@ -37,23 +37,37 @@ func setup(data: RefCounted, needs: Node, intents: Node, social: Node = null, cl
 	needs.eat_started.connect(_on_eat_started)
 	needs.eat_outcome.connect(_on_eat_outcome)
 
+func addition_error(assignment: Assignment) -> String:
+	if assignment == null or assignment.resident_id != _data.id or assignment.type not in [Assignment.EAT_AT_TARGET, Assignment.TALK_TO, Assignment.CAPTURE_SHEEP]:
+		return "Поручение недоступно"
+	if assignment.state != Assignment.State.QUEUED or not assignment.target is StringName:
+		return "Некорректная цель поручения"
+	if assignment.type == Assignment.CAPTURE_SHEEP:
+		var error: String = capture_error.call(assignment.target) if capture_error.is_valid() else "Мне некуда привести овцу"
+		if not error.is_empty(): return error
+	elif not _target_exists(assignment):
+		return "Цель поручения недоступна"
+	var id := assignment.id if not assignment.id.is_empty() else StringName("%s_assignment_%d" % [_data.id,_serial + 1])
+	return "Поручение уже существует" if find(id) != null else ""
+
 func add(assignment: Assignment) -> bool:
-	if assignment == null or assignment.resident_id != _data.id or assignment.type not in [Assignment.EAT_AT_TARGET, Assignment.TALK_TO, Assignment.CAPTURE_SHEEP]: return false
-	if assignment.state != Assignment.State.QUEUED or not assignment.target is StringName: return false
-	if assignment.type==Assignment.CAPTURE_SHEEP:
-		var error: String=capture_error.call(assignment.target) if capture_error.is_valid() else "Мне некуда привести овцу"
-		if not error.is_empty():
-			if capture_refused.is_valid(): capture_refused.call(error)
-			return false
-	if not _target_exists(assignment): return false
-	if assignment.id == &"":
+	var error := addition_error(assignment)
+	if not error.is_empty():
+		if assignment != null and assignment.type == Assignment.CAPTURE_SHEEP and capture_refused.is_valid(): capture_refused.call(error)
+		return false
+	stage_assignment(assignment)
+	publish_assignment(assignment)
+	return true
+
+func stage_assignment(assignment: Assignment) -> void:
+	if assignment.id.is_empty():
 		_serial += 1
-		assignment.id = StringName("%s_assignment_%d" % [_data.id, _serial])
-	if find(assignment.id) != null: return false
+		assignment.id = StringName("%s_assignment_%d" % [_data.id,_serial])
 	_data.assignments.append(assignment)
+
+func publish_assignment(assignment: Assignment) -> void:
 	_data.notify_assignments_changed()
 	if logger != null: logger.info(EventLog.PLAYER, "%s: добавлено поручение — %s" % [_data.resident_name, _label(assignment)])
-	return true
 
 func finish_capture(assignment: Assignment, successful: bool) -> void:
 	if active_assignment==assignment: _change_state(assignment,Assignment.State.COMPLETED if successful else Assignment.State.CANCELLED)
