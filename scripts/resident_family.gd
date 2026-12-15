@@ -29,7 +29,7 @@ func _person(record: Dictionary) -> RefCounted:
 
 func _current_pair(first: RefCounted, second: RefCounted) -> bool:
 	var registry: RefCounted = _registry.get_ref()
-	return registry != null and first != null and second != null and first != second and registry.is_resident_active(first) and registry.is_resident_active(second)
+	return registry != null and first != null and second != null and first != second and not first.is_visitor and not second.is_visitor and registry.is_resident_active(first) and registry.is_resident_active(second)
 
 func add_parent(parent: RefCounted, child: RefCounted) -> bool:
 	if not _current_pair(parent, child): return false

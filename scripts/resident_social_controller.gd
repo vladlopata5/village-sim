@@ -258,7 +258,7 @@ func _recheck_conversation(minute: int) -> void:
 	if minute < _next_conversation_recheck: return
 	_next_conversation_recheck = minute + Balance.CONVERSATION_RECHECK_MINUTES
 	var current_priority: int = runtime.data.get_need(NeedType.Type.SOCIAL).get_priority()
-	var important: bool = runtime.decision.has_more_important_action(current_priority)
+	var important: bool = not runtime.data.is_visitor and runtime.decision.has_more_important_action(current_priority)
 	var satisfied := current_priority < Balance.NEED_ACTION_THRESHOLD
 	var voluntary := satisfied and rng.randf() < Balance.CONVERSATION_EXIT_CHANCE
 	if logger != null:

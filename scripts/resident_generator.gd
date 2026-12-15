@@ -6,6 +6,7 @@ const NAMES = ["Анна", "Фёдор", "Марина", "Иван", "Дарья
 const Trait = preload("res://scripts/trait_type.gd")
 const NAME_SEXES = [Trait.Sex.Type.FEMALE, Trait.Sex.Type.MALE, Trait.Sex.Type.FEMALE, Trait.Sex.Type.MALE, Trait.Sex.Type.FEMALE]
 const Balance = preload("res://scripts/balance_config.gd")
+const Skill = preload("res://scripts/skill_type.gd")
 var _preference_random = RandomNumberGenerator.new()
 var _random = RandomNumberGenerator.new()
 var _sequence: int = 0
@@ -16,7 +17,7 @@ func _init(seed_value: int, id_namespace: String = "generated") -> void:
 	_preference_random.seed = seed_value ^ 0x50524546
 	_namespace = id_namespace
 
-func generate(display_name: String = "", sex: int = -1):
+func generate(display_name: String = "", sex: int = -1, initial_xp: Dictionary = {}):
 	_sequence += 1
 	var resident_id := "%s_%d_%04d" % [_namespace, _random.seed, _sequence]
 	var generated_name: String = NAMES[_random.randi_range(0, NAMES.size() - 1)]
@@ -30,7 +31,11 @@ func generate(display_name: String = "", sex: int = -1):
 	var hunger := _random.randi_range(10,30)
 	var fatigue := _random.randi_range(5,35)
 	_random.randi_range(45,80) # Preserve the established generator stream, without storing random mood.
-	return Factory.create(resident_id, generated_name if display_name.is_empty() else display_name, age, Profession.Type.NONE, traits, hunger, fatigue, &"", &"", preferences.liked, preferences.disliked, resident_sex)
+	var resident = Factory.create(resident_id, generated_name if display_name.is_empty() else display_name, age, Profession.Type.NONE, traits, hunger, fatigue, &"", &"", preferences.liked, preferences.disliked, resident_sex)
+	for skill in Skill.Type.values():
+		var xp: Variant = initial_xp.get(skill, 0)
+		if xp is int and xp > 0: resident.add_skill_xp(skill, xp)
+	return resident
 
 func generate_traits() -> Array:
 	var available: Array = Trait.GENERATION_POOL.duplicate()

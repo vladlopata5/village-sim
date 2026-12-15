@@ -129,6 +129,9 @@ func observe_relationship(fact: Result) -> void:
 	if registry == null or not fact.belongs_to(registry.social_links): return
 	var packet := fact.snapshot()
 	if packet.type != "relationship.changed" or packet.participants.size() != 2: return
+	for role in ["first", "second"]:
+		var person := fact.active_resident(role, registry)
+		if person != null and person.is_visitor: return
 	var previous: int = packet.context.previous_level
 	var next: int = packet.context.new_level
 	var positive_loss := previous > 0 and next < previous
@@ -293,6 +296,7 @@ func thought_for(person: RefCounted) -> Dictionary:
 	return Conspiracy.thought(trait_topic) if not trait_topic.is_empty() else {}
 
 func conversation_weight(first: RefCounted, second: RefCounted, include_conversation_weight: bool = true) -> float:
+	if (first != null and first.is_visitor) or (second != null and second.is_visitor): return 1.0
 	for index in range(_active.size() - 1, -1, -1):
 		var story: Dictionary = _active[index]
 		var definition: Dictionary = _definitions[story.definition_id]
@@ -311,7 +315,7 @@ func conversation_weight(first: RefCounted, second: RefCounted, include_conversa
 	return 1.0
 
 func contact_modifiers(first: RefCounted, second: RefCounted) -> Dictionary:
-	if first == null or second == null or first == second: return {}
+	if first == null or second == null or first == second or first.is_visitor or second.is_visitor: return {}
 	var actor: Dictionary = {}
 	var other: Dictionary = {}
 	var has_solo := false
@@ -847,7 +851,7 @@ func _remove_story_moodlet(instance: String) -> void:
 	if store != null: store.remove(marker.entry)
 
 func _current(person: RefCounted, registry: RefCounted) -> bool:
-	return person != null and registry.get_resident(person.id) == person and registry.is_resident_active(person)
+	return person != null and not person.is_visitor and registry.get_resident(person.id) == person and registry.is_resident_active(person)
 
 func _person(identity: Dictionary, registry: RefCounted) -> RefCounted:
 	if identity.is_empty(): return null

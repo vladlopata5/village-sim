@@ -10,6 +10,8 @@ const Map = preload("res://scripts/generated_map.gd")
 const MapGenerator = preload("res://scripts/map_generator.gd")
 const Foundation = preload("res://scripts/world_3d/camp_foundation.gd")
 @export var procedural_map := false
+@export var visitors_enabled := false
+var visitors: Node
 ## Assign a seed to reproduce a map. Leaving it unset generates a fresh seed at launch.
 @export var map_seed: int:
 	set(value):
@@ -246,6 +248,11 @@ func _ready() -> void:
 		add_child(foundation)
 		foundation.setup(self,generated_map,map_profile,_initial_pause)
 		tree_exiting.connect(_release_foundation_pause)
+	if visitors_enabled:
+		visitors = preload("res://scripts/world_3d/settlement_visitors.gd").new()
+		add_child(visitors)
+		visitors.setup(self, MapGenerator.stage_seed(map_seed, 0, "visitor_arrivals"))
+		resident_card_view().invite_requested.connect(visitors.invite)
 
 func _resolve_map_seed(arguments: PackedStringArray) -> int:
 	for index in range(arguments.size()-1,-1,-1):
@@ -921,6 +928,7 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 		else: resident_selection.clear()
 	elif button == MOUSE_BUTTON_RIGHT and resident_selection.selected_resident != null:
 		var data = resident_selection.selected_resident
+		if data.is_visitor: return
 		if collider is ResidentView: interaction_menu.open_for([data.id], StringName(collider.resident_data.id), screen)
 		elif collider is BuildingView: interaction_menu.open_for([data.id], collider.building_data.id, screen)
 		elif collider!=null and collider.has_meta("animal_id"):interaction_menu.open_for([data.id],collider.get_meta("animal_id"),screen)
@@ -994,7 +1002,8 @@ func _physical_operation_location(runtime: Node) -> StringName:
 	return id if not id.is_empty() else social_venues.physical_location_id(runtime.data.id)
 
 func _leisure_options(resident_id: String) -> Array:
-	var origin: Variant=_food_position_2d(resident_id)
+	var person: RefCounted = player_control.get_resident(resident_id)
+	var origin: Variant = _production_position_2d(resident_id) if person != null and person.is_visitor else _food_position_2d(resident_id)
 	return preload("res://scripts/world_3d/leisure_places_3d.gd").collect(buildings,world_locations,building_uses,navigation,Coordinates.to_world(origin)) if origin is Vector2 else []
 func _wander_target_2d(rng: RandomNumberGenerator, resident_id: String):
 	var origin: Variant = _production_position_2d(resident_id)
@@ -1471,7 +1480,8 @@ func _bind_miner(runtime: ResidentRuntime) -> void:
 
 func register_spawned_resident(data: ResidentData, point: Vector3) -> ResidentRuntime:
 	# Same production wiring as starter residents; data owns no duplicated position.
-	if find_resident(data.id)!=null: return null
+	var existing: RefCounted = player_control.get_resident(data.id)
+	if find_resident(data.id)!=null or (existing != null and (existing != data or not data.is_visitor)): return null
 	residents.append(data)
 	var runtime := _create_resident_runtime(data,Coordinates.to_sim(point))
 	_bind_resident_control(runtime)
@@ -1479,7 +1489,12 @@ func register_spawned_resident(data: ResidentData, point: Vector3) -> ResidentRu
 	_bind_resident_logistics(runtime)
 	_bind_lumberjack(runtime)
 	_bind_miner(runtime)
-	player_control.register_resident(data)
+	if data.is_visitor:
+		var promoted := player_control.promote_visitor(data)
+		assert(promoted, "A live visitor must keep their registered identity")
+		if resident_selection.selected_resident == data: runtime.view.set_selected(true)
+	else:
+		player_control.register_resident(data)
 	_update_population()
 	return runtime
 

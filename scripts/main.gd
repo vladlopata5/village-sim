@@ -286,7 +286,16 @@ func _process_lessons() -> void:
 
 func _handle_day_fact(fact: RefCounted, admission: float) -> void:
 	var offered: Dictionary = story_event_catalog.prepare(fact, story_director, player_control)
-	day_events.handle(fact, admission, offered.definitions, _day_background + _temporary_background(fact.snapshot().type), offered.guard, offered.story)
+	var trigger: String = fact.snapshot().type
+	var temporary: Array = []
+	if trigger == "social.resolved":
+		var actor: RefCounted = fact.active_resident("actor", player_control)
+		var other: RefCounted = fact.active_resident("other", player_control)
+		if actor != null and other != null and not actor.is_visitor and not other.is_visitor:
+			temporary = _temporary_background(trigger)
+	else:
+		temporary = _temporary_background(trigger)
+	day_events.handle(fact, admission, offered.definitions, _day_background + temporary, offered.guard, offered.story)
 
 func _temporary_background(trigger: String) -> Array:
 	var result: Array = []

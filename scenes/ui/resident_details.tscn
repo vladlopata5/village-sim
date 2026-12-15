@@ -57,6 +57,12 @@ unique_name_in_owner = true
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 13
 
+[node name="InviteVisitor" type="Button" parent="Column/CompactScroll/Compact"]
+layout_mode = 2
+unique_name_in_owner = true
+visible = false
+text = "Пригласить в поселение"
+
 [node name="Mood" type="Label" parent="Column/CompactScroll/Compact"]
 layout_mode = 2
 unique_name_in_owner = true
@@ -81,6 +87,21 @@ size_flags_horizontal = 3
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
+[node name="VisitorBio" type="VBoxContainer" parent="Column/Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+visible = false
+
+[node name="VisitorTraits" type="Label" parent="Column/Scroll/Content/VisitorBio"]
+layout_mode = 2
+unique_name_in_owner = true
+autowrap_mode = 3
+
+[node name="VisitorSkills" type="Label" parent="Column/Scroll/Content/VisitorBio"]
+layout_mode = 2
+unique_name_in_owner = true
+autowrap_mode = 3
+
 [node name="Hunger" type="Label" parent="Column/Scroll/Content/Bio"]
 layout_mode = 2
 unique_name_in_owner = true

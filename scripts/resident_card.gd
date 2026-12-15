@@ -47,6 +47,7 @@ var area_button: Button
 var area_choice: OptionButton
 var clear_work_button: Button
 signal workplace_requested(resident_id: String)
+signal invite_requested(person: ResidentData)
 var workplace_button: Button
 var profession_choice: OptionButton
 var intent_label: Label
@@ -113,6 +114,7 @@ func _ready() -> void:
 	_work_body().add_child(intent_label)
 	get_node("%SkillsToggle").toggled.connect(skills_label.set_visible)
 	get_node("%ClearHome").pressed.connect(_clear_home)
+	_widget("InviteVisitor").pressed.connect(_invite_selected_visitor)
 
 func bind_control(control: RefCounted) -> void:
 	if _family != null:
@@ -137,6 +139,10 @@ func bind_control(control: RefCounted) -> void:
 	_control.home_changed.connect(_on_home_changed)
 	_refresh_home()
 	_refresh_assignments()
+
+func _invite_selected_visitor() -> void:
+	var person := _selection.selected_resident if _selection != null else null
+	if person != null and person.is_visitor: invite_requested.emit(person)
 
 func _on_profession_selected(index: int) -> void:
 	if _control != null and _selection != null and _selection.selected_resident != null:
@@ -295,6 +301,19 @@ func _refresh_home() -> void:
 func _on_skill_changed(_skill: int, _amount: int, _previous_rank: int) -> void:
 	_refresh_skills()
 func _refresh_skills() -> void:
+	var visitor_skills: Label = _widget("VisitorSkills")
+	visitor_skills.hide()
+	if _assignment_resident != null and _assignment_resident.is_visitor:
+		var skills: Array = Skill.Type.values().filter(func(skill): return _assignment_resident.get_skill_xp(skill) > 0)
+		skills.sort_custom(func(first, second):
+			var a := _assignment_resident.get_skill_xp(first)
+			var b := _assignment_resident.get_skill_xp(second)
+			return a > b if a != b else first < second)
+		var top := PackedStringArray()
+		for skill in skills.slice(0, 3):
+			top.append("%s: %s" % [Skill.display_name(skill), Skill.rank_name(_assignment_resident.get_skill_rank(skill))])
+		visitor_skills.text = "Навыки\n" + "\n".join(top)
+		visitor_skills.visible = not top.is_empty()
 	if _assignment_resident == null:
 		skills_label.text = ""
 		return
@@ -309,6 +328,7 @@ func _refresh_traits() -> void:
 	if _assignment_resident != null:
 		for trait_type in _assignment_resident.traits: names.append("• " + Trait.display_name(trait_type))
 	traits_label.text = "Характер: " + _assignment_resident.trait_description() + "\n" + "\n".join(names) if not names.is_empty() else "Черты: нет"
+	_widget("VisitorTraits").text = traits_label.text
 
 func _on_relationship_changed(_other_id: StringName) -> void:
 	_refresh_relationships()
@@ -397,10 +417,14 @@ func _work_body() -> VBoxContainer:
 	return get_node("%WorkBody")
 func apply_presentation(expanded: bool, tab: StringName) -> void:
 	get_node("%Scroll").visible = expanded
-	get_node("%Bio").visible = tab == &"bio"
-	get_node("%Work").visible = tab == &"work"
-	get_node("%Relations").visible = tab == &"relations"
-	inventory_body.visible = tab == &"inventory"
+	var visitor := _selection != null and _selection.selected_resident != null and _selection.selected_resident.is_visitor
+	_widget("InviteVisitor").visible = visitor
+	_widget("VisitorBio").visible = visitor
+	for label in [summary_label, mood_label, activity_label]: label.visible = not visitor
+	get_node("%Bio").visible = not visitor and tab == &"bio"
+	get_node("%Work").visible = not visitor and tab == &"work"
+	get_node("%Relations").visible = not visitor and tab == &"relations"
+	inventory_body.visible = not visitor and tab == &"inventory"
 	_bind_equipment()
 	_bind_moodlets()
 

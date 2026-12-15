@@ -1,6 +1,7 @@
 extends RefCounted
 const ResidentActivity = preload("res://scripts/resident_activity.gd")
 signal activity_changed
+var is_visitor := false
 var activity: ResidentActivity.Type = ResidentActivity.Type.IDLE:
 	set(value):
 		if activity == value: return

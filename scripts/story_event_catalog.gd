@@ -82,14 +82,14 @@ func prepare(fact: Result, director: RefCounted, registry: RefCounted) -> Dictio
 	var empty: Dictionary = {"definitions": [], "guard": Callable(), "story": {}}
 	if fact == null or director == null or registry == null: return empty
 	var actor := fact.active_resident("actor", registry)
-	if actor == null: return empty
+	if actor == null or actor.is_visitor: return empty
+	var other := fact.active_resident("other", registry) if fact.snapshot().type == "social.resolved" else null
+	if other != null and other.is_visitor: return empty
 	var offered := _prepare_for(fact, director, registry, actor, "actor")
 	if not offered.is_empty(): return offered
-	if fact.snapshot().type == "social.resolved":
-		var other := fact.active_resident("other", registry)
-		if other != null:
-			offered = _prepare_for(fact, director, registry, other, "other")
-			if not offered.is_empty(): return offered
+	if other != null:
+		offered = _prepare_for(fact, director, registry, other, "other")
+		if not offered.is_empty(): return offered
 	return empty
 
 func _prepare_for(fact: Result, director: RefCounted, registry: RefCounted, person: RefCounted, participant_role: String) -> Dictionary:

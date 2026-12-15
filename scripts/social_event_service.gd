@@ -69,9 +69,9 @@ static func _use_opinion_traits(modifier: Dictionary, outcome: Event.Reaction) -
 	return true
 
 func presence(runtime: Node) -> Dictionary:
-	if runtime.data.activity == Activity.Type.EATING and not runtime.needs.meal_location_id().is_empty():
+	if not runtime.data.is_visitor and runtime.data.activity == Activity.Type.EATING and not runtime.needs.meal_location_id().is_empty():
 		return {"building_id": runtime.needs.meal_location_id(), "tags": ["EATING", "VISITOR"]}
-	if runtime.data.activity == Activity.Type.WORKING:
+	if not runtime.data.is_visitor and runtime.data.activity == Activity.Type.WORKING:
 		if runtime.builder.phase == runtime.builder.Phase.BUILDING and runtime.builder.site != null:
 			return {"building_id": runtime.builder.site.id, "tags": ["WORKING", "WORKER"]}
 		if runtime.recipe_work.phase == runtime.recipe_work.Phase.WORKING and runtime.recipe_work.building != null:

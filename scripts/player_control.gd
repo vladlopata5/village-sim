@@ -19,6 +19,7 @@ signal home_changed(resident_id: String, previous: StringName, current: StringNa
 signal household_changed(resident_id: String, previous: StringName, current: StringName)
 var _buildings: Array = [] # Shared world collection, not a separate housing registry.
 var _residents: Dictionary = {}
+var _visitors: Dictionary = {}
 var social_links := preload("res://scripts/social_link_store.gd").new()
 var family := preload("res://scripts/resident_family.gd").new(self)
 var _intents: Dictionary = {}
@@ -122,7 +123,34 @@ func unregister_building(building_id: StringName) -> void:
 func register_commands(resident_id: String, controller: Node) -> void:
 	_commands[resident_id] = controller
 
-func get_resident(resident_id: String): return _residents.get(resident_id)
+# Identity lookup includes visitors for contacts and opinion. The roster remains permanent.
+func get_resident(resident_id: String):
+	var resident: RefCounted = _residents.get(resident_id)
+	return resident if resident != null else _visitors.get(resident_id)
+
+func register_visitor(person: RefCounted) -> bool:
+	if get_resident(person.id) != null or _unregistering_residents.has(person.id): return false
+	person.is_visitor = true
+	var removed := _track_relationship_identity(person)
+	_visitors[person.id] = person
+	_publish_removed_opinions(removed)
+	return true
+
+func promote_visitor(person: RefCounted) -> bool:
+	if _visitors.get(person.id) != person: return false
+	_visitors.erase(person.id)
+	person.is_visitor = false
+	register_resident(person)
+	return get_resident(person.id) == person
+
+func unregister_visitor(person: RefCounted) -> void:
+	if _visitors.get(person.id) != person: return
+	_unregistering_residents[person.id] = true
+	_visitors.erase(person.id)
+	var removed := _forget_relationship_identity(person.id)
+	resident_unregistered.emit(person.id)
+	_unregistering_residents.erase(person.id)
+	_publish_removed_opinions(removed)
 func is_resident_active(resident: RefCounted) -> bool:
 	return resident != null and not _unregistering_residents.has(resident.id) and get_resident(resident.id) == resident
 func get_residents() -> Array: return _residents.values()
@@ -187,11 +215,11 @@ func get_workplace_roles(building_id: StringName) -> Array[int]:
 	if building.definition.porter_capacity > 0: roles.append(Profession.Type.PORTER)
 	return roles # Applicability is known even while construction blocks admission.
 func profession_eligibility_error(resident_id: String, profession: int) -> String:
-	if get_resident(resident_id) == null: return "Житель не найден"
+	if not _residents.has(resident_id): return "Житель не найден"
 	if profession not in Profession.Type.values(): return "Профессия недоступна"
 	return "" # No age/skill/building/vacancy requirement exists for eligibility.
 func home_assignment_error(resident_id: String, building_id: StringName) -> String:
-	var resident = get_resident(resident_id)
+	var resident = _residents.get(resident_id)
 	var building := get_building(building_id)
 	if resident == null: return "Житель не найден"
 	if _unregistering_residents.has(resident_id): return "Житель удаляется"
@@ -216,7 +244,7 @@ func get_household_occupants(household_id: StringName) -> Array:
 	if get_household(household_id)==null: return []
 	return _residents.values().filter(func(resident): return resident.household_id==household_id)
 func household_assignment_error(resident_id: String, household_id: StringName) -> String:
-	var resident = get_resident(resident_id)
+	var resident = _residents.get(resident_id)
 	var household := get_household(household_id)
 	var home := get_household_home(household_id)
 	if resident==null: return "Житель не найден"
@@ -350,7 +378,7 @@ func normalize_porter_assignments() -> Array[String]:
 	return unassigned
 
 func register_resident(resident: RefCounted) -> void:
-	if _residents.has(resident.id) or _unregistering_residents.has(resident.id): return
+	if get_resident(resident.id) != null or _unregistering_residents.has(resident.id): return
 	var removed_opinions := _track_relationship_identity(resident)
 	_residents[resident.id] = resident
 	resident.bind_family(family)
@@ -361,6 +389,9 @@ func register_resident(resident: RefCounted) -> void:
 
 func unregister_resident(resident_id: String, permanent: bool = false) -> void:
 	if _unregistering_residents.has(resident_id): return
+	if _visitors.has(resident_id):
+		unregister_visitor(_visitors[resident_id])
+		return
 	var resident: RefCounted = _residents.get(resident_id)
 	if resident == null:
 		if permanent: _publish_removed_opinions(_forget_relationship_identity(resident_id))

@@ -49,7 +49,8 @@ func _selection_changed() -> void:
 func _sync_tabs() -> void:
 	if selection == null: return
 	var tabs: Array[StringName] = []
-	if selection.selected_resident != null: tabs.assign([&"bio",&"work",&"relations",&"inventory"])
+	if selection.selected_resident != null:
+		if not selection.selected_resident.is_visitor: tabs.assign([&"bio",&"work",&"relations",&"inventory"])
 	elif selection.selected_building != null: tabs = building_details.available_tabs()
 	elif selection.selected_work_area != null: tabs.assign([&"info"])
 	if active_tab not in tabs: active_tab = tabs[0] if not tabs.is_empty() else &""
@@ -157,6 +158,7 @@ func _work_changed(id: String) -> void:
 	_staff_changed()
 func _staff_changed() -> void:
 	if selection.selected_building != null: building_details._refresh()
+	elif selection.selected_resident != null and _tabs.is_empty() and not selection.selected_resident.is_visitor: _sync_tabs()
 func _exit_tree() -> void:
 	if clock != null and clock.minute_changed.is_connected(_minute): clock.minute_changed.disconnect(_minute)
 	if selection != null and selection.selection_changed.is_connected(_selection_changed): selection.selection_changed.disconnect(_selection_changed)
