@@ -20,12 +20,12 @@ func check(ok: bool, message: String) -> void:
 func settle() -> void:
 	await process_frame
 	await process_frame
-func mouse(point: Vector2, button: MouseButton=MOUSE_BUTTON_LEFT, down: bool=true) -> void:
+func mouse(point: Vector2, button: MouseButton=MOUSE_BUTTON_LEFT, down: bool=true, serial := false) -> void:
 	var motion:=InputEventMouseMotion.new()
 	motion.position=point
 	root.push_input(motion,true)
 	var event:=InputEventMouseButton.new()
-	event.position=point;event.button_index=button;event.pressed=down
+	event.position=point;event.button_index=button;event.pressed=down;event.shift_pressed=serial
 	root.push_input(event,true)
 func click(control: Control) -> void:
 	var point:=control.get_global_rect().get_center()
@@ -46,8 +46,8 @@ func world_click(point: Vector3) -> void:
 	var camera: Camera3D=world.get_node("World/Camera3D")
 	var screen:=camera.unproject_position(point)
 	check(not world.game_ui.pointer_blocked(screen),"World confirmation lies outside UI: "+str(screen))
-	mouse(screen)
-	mouse(screen,MOUSE_BUTTON_LEFT,false)
+	mouse(screen,MOUSE_BUTTON_LEFT,true,true)
+	mouse(screen,MOUSE_BUTTON_LEFT,false,true)
 	world._physics_process(0)
 func walk(actor: Node) -> void:
 	for step in range(16000):
@@ -116,10 +116,10 @@ func run() -> void:
 		await capture(prefix+"sawmill_90")
 		var count: int=world.buildings.size()
 		world_click(first_point)
-		check(world.buildings.size()==count+1 and world.placement.is_active() and world.placement.quarter_turns==1,"One GUI world click creates one site and preserves rotation")
+		check(world.buildings.size()==count+1 and world.placement.is_active() and world.placement.quarter_turns==1,"Shift-click creates one site and preserves rotation")
 		var first=world.buildings[-1]
 		world_click(second_point)
-		check(world.buildings.size()==count+2 and world.placement.is_active() and world.buildings[-1].quarter_turns==1,"Second GUI world click creates second site")
+		check(world.buildings.size()==count+2 and world.placement.is_active() and world.buildings[-1].quarter_turns==1,"Second Shift-click creates second site")
 		check(world.player_control.get_building(first.id)==first and world.world_locations.get_view(first.id)!=null,"First real site registered through normal APIs")
 		check(world.player_control.get_building(world.buildings[-1].id)==world.buildings[-1],"Second real site registered")
 		world.building_ghost.refresh()

@@ -51,10 +51,12 @@ signal staffing_requested(profession: int)
 signal household_requested(household_id: StringName)
 var household_views: Dictionary = {} # Stable household ID -> local presentation only.
 signal work_area_requested(building_id: StringName)
+signal work_area_edit_requested(building_id: StringName)
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 const AreaDetails = preload("res://scripts/ui/work_area_details.gd")
 var work_area_section: VBoxContainer
 var work_area_label: Label
+var edit_area_button: Button
 var assign_area_button: Button
 var reset_area_button: Button
 var staffing_buttons: Dictionary = {}
@@ -368,8 +370,13 @@ func _setup_work_area() -> void:
 	assign_area_button.pressed.connect(func():
 		if _building != null: work_area_requested.emit(_building.id))
 	work_area_section.add_child(assign_area_button)
+	edit_area_button = Button.new()
+	edit_area_button.text = "Редактировать область"
+	edit_area_button.pressed.connect(func():
+		if _building != null: work_area_edit_requested.emit(_building.id))
+	work_area_section.add_child(edit_area_button)
 	reset_area_button = Button.new()
-	reset_area_button.text = "Вернуть стандартную"
+	reset_area_button.text = "Снять назначение"
 	reset_area_button.pressed.connect(func():
 		if _building != null and _control != null and _control.get_building(_building.id)==_building: _control.reset_building_work_area(_building.id))
 	work_area_section.add_child(reset_area_button)

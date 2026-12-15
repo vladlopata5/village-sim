@@ -11,32 +11,32 @@ static func categories() -> Array:
 			building(Types.QUARRY,"rock","Добыча и сбор камня в рабочей области каменоломни."),
 		]},
 		{"id":&"production","title":"Производство","entries":[
-			building(Types.FOOD,"kitchen","Грибы + топливо или мука + топливо + вода → 2 порции за 30 минут. Повар: 1; носильщик: 1."),
+			building(Types.FOOD,"kitchen","Готовит еду из грибов и печёт хлеб."),
 			building(Types.SAWMILL,"saw","Производство досок из брёвен."),
-			building(Types.WEAVER_WORKSHOP,"loom","1 шерсть → 1 шерстяная ткань за 60 рабочих минут."),
-			building(Types.TAILOR_WORKSHOP,"needle","3 шерстяные ткани → 1 шерстяная одежда за 120 рабочих минут."),
-			building(Types.WINDMILL,"windmill","2 пшеницы → 1 мука за 60 рабочих минут. Мельник: 1; носильщик необязателен."),
-			building(Types.POTTERY_WORKSHOP,"pottery","1 глина + 1 топливо → 1 кирпич за 30 рабочих минут."),
-			building(Types.STONEMASON_WORKSHOP,"rock","1 камень → 1 каменный кирпич за 30 рабочих минут. Каменотёс: 1; носильщик: 1."),
+			building(Types.WEAVER_WORKSHOP,"loom","Перерабатывает шерсть в ткань."),
+			building(Types.TAILOR_WORKSHOP,"needle","Шьёт одежду из шерстяной ткани."),
+			building(Types.WINDMILL,"windmill","Перемалывает пшеницу в муку."),
+			building(Types.POTTERY_WORKSHOP,"pottery","Обжигает глиняный кирпич."),
+			building(Types.STONEMASON_WORKSHOP,"rock","Обрабатывает камень, получая каменный кирпич."),
 		]},
 		{"id":&"agriculture","title":"Сельское хозяйство","entries":[
-			building(Types.FARM,"wheat","Полевые работы и обмолот: сноп → пшеница и солома. Фермер: 1; носильщик необязателен."),
-			building(Types.SHEPHERD_HUT,"home","Содержание 8 животных. Пастух: 1; носильщик: 1 (необязателен)."),
+			building(Types.FARM,"wheat","Полевые работы и обмолот зерна."),
+			building(Types.SHEPHERD_HUT,"home","Содержание овец и сбор шерсти."),
 		]},
 		{"id":&"logistics","title":"Логистика","entries":[
 			building(Types.STORAGE,"storage","Хранение ресурсов и работа носильщиков."),
-			building(Types.WELL,"well","Общедоступный бесконечный источник воды. Набор — 10 минут."),
+			building(Types.WELL,"well","Общий источник воды."),
 		]},
 		{"id":&"settlement","title":"Поселение","entries":[
 			building(Types.HOME,"home","Жильё и отдых жителей."),
 		]},
 		{"id":&"social","title":"Общественные","entries":[
-			building(Types.DINING_HALL,"kitchen","6 мест для еды, 20 готовых порций простого тира. Носильщик: 1. Производства нет."),
-			building(Types.BENCH,"home","2 общих места для еды, досуга и общения. Привлекательность досуга: 1000. Без работников."),
-			building(Types.GAZEBO,"home","4 общих места для общения, еды и досуга. Привлекательность досуга: 1200."),
+			building(Types.DINING_HALL,"kitchen","Место для общей трапезы."),
+			building(Types.BENCH,"home","Место для еды, отдыха и общения."),
+			building(Types.GAZEBO,"home","Крытое место для общения, еды и отдыха."),
 		]},
 		{"id":&"decoration","title":"Декор","entries":[
-			building(Types.FLOWERBED,"clay","Декоративная клумба. Без работников, производства и бонусов."),
+			building(Types.FLOWERBED,"clay","Клумба для украшения поселения."),
 		]},
 	]
 static func building(type: int, icon: String, description: String) -> Dictionary:

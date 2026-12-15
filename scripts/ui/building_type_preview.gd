@@ -85,7 +85,11 @@ func _add_fact(parent: Container, name: String, value: String, icon: Texture2D =
 	var caption := Style.label(name,13)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(caption)
-	if not value.is_empty(): row.add_child(Style.label(value,13))
+	if not value.is_empty():
+		var amount := Style.label(value,13)
+		amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(amount)
 
 static func _quantities(resources: Dictionary) -> PackedStringArray:
 	var values := PackedStringArray()

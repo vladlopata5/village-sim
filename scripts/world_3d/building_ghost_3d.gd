@@ -32,6 +32,7 @@ func setup(model: RefCounted, ui: Control = null, camera: Camera3D = null) -> vo
 		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hint.z_index = 3
 		_hint_text = Label.new()
+		_hint_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hint_text.custom_minimum_size.x = 224
 		_hint_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_hint_text.add_theme_font_size_override("font_size",13)

@@ -54,12 +54,13 @@ func _ready() -> void:
 		add_child(handle)
 	hide()
 
-func start(registry: RefCounted, focus: Vector3, for_resident: String = "", area: Area = null) -> void:
+func start(registry: RefCounted, focus: Vector3, for_resident: String = "", area: Area = null, initial_region: Region = null, initial_name := "") -> void:
 	_registry = registry
 	edited_area = area
 	edited_revision = area.revision if area != null else -1
 	edited_presentation = area.presentation_revision if area != null else -1
-	_original_name = area.display_name if area != null else registry.next_name()
+	_original_name = area.display_name if area != null else initial_name
+	if _original_name.is_empty(): _original_name = registry.next_name()
 	_original_color = area.color_index if area != null else registry.next_color()
 	draft_name = _original_name
 	draft_color = _original_color
@@ -70,6 +71,8 @@ func start(registry: RefCounted, focus: Vector3, for_resident: String = "", area
 	_hover_cell = null
 	if area != null:
 		preview = area.region
+	elif initial_region != null:
+		preview = initial_region
 	else:
 		var size: Vector2i = Balance.WORK_AREA_INITIAL_SIZE.min(Balance.WORK_AREA_MAX_SIZE).min(_registry.grid.grid_size())
 		size.x = mini(size.x, Balance.WORK_AREA_MAX_CELLS)
@@ -77,7 +80,7 @@ func start(registry: RefCounted, focus: Vector3, for_resident: String = "", area
 		var center: Vector2i = _registry.grid.world_to_cell(focus)
 		var start_cell := (center - Vector2i(Vector2(size) * 0.5)).clamp(Vector2i.ZERO, _registry.grid.grid_size() - size)
 		preview = Region.new(_registry.grid, Region.rectangle(Rect2i(start_cell, size)))
-		feedback = _registry.validation_error(preview)
+	feedback = _registry.validation_error(preview)
 	_original_region = preview
 	_undo.clear()
 	set_editable(true)

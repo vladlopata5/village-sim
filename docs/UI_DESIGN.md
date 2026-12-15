@@ -374,7 +374,7 @@ GameTime и все его API/скорости сохраняются, вклю�
 | AssignmentDialog | (254,120,440,260) |
 | TimeControls | (1044,12,224,72) |
 
-Ширина Green — viewport width минус 24; каталог остаётся 720×156, Blue — 320.
+Ширина Green — viewport width минус 24; каталог занимает до 848×156, Blue — 320. [Текущий каталог и карточка выбора](CONSTRUCTION_UI.md) описаны отдельно.
 ResidentsWindow следует фиксированным якорям: right=Blue.left−12,
 bottom=expanded catalogue.top−12, left/top=12; данные не меняют размер.
 Windows выше Feed, Blue выше Green, F10 и контекстные диалоги выше основных панелей.

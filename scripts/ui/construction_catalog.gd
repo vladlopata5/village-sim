@@ -4,7 +4,7 @@ signal definition_selected(definition: RefCounted)
 signal road_selected
 const Data = preload("res://scripts/ui/construction_catalog_data.gd")
 const Style = preload("res://scripts/ui/building_card_style.gd")
-const TILE_SIZE := Vector2(112,72)
+const TILE_SIZE := Vector2(112,82)
 const NEW_COLOR := Color("#ffc981")
 var _new_types := {}
 var unlocks = preload("res://scripts/building_unlocks.gd").new()
@@ -39,6 +39,7 @@ func _ready() -> void:
 		category_buttons[category.id] = button
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.mouse_force_pass_scroll_events = false
 	add_child(_scroll)
@@ -72,7 +73,7 @@ func _ready() -> void:
 			icon.texture=load("res://assets/ui/catalog/%s.svg" % entry.icon)
 			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.custom_minimum_size=Vector2(24,24)
+			icon.custom_minimum_size=Vector2(20,20)
 			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			column.add_child(icon)
 			var title := Label.new()
@@ -82,11 +83,13 @@ func _ready() -> void:
 			title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			title.size_flags_vertical=Control.SIZE_EXPAND_FILL
 			title.add_theme_font_size_override("font_size",12)
+			title.add_theme_constant_override("line_spacing",0)
 			title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			column.add_child(title)
 			var cost := HBoxContainer.new()
 			cost.name = "Cost"
 			cost.alignment = BoxContainer.ALIGNMENT_CENTER
+			cost.add_theme_constant_override("separation",2)
 			cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			column.add_child(cost)
 			Style.construction_cost(cost,entry.definition.construction_requirements)
@@ -110,7 +113,7 @@ func select_category(id: StringName) -> void:
 
 func _layout_grid() -> void:
 	var gap := _grid.get_theme_constant("h_separation")
-	_grid.columns = clampi(floori((_scroll.size.x - 14 + gap) / (TILE_SIZE.x + gap)),1,8)
+	_grid.columns = clampi(floori((_scroll.size.x + gap) / (TILE_SIZE.x + gap)),1,8)
 
 func _apply_category() -> void:
 	var marked := {}

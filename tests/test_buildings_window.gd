@@ -53,11 +53,11 @@ func run() -> void:
 	selection.select(actor.data)
 	panel.set_expanded(true);panel.select_tab(&"work")
 	var hut_view = world.world_locations.get_view(hut.id)
-	check(hut_view.indicator.visible and world.work_highlight.circle.visible,"W2 highlights an assigned idle/work resident before opening the window")
+	check(hut_view.indicator.visible and world.work_highlight.cells.visible,"W2 highlights an assigned idle/work resident before opening the window")
 	F.click(self,world.construction_panel.buttons[&"buildings"])
 	await settle()
 	check(window.visible and not world.settlement_panel.visible and not world.work_areas_window.visible,"Buildings quick button uses the existing exclusive GameUI window slot")
-	check(selection.selected_resident==actor.data and hut_view.indicator.visible and world.work_highlight.circle.visible,"Opening a window preserves resident selection and W2 work highlight")
+	check(selection.selected_resident==actor.data and hut_view.indicator.visible and world.work_highlight.cells.visible,"Opening a window preserves resident selection and W2 work highlight")
 	check(window.position==Vector2(12,12) and window.size.x<=924 and window.size.y==476 and window.get_global_rect().encloses(window.close_button.get_global_rect()) and not window.get_global_rect().intersects(panel.get_global_rect()),"Building list/footer fit 1600x900 and leave the actual blue card unobscured")
 	check(window.rows.size()==pc.get_buildings().size() and window.rows[hut.id].get_text(0)==hut.display_name and window.rows[hut.id].get_text(1) in ["Работает","Ожидает работников"] and window.rows[site.id].get_text(1)==site.work_status(),"Same built instances and real construction sites appear in the list")
 	check(window.rows[hut.id].get_text(2)=="%d/%d"%[pc.get_production_workers(hut.id).size(),hut.definition.worker_capacity],"Staffing comes from existing work assignments and capacity")
@@ -79,7 +79,7 @@ func run() -> void:
 	F.click(self,world.assignment_dialog.view_button)
 	await settle()
 	check(selection.selected_building==hut and selection.selected_resident==null and panel.building_details==world.building_card_view() and panel.expanded,"Actual row click opens the existing building card as the single selected object")
-	check(hut_view.indicator.visible and not world.work_highlight.circle.visible,"Ordinary building highlight replaces resident work-area highlight")
+	check(hut_view.indicator.visible and not world.work_highlight.cells.visible,"Ordinary building highlight replaces resident work-area highlight")
 	var row: TreeItem = window.rows[hut.id]
 	var rows_created: int = window.row_creation_count
 	var refreshes: int = window.refresh_count

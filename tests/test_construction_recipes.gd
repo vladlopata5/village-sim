@@ -78,8 +78,17 @@ func run() -> void:
 		check(button != null,"Construction catalogue exposes type")
 		world.resident_selection.clear()
 		check(world.game_ui.info_panel.show_type_preview(definition),"Read-only actual Definition preview")
-		for resource in cost:
-			check(("%s: %d" % [preload("res://scripts/resource_type.gd").display_name(resource),cost[resource]]) in world.game_ui.info_panel.preview.get_node("Materials").text,"Visible pre-placement cost uses actual recipe")
+		var panel = world.game_ui.info_panel
+		var preview = panel.preview
+		check(preview._compact.get_child_count() == cost.size(),"Compact preview shows only required materials")
+		panel.set_expanded(true)
+		check(preview._materials.visible and preview._materials.get_child_count() == cost.size(),"Expanded preview lists each required material once")
+		var index := 0
+		for resource in definition.construction_requirements:
+			var row: HBoxContainer = preview._materials.get_child(index)
+			var title: String = preload("res://scripts/resource_type.gd").display_name(resource)
+			check(row.get_child(0).texture != null and row.get_child(1).text == title and row.get_child(2).text == str(cost[resource]),"Visible pre-placement cost uses exact icon, name and quantity")
+			index += 1
 		world.resident_selection.select_building(site)
 		await capture("recipe_%s_initial" % definition.id)
 		check(not world.logistics.allows_external_delivery(source,site,R.LOG),"Existing Porter policy excludes unfinished destinations; Builder supplies construction")

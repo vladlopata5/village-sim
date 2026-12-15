@@ -479,7 +479,8 @@ func reset_building_work_area(building_id: StringName) -> bool:
 	return _set_building_work_area(building_id,&"")
 func _set_building_work_area(building_id: StringName, area_id: StringName) -> bool:
 	var building := get_building(building_id)
-	if not BuildingArea.supports(building): return false
+	if not BuildingArea.supports(building) or _unregistering_buildings.has(building_id): return false
+	if building.removal_started and not area_id.is_empty(): return false
 	if building.work_area_override_id == area_id: return true
 	building.work_area_override_id = area_id
 	building_work_area_changed.emit(building_id)

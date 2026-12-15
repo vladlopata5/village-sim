@@ -83,6 +83,7 @@ static func construction_cost(parent: Container, materials: Dictionary, icon_siz
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		group.add_child(icon)
 		var amount := label(str(materials[resource]), 12)
+		amount.autowrap_mode = TextServer.AUTOWRAP_OFF
 		amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		group.add_child(amount)
 

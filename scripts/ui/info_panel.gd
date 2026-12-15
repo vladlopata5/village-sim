@@ -126,7 +126,7 @@ func _apply() -> void:
 	$Column/Tabs.visible = not resident and not building and expanded and not _tabs.is_empty()
 	$Column/Header/Expand.visible = not _new_area_draft()
 	$Column/Header/Expand.text = "▼" if expanded else "▲"
-	$Column/Header.move_child($Column/Header/Expand, $Column/Header/Close.get_index() - 1 if area else 1)
+	$Column/Header.move_child($Column/Header/Expand, $Column/Header/Close.get_index() - 1 if area or is_preview else 1)
 	$Column/Header/Spacer.visible = not area and not is_preview
 	building_details.get_node("%Expand").text = $Column/Header/Expand.text
 	for button in _tabs_container().get_children(): button.set_pressed_no_signal(button.get_meta("tab_id")==active_tab)
@@ -159,6 +159,7 @@ func show_type_preview(definition: RefCounted, description: String = "", expansi
 	if selection == null or selection.selected_entity != null or definition == null: return false
 	_preview_definition = definition
 	preview.show_definition(definition,description)
+	$Column/Body/PreviewScroll.scroll_vertical = 0
 	$Column/Header/PreviewTitle/Icon.texture = BuildingReadout.building_icon(definition.type)
 	$Column/Header/PreviewTitle/Name.text = definition.display_name
 	if expansion != null: expanded = bool(expansion)

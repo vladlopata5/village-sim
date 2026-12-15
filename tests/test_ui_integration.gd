@@ -29,7 +29,14 @@ func click_world(point: Vector3) -> void:
 	var camera: Camera3D=world.get_node("World/Camera3D")
 	var screen:=camera.unproject_position(point)
 	check(not world.game_ui.pointer_blocked(screen),"Integration point outside UI")
-	F.click_at(self,screen);world._physics_process(0)
+	for down in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.position = screen
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.shift_pressed = true
+		root.push_input(click,true)
+	world._physics_process(0)
 func assign(actor: Node, building: RefCounted, role: Variant) -> void:
 	if role is int: check(world.player_control.assign_profession(actor.data.id,role),"Explicit profession before workplace selection")
 	world.resident_selection.select_building(building)

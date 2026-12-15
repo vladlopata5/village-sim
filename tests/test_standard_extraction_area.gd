@@ -66,6 +66,7 @@ func run() -> void:
 		world.placement.update_world_position(Vector3(grid.bounds.position.x+3,0,21))
 		preview.refresh(world.placement)
 		var clipped: RefCounted = preview.region
+		check(preview._area._fill.mesh == same_mesh and is_equal_approx(preview._area._fill.scale.x, clipped.bounds.size.x * grid.CELL_SIZE),"Moving and clipping reuse the same surface and resize it to the region")
 		check(clipped.bounds.position.x==0 and clipped.bounds.size.x<60 and Rect2i(Vector2i.ZERO,grid.grid_size()).encloses(clipped.bounds),"Square clipped at the world edge")
 		world._cancel_building_placement()
 		check(not preview.visible,"Leaving the tool hides the overlay")

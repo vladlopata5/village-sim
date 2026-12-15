@@ -2,6 +2,7 @@ extends "res://scripts/main.gd"
 ## Shares Main's simulation wiring; canonical Town Center starter; replaces presentation factories.
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 const Executor = preload("res://scripts/world_3d/resident_executor_3d.gd")
+const BuildingArea = preload("res://scripts/building_work_area.gd")
 const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const ResidentView = preload("res://scripts/world_3d/resident_view_3d.gd")
 const Geometry = preload("res://scripts/world_3d/world_geometry.gd")
@@ -51,6 +52,7 @@ var work_area_overview = preload("res://scripts/world_3d/work_area_overview_3d.g
 var work_highlight = preload("res://scripts/world_3d/resident_work_highlight_3d.gd").new()
 var work_area_tool = preload("res://scripts/world_3d/work_area_tool_3d.gd").new()
 var work_area_dialog: PanelContainer
+var _area_draft_building: BuildingInstance
 var forestry_area = preload("res://scripts/world_3d/forestry_area_3d.gd").new()
 var _next_tree_id := 17
 var _last_growth_minute := 0
@@ -160,6 +162,7 @@ func _ready() -> void:
 	game_ui.info_panel.area_details.focus_requested.connect(_focus_work_area)
 	game_ui.info_panel.area_details.edit_requested.connect(_edit_work_area)
 	building_card_view().work_area_requested.connect(_choose_building_area)
+	building_card_view().work_area_edit_requested.connect(_edit_building_work_area)
 	game_ui.info_panel.area_details.assign_building_requested.connect(_choose_area_building)
 	game_ui.info_panel.area_details.assign_resident_requested.connect(_choose_area_resident)
 	settlement_panel.context_requested.connect(_context_resident_selected)
@@ -1159,9 +1162,9 @@ func _set_work_area_debug(enabled: bool) -> void:
 func _set_building_area_debug(view: Node3D, enabled: bool, building: BuildingInstance) -> void:
 	var region: RefCounted
 	if enabled:
-		var area_size := preload("res://scripts/building_work_area.gd").square_size(building.type)
+		var area_size := BuildingArea.square_size(building.type)
 		if area_size != Vector2i.ZERO:
-			region = preload("res://scripts/building_work_area.gd").square_region(build_grid,view.position,area_size)
+			region = BuildingArea.square_region(build_grid,view.position,area_size)
 	view.set_work_area_debug(enabled,region)
 
 func _resource_route_available(start: Vector2, target: Vector2) -> bool:
@@ -1309,7 +1312,7 @@ func _context_building_selected(id: StringName) -> void:
 		return
 	_area_assignment_source = area
 	_area_assignment_kind = AreaAssignment.AREA_BUILDING
-	if preload("res://scripts/building_work_area.gd").supports(building):
+	if BuildingArea.supports(building):
 		_offer_building_area(building,area)
 	else:
 		var reason := "Здание не использует рабочую область" if building.is_built() else "Здание ещё строится"
@@ -1326,7 +1329,7 @@ func _context_resident_selected(id: String) -> void:
 		_offer_resident_area(resident,area)
 	else: resident_selection.select(resident)
 func _offer_building_area(building: RefCounted, area: RefCounted) -> void:
-	if area_departure_dialog.visible or area==null or not preload("res://scripts/building_work_area.gd").supports(building): return
+	if area_departure_dialog.visible or area==null or not BuildingArea.supports(building): return
 	_building_area_offer={"building":building,"area":area,"area_revision":area.revision,"previous":building.work_area_override_id}
 	var target: RefCounted = building if _area_assignment_kind==AreaAssignment.AREA_BUILDING else area
 	var label := "Назначить зданию %s" % building.display_name if target == area else "Назначить область «%s»" % area.display_name
@@ -1334,7 +1337,7 @@ func _offer_building_area(building: RefCounted, area: RefCounted) -> void:
 	var caption := "Открыть карточку здания" if target==building else "Открыть карточку области"
 	area_departure_dialog.inspect_with(_inspect_area_target.bind(target),_inspect_area_target.bind(target,true),caption)
 func _building_offer_current(offer: Dictionary) -> bool:
-	return player_control.get_building(offer.building.id)==offer.building and preload("res://scripts/building_work_area.gd").supports(offer.building) and work_areas.get_area(offer.area.id)==offer.area and offer.area.revision==offer.area_revision and offer.building.work_area_override_id==offer.previous
+	return player_control.get_building(offer.building.id)==offer.building and BuildingArea.supports(offer.building) and work_areas.get_area(offer.area.id)==offer.area and offer.area.revision==offer.area_revision and offer.building.work_area_override_id==offer.previous
 func _inspect_area_target(target: RefCounted, focus: bool = false) -> void:
 	if not area_departure_dialog.visible or not _validate_area_assignment(): return
 	var source := _area_assignment_source
@@ -1427,6 +1430,27 @@ func _start_work_area(resident_id: String = "") -> void:
 	work_area_tool.start(work_areas, focus, resident_id)
 	game_ui.info_panel.show_area_editor()
 
+func _edit_building_work_area(id: StringName) -> void:
+	var building: BuildingInstance = player_control.get_building(id)
+	if building == null or resident_selection.selected_building != building or not BuildingArea.supports(building) or building.removal_started: return
+	var assigned = work_areas.get_area(building.work_area_override_id)
+	if assigned != null:
+		resident_selection.select_work_area(assigned)
+		_edit_work_area(assigned.id)
+		return
+	if not _leave_work_area_editor(_edit_building_work_area.bind(id)): return
+	var area = player_control.get_building_work_area(id)
+	var region := BuildingArea.editable_region(area,build_grid)
+	var name := building.proper_name if not building.proper_name.is_empty() else building.definition.display_name
+	_prepare_area_editor()
+	resident_selection.clear()
+	_area_draft_building = building
+	work_area_tool.start(work_areas,Vector3.ZERO,"",null,region,"Область: " + name)
+	game_ui.info_panel.show_area_editor()
+
+func _building_area_draft_current(building: BuildingInstance) -> bool:
+	return player_control.get_building(building.id) == building and BuildingArea.supports(building) and not building.removal_started and work_areas.get_area(building.work_area_override_id) == null
+
 func _edit_work_area(id: StringName) -> void:
 	var area = work_areas.get_area(id)
 	if area == null or resident_selection.selected_work_area != area: return
@@ -1487,13 +1511,16 @@ func _request_close_work_area(next: Callable = Callable()) -> void:
 
 func _discard_work_area() -> void:
 	var closing_existing := work_area_tool.edited_area != null
+	var building := _area_draft_building
 	var next := _after_area_discard
 	_cancel_work_area()
 	if next.is_valid(): next.call()
+	elif building != null and player_control.get_building(building.id) == building: _view_registered_building(building.id)
 	elif closing_existing: resident_selection.clear()
 
 func _cancel_work_area() -> void:
 	_after_area_discard = Callable()
+	_area_draft_building = null
 	if not work_area_tool.active(): return
 	_tool_generation += 1
 	_clear_world_input()
@@ -1510,17 +1537,27 @@ func _confirm_work_area() -> void:
 			return
 		if work_areas.commit_edit(current.id, work_area_tool.preview, work_area_tool.draft_name, work_area_tool.draft_color): _cancel_work_area()
 		return
+	var building := _area_draft_building
+	if building != null and not _building_area_draft_current(building):
+		work_area_tool._report("Здание или его назначение изменилось. Начните редактирование заново.")
+		return
 	var id: String = work_area_tool.resident_id
 	if not id.is_empty() and not player_control.can_assign_work_area(id):
 		work_area_tool._report("Житель больше не может принять назначение.")
 		return
 	var area = work_areas.create(work_area_tool.preview, work_area_tool.draft_name, work_area_tool.draft_color)
 	if area == null: return
-	if not id.is_empty() and not player_control.assign_work_area(id, area.id):
+	if building != null:
+		if not _building_area_draft_current(building) or not player_control.assign_building_work_area(building.id,area.id):
+			work_areas.remove(area.id)
+			work_area_tool._report("Здание больше не может принять назначение.")
+			return
+	elif not id.is_empty() and not player_control.assign_work_area(id, area.id):
 		work_areas.remove(area.id)
 		return
 	_cancel_work_area()
-	_view_work_area(area.id)
+	if building != null: _view_registered_building(building.id)
+	else: _view_work_area(area.id)
 var _work_updates: Dictionary = {}
 func _work_assignment_updated(id: String) -> void:
 	for runtime in resident_runtimes:

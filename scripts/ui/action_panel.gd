@@ -11,7 +11,7 @@ var collapsed := true
 var active_tab: StringName = &""
 var collapse_button: Button
 var catalogue: VBoxContainer
-const CATALOG_SIZE = Vector2(736,156)
+const CATALOG_SIZE = Vector2(848,156)
 const STRIP_HEIGHT = 64.0
 const CATALOG_GAP = 8.0
 var strip: PanelContainer
@@ -58,7 +58,7 @@ func _ready() -> void:
 	_layout_surfaces()
 func _layout_surfaces() -> void:
 	_contents.position=Vector2.ZERO
-	_contents.size=CATALOG_SIZE
+	_contents.size=Vector2(clampf(size.x - 330.0, 0.0, CATALOG_SIZE.x), CATALOG_SIZE.y)
 	strip.position=Vector2(0,0.0 if collapsed else CATALOG_SIZE.y+CATALOG_GAP)
 	strip.size=Vector2(size.x,STRIP_HEIGHT)
 func input_surfaces() -> Array[Control]:

@@ -38,3 +38,14 @@ static func resolve(building: RefCounted, registry: RefCounted = null) -> Area:
 		building._standard_area = Area.new(building.id,building.position,0.0,region)
 		building._standard_area_key = key
 	return building._standard_area
+
+static func editable_region(area: Area, grid: Grid) -> Region:
+	if area.region != null: return Region.new(grid,area.region.cells)
+	# Farm and shepherd defaults remain circles until the player saves a custom cell area.
+	var center := Coordinates.to_world(area.center)
+	var radius := Coordinates.length_to_world(area.radius)
+	var extent := Vector3(radius,0.0,radius)
+	var low := grid.world_to_cell(center - extent).max(Vector2i.ZERO)
+	var end := (grid.world_to_cell(center + extent) + Vector2i.ONE).min(grid.grid_size())
+	var cells := Region.rectangle(Rect2i(low,end-low))
+	return Region.new(grid,cells.filter(func(cell): return area.contains(Coordinates.to_sim(grid.cell_to_world(cell)))))

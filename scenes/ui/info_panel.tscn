@@ -66,6 +66,7 @@ text = ""
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
+vertical_scroll_mode = 4
 [node name="BuildingTypePreview" parent="Column/Body/PreviewScroll" instance=ExtResource("4")]
 [node name="PreviewControls" type="VBoxContainer" parent="Column"]
 visible = false

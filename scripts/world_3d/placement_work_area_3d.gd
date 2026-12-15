@@ -63,7 +63,7 @@ func refresh(placement: RefCounted) -> void:
 		_key = key
 		if size != Vector2i.ZERO:
 			region = BuildingArea.square_region(placement.grid,point,size)
-			_area.show_region(region)
+			_area.show_region(region,true)
 		else:
 			region = null
 			_show_circle(point,definition.work_radius)
