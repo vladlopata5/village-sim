@@ -18,6 +18,16 @@ func run() -> void:
 	check(place.id==building.id and place.display_name==building.display_name,"Location links stable identity")
 	check(view.building_data==building and view.is_visible_in_tree(),"Canonical view uses original data")
 	check(view.global_position==Coordinates.to_world(building.position),"World conversion at registered center")
+	var opaque: StandardMaterial3D = view.material
+	view.set_inside_count(1)
+	var transparent: StandardMaterial3D = view.material
+	check(transparent != opaque and transparent.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and is_equal_approx(transparent.albedo_color.a, 0.22), "Occupancy uses the separate original translucent appearance")
+	check(not view._opaque_body.visible and view._transparent_body.visible, "Only the translucent body is visible when occupied")
+	view.set_inside_count(0)
+	check(view.material == opaque and opaque.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and view._opaque_body.visible and not view._transparent_body.visible, "Leaving reuses the opaque variant")
+	view.set_inside_count(1)
+	check(view.material == transparent and view._opaque_body.mesh.material == opaque and view._transparent_body.mesh.material == transparent, "Returning keeps both meshes and their material variants alive")
+	view.set_inside_count(0)
 	var point: Variant=world.world_locations.get_position(building.id)
 	check(point is Vector2 and not building.footprint().has_point(point),"Authored entrance is real walkable action location")
 	check(world.get_node("World/BuildingViews").get_child_count()==world.buildings.size(),"One canonical view per building")

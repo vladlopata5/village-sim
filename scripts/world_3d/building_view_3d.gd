@@ -6,6 +6,10 @@ var indicator: MeshInstance3D
 var _selected := false
 var _workplace_highlighted := false
 var material: StandardMaterial3D
+var _opaque_body: MeshInstance3D
+var _transparent_body: MeshInstance3D
+var _opaque_material := StandardMaterial3D.new()
+var _transparent_material := StandardMaterial3D.new()
 var work_area: MeshInstance3D
 var layout: Node3D
 var _indexed_layout_id := 0
@@ -26,11 +30,22 @@ func setup(data: RefCounted) -> void:
 	var box := BoxMesh.new()
 	var size := Geometry.building_size(data)
 	box.size = Vector3(size.x, height, size.y)
-	material = StandardMaterial3D.new()
-	box.material = material
-	var visual := MeshInstance3D.new()
-	visual.mesh = box
+	# Keep both shader variants attached for the lifetime of the building so Godot
+	# can prepare them up front and reuse them when the building is occupied.
+	box.material = _opaque_material
+	_transparent_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var visual := Node3D.new()
 	visual.position.y = height / 2.0
+	_opaque_body = MeshInstance3D.new()
+	_opaque_body.mesh = box
+	visual.add_child(_opaque_body)
+	var transparent_box := BoxMesh.new()
+	transparent_box.size = box.size
+	transparent_box.material = _transparent_material
+	_transparent_body = MeshInstance3D.new()
+	_transparent_body.mesh = transparent_box
+	_transparent_body.hide()
+	visual.add_child(_transparent_body)
 	add_child(visual)
 	_finished_visuals.append(visual)
 	if data.type in [preload("res://scripts/building_type.gd").Type.GAZEBO,preload("res://scripts/building_type.gd").Type.FLOWERBED,preload("res://scripts/building_type.gd").Type.BENCH]:
@@ -98,7 +113,10 @@ func setup(data: RefCounted) -> void:
 	_refresh()
 func _refresh() -> void:
 	var colors := [Color("bd976b"), Color("829ba7"), Color("9aaa70"), Color("c2aa91"),Color("88735d"),Color("a28559"),Color("547ea8"),Color("89918b"),Color("b5a677"),Color("9186b0"),Color("bb8393"),Color("b69e69"),Color("d4c6a3"),Color("c59a79"),Color("b58259"),Color("c16e4c"),Color("8d969e"),Color("a99270"),Color("796248"),Color("bc9f74"),Color("a4815a")]
-	material.albedo_color = colors[building_data.type] if building_data.is_built() else Color("8b7357")
+	var body_color: Color = colors[building_data.type] if building_data.is_built() else Color("8b7357")
+	_opaque_material.albedo_color = body_color
+	body_color.a = 0.22
+	_transparent_material.albedo_color = body_color
 	if well_visual!=null:
 		well_visual.visible=building_data.is_built();well_placeholder.visible=not building_data.is_built()
 	if bread_visual!=null:
@@ -206,10 +224,10 @@ func set_work_area_debug(enabled: bool) -> void:
 
 func set_inside_count(count: int) -> void:
 	inside_count = count
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if count>0 else BaseMaterial3D.TRANSPARENCY_DISABLED
-	var color := material.albedo_color
-	color.a = 0.22 if count>0 else 1.0
-	material.albedo_color = color
+	var occupied := count > 0
+	_opaque_body.visible = not occupied
+	_transparent_body.visible = occupied
+	material = _transparent_material if occupied else _opaque_material
 	if level_visual!=null and building_data.is_housing_usable():level_visual.material_override=material
 func _create_layout_visuals() -> void:
 	var colors := [Color("7fe889"),Color("ffe178"),Color("ec89e1"),Color("82b7ff"),Color("ff9f5c"),Color("afdbed"),Color("c6a9e6")]
