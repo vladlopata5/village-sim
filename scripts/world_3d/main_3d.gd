@@ -10,12 +10,17 @@ const Map = preload("res://scripts/generated_map.gd")
 const MapGenerator = preload("res://scripts/map_generator.gd")
 const Foundation = preload("res://scripts/world_3d/camp_foundation.gd")
 @export var procedural_map := false
-@export var map_seed := 104729
+## Assign a seed to reproduce a map. Leaving it unset generates a fresh seed at launch.
+@export var map_seed: int:
+	set(value):
+		map_seed = value
+		_map_seed_is_explicit = true
 @export var map_profile: MapProfile
 @export var map_generator_script: Script = MapGenerator
 var generated_map: Map
 var foundation: Foundation
 var _initial_pause := false
+var _map_seed_is_explicit := false
 var navigation = preload("res://scripts/navigation_grid.gd").new()
 var navigation_debug = preload("res://scripts/world_3d/navigation_grid_debug.gd").new()
 var build_grid = preload("res://scripts/build_grid.gd").new()
@@ -242,12 +247,20 @@ func _ready() -> void:
 		foundation.setup(self,generated_map,map_profile,_initial_pause)
 		tree_exiting.connect(_release_foundation_pause)
 
-func _prepare_procedural_map() -> bool:
-	if map_profile == null: map_profile = MapProfile.new()
-	for argument in OS.get_cmdline_user_args():
+func _resolve_map_seed(arguments: PackedStringArray) -> int:
+	for index in range(arguments.size()-1,-1,-1):
+		var argument := arguments[index]
 		if argument.begins_with("--map-seed="):
 			var seed_text := argument.trim_prefix("--map-seed=")
-			if seed_text.is_valid_int(): map_seed = seed_text.to_int()
+			if seed_text.is_valid_int(): return seed_text.to_int()
+	if _map_seed_is_explicit: return map_seed
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	return rng.seed
+
+func _prepare_procedural_map() -> bool:
+	if map_profile == null: map_profile = MapProfile.new()
+	map_seed = _resolve_map_seed(OS.get_cmdline_user_args())
 	if map_generator_script == null or not map_generator_script.can_instantiate(): return false
 	var generator: Variant = map_generator_script.new()
 	if not generator is MapGenerator: return false
@@ -1393,7 +1406,7 @@ func _setup_rocks() -> void:
 		for cell in generated_map.stone_cells():
 			var point: Vector3 = build_grid.cell_to_world(cell)
 			_register_rock(preload("res://scripts/rock_data.gd").new(StringName("rock_%04d" % (rocks.size()+1)),Coordinates.to_sim(point)))
-		for cell in generated_map.clay:
+		for cell in generated_map.clay_cells():
 			var point: Vector3 = build_grid.cell_to_world(cell)
 			_register_rock(preload("res://scripts/clay_deposit_data.gd").new(StringName("clay_%04d" % (rocks.size()+1)),Coordinates.to_sim(point)))
 		return

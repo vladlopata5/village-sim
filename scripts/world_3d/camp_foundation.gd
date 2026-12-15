@@ -8,7 +8,6 @@ const Types = preload("res://scripts/building_type.gd").Type
 const Resources = preload("res://scripts/resource_type.gd").Type
 const Balance = preload("res://scripts/balance_config.gd")
 const Catalog = preload("res://scripts/resource_catalog.gd")
-const Clock = preload("res://scripts/game_time.gd")
 const Map = preload("res://scripts/generated_map.gd")
 const Profile = preload("res://scripts/map_generation_profile.gd")
 enum State { CHOOSING, SETTLING, COMPLETE }
@@ -100,7 +99,8 @@ func _site(point: Vector3) -> Dictionary:
 	for tree in world.trees:
 		var position := Coordinates.world_plane(Coordinates.to_world(tree.position))
 		var closest := position.clamp(footprint.position,footprint.end)
-		if position.distance_squared_to(closest) <= tree.physical_radius*tree.physical_radius:
+		var clearance: float = tree.physical_radius+profile.camp_clearance_metres
+		if position.distance_squared_to(closest) <= clearance*clearance:
 			cleared[tree.id]=true
 	var blockers: RefCounted = world.runtime_placement_blockers
 	if not blockers.first_overlap(footprint,false,world.tree_views).is_empty() or not blockers.first_overlap(zone,false,world.tree_views).is_empty():
@@ -173,7 +173,7 @@ func confirm(point: Vector3) -> bool:
 		return false
 	state = State.SETTLING
 	preview.hide()
-	feedback.text = "Обустройство лагеря · двое суток"
+	feedback.text = "Обустройство лагеря…"
 	for tree in world.trees.duplicate():
 		if not plan.cleared.has(tree.id): continue
 		world.navigation.remove_traversal_modifier(tree.id)
@@ -189,10 +189,6 @@ func confirm(point: Vector3) -> bool:
 
 func _finish(points: Array[Vector3]) -> void:
 	if state!=State.SETTLING or not is_instance_valid(world): return
-	# The transition advances the calendar only. Residents spawn after the two setup days.
-	world.game_time.total_minutes += 2*Clock.MINUTES_PER_DAY
-	world._last_growth_minute = world.game_time.total_minutes
-	world.game_ui.info_panel.refresh_calendar()
 	var generator = preload("res://scripts/resident_generator.gd").new(
 		preload("res://scripts/map_generator.gd").stage_seed(map.seed_value,map.attempt,"residents"),"founder")
 	for point in points: world.register_spawned_resident(generator.generate(),point)

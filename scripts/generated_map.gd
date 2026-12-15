@@ -16,7 +16,7 @@ var camp_sites: Array[Rect2i] = []
 var forest_groups: Array = []
 var lone_trees: Array[Vector2i] = []
 var stone_groups: Array = []
-var clay: Array[Vector2i] = []
+var clay_groups: Array = []
 var mycelium_groups: Array = []
 var mushrooms: Array[Vector2i] = []
 var herds: Array = []
@@ -48,5 +48,10 @@ func stone_cells() -> Array[Vector2i]:
 	for group in stone_groups: cells.append_array(group)
 	return cells
 
+func clay_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for group in clay_groups: cells.append_array(group)
+	return cells
+
 func signature() -> String:
-	return var_to_str([size,vertical,large_on_low_side,water,sand,dirt,forest_groups,lone_trees,stone_groups,clay,mycelium_groups,mushrooms,herds,camp_sites]).sha256_text()
+	return var_to_str([size,vertical,large_on_low_side,water,sand,dirt,forest_groups,lone_trees,stone_groups,clay_groups,mycelium_groups,mushrooms,herds,camp_sites]).sha256_text()
