@@ -45,13 +45,7 @@ func show_definition(definition: RefCounted, description: String = "") -> void:
 	if not definition.production_recipes.is_empty():
 		_heading("Рецепты")
 		for recipe in definition.production_recipes:
-			var inputs := _quantities(recipe.inputs)
-			for stock in recipe.consumables:
-				var name: String = definition.consumable_definitions.get(stock,{}).get("label","")
-				if not name.is_empty(): inputs.append("%s %d" % [name,recipe.consumables[stock]])
-			var output := ", ".join(_quantities(recipe.outputs))
-			if not recipe.optional_outputs.is_empty(): output += " (возможно: " + ", ".join(_quantities(recipe.optional_outputs)) + ")"
-			_details.add_child(Style.label("%s → %s · %d мин" % [", ".join(inputs),output,recipe.work_required],13))
+			_add_recipe(recipe,definition.consumable_definitions)
 	if definition.is_storage:
 		_add_fact(_details,"Вместимость хранилища",str(Balance.WAREHOUSE_SHARED_CAPACITY))
 	if definition.housing_capacity > 0:
@@ -91,11 +85,43 @@ func _add_fact(parent: Container, name: String, value: String, icon: Texture2D =
 		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(amount)
 
-static func _quantities(resources: Dictionary) -> PackedStringArray:
-	var values := PackedStringArray()
-	for resource in resources:
-		values.append("%s %d" % [Style.resource_name(resource),resources[resource]])
-	return values
+func _add_recipe(recipe: RefCounted, consumables: Dictionary) -> void:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",5)
+	row.add_theme_constant_override("v_separation",3)
+	_details.add_child(row)
+	for resource in recipe.inputs:
+		_recipe_amount(row,"" if row.get_child_count() == 0 else "+",Style.resource_texture(resource),recipe.inputs[resource])
+	for stock in recipe.consumables:
+		var materials: Dictionary = consumables.get(stock,{}).get("materials",{})
+		var icon := Style.resource_texture(materials.keys()[0]) if materials.size() == 1 else Style.texture("storage")
+		_recipe_amount(row,"" if row.get_child_count() == 0 else "+",icon,recipe.consumables[stock])
+	var separator := "→"
+	for resource in recipe.outputs:
+		_recipe_amount(row,separator,Style.resource_texture(resource),recipe.outputs[resource])
+		separator = "+"
+	var optional: Dictionary = recipe.optional_outputs
+	var index := 0
+	for resource in optional:
+		_recipe_amount(row,"(возможно" if index == 0 else "+",Style.resource_texture(resource),optional[resource],")" if index == optional.size() - 1 else "")
+		index += 1
+	row.add_child(_recipe_text("· %d мин" % recipe.work_required))
+
+func _recipe_amount(row: HFlowContainer, prefix: String, icon: Texture2D, amount: int, suffix := "") -> void:
+	# Wrap between terms so each icon and quantity stay together.
+	var term := HBoxContainer.new()
+	term.add_theme_constant_override("separation",3)
+	row.add_child(term)
+	if not prefix.is_empty(): term.add_child(_recipe_text(prefix))
+	term.add_child(Style.image(icon,16))
+	term.add_child(_recipe_text(str(amount)))
+	if not suffix.is_empty(): term.add_child(_recipe_text(suffix))
+
+func _recipe_text(value: String) -> Label:
+	var caption := Style.label(value,13)
+	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return caption
 
 static func format_metres(value: float) -> String:
 	return String.num(value,2).trim_suffix(".0")

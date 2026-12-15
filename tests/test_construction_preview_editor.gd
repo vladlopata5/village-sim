@@ -5,11 +5,13 @@ const B = preload("res://scripts/building_instance.gd")
 const Definition = preload("res://scripts/building_definition.gd")
 const C = preload("res://scripts/world_3d/world_coordinates.gd")
 const Preview = preload("res://scripts/ui/building_type_preview.gd")
+const Style = preload("res://scripts/ui/building_card_style.gd")
 const Profession = preload("res://scripts/resident_profession.gd").Type
 const Types = preload("res://scripts/building_type.gd").Type
 var checks := 0
 var failures := 0
 var shots := ""
+var recipe_shots := ""
 
 func _initialize() -> void: call_deferred("run")
 
@@ -52,10 +54,67 @@ func assert_layout(world: Node, resolution: Vector2i) -> void:
 	catalogue.select_category(&"production")
 	await settle()
 
+func assert_recipe_rows(world: Node) -> void:
+	var panel = world.game_ui.info_panel
+	var report := {Types.FOOD:"kitchen",Types.SAWMILL:"sawmill",Types.POTTERY_WORKSHOP:"pottery",Types.FARM:"farm"}
+	for resolution in [Vector2i(1600,900),Vector2i(1920,1080)]:
+		root.size = resolution
+		for type in Types.values():
+			var definition = Definition.for_type(type)
+			if definition.production_recipes.is_empty(): continue
+			world._select_building_definition(definition)
+			panel.set_expanded(true)
+			await settle()
+			var rows: Array = panel.preview._details.get_children().filter(func(node): return node is HFlowContainer)
+			check(rows.size() == definition.production_recipes.size() and panel.size == Vector2(320,568),"All recipes rendered in the fixed preview for %s at %s" % [definition.display_name,resolution])
+			for i in rows.size():
+				assert_recipe(rows[i],definition.production_recipes[i],definition.consumable_definitions)
+			if not recipe_shots.is_empty() and report.has(type):
+				await RenderingServer.frame_post_draw
+				var path := "%s/%d-%s.png" % [recipe_shots,resolution.x,report[type]]
+				check(root.get_texture().get_image().save_png(path) == OK,"Recipe screenshot written: " + path)
+	world._cancel_building_placement()
+
+func assert_recipe(row: HFlowContainer, recipe: RefCounted, consumables: Dictionary) -> void:
+	var textures: Array[Texture2D] = []
+	var amounts: Array[String] = []
+	for resource in recipe.inputs:
+		textures.append(Style.resource_texture(resource))
+		amounts.append(str(recipe.inputs[resource]))
+	for stock in recipe.consumables:
+		var materials: Dictionary = consumables[stock].materials
+		textures.append(Style.resource_texture(materials.keys()[0]))
+		amounts.append(str(recipe.consumables[stock]))
+	for goods in [recipe.outputs,recipe.optional_outputs]:
+		for resource in goods:
+			textures.append(Style.resource_texture(resource))
+			amounts.append(str(goods[resource]))
+	check(row.get_child_count() == textures.size() + 1,"Each resource is one term plus a time label")
+	for i in textures.size():
+		var term: HBoxContainer = row.get_child(i)
+		var icons := term.get_children().filter(func(node): return node is TextureRect)
+		check(icons.size() == 1 and icons[0].texture == textures[i] and term.get_child(icons[0].get_index()+1).text == amounts[i],"Existing resource icon followed by its quantity")
+		check(row.get_global_rect().encloses(term.get_global_rect()) and term.get_children().all(func(node): return node.tooltip_text.is_empty()),"Recipe term fits and has no tooltip")
+	var fact := F.widget_text(row)
+	check("→" in fact and ("+" in fact) == (recipe.inputs.size()+recipe.consumables.size()>1 or recipe.outputs.size()>1 or recipe.optional_outputs.size()>1),"Visible recipe uses production arrow and addition signs")
+	check(row.get_child(-1).text == "· %d мин" % recipe.work_required and ("возможно" in fact) == not recipe.optional_outputs.is_empty(),"Duration remains text and optional outputs stay marked")
+
+func assert_recipe_wrap(world: Node) -> void:
+	world._select_building_definition(Definition.for_type(Types.FOOD))
+	var row: HFlowContainer = world.game_ui.info_panel.preview._details.get_children().filter(func(node): return node is HFlowContainer).back()
+	row.reparent(root,false)
+	row.size.x = 108
+	await settle()
+	check(row.get_line_count() > 1 and row.get_children().all(func(term): return row.get_global_rect().encloses(term.get_global_rect())),"A long recipe wraps between terms without clipping")
+	row.free()
+	world._cancel_building_placement()
+
 func run() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--shots="): shots = argument.trim_prefix("--shots=")
+		if argument.begins_with("--recipe-shots="): recipe_shots = argument.trim_prefix("--recipe-shots=")
 	if not shots.is_empty(): DirAccess.make_dir_recursive_absolute(shots)
+	if not recipe_shots.is_empty(): DirAccess.make_dir_recursive_absolute(recipe_shots)
 	root.size = Vector2i(1920,1080)
 	var world = F.create(self)
 	world.set_process(false)
@@ -189,6 +248,8 @@ func run() -> void:
 	world._confirm_work_area()
 	check(world.work_areas.all()==[custom] and pc.get_building_work_area(hut.id)==custom,"A conflicting assignment is preserved and draft save creates no duplicate")
 	world._cancel_work_area()
+	await assert_recipe_rows(world)
+	await assert_recipe_wrap(world)
 	world.free()
 	print("Construction preview and editor: %d checks, %d failures" % [checks,failures])
 	quit(int(failures>0))
