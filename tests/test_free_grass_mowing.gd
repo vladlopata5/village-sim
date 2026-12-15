@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const C=preload("res://scripts/world_3d/world_coordinates.gd")
 const P=preload("res://scripts/resident_profession.gd").Type
@@ -18,7 +19,7 @@ func fixture() -> Dictionary:
 	var cell: Vector2i=world.build_grid.world_to_cell(Vector3(-10.25,0,22.25))
 	check(world._grass_cell_allowed(cell),"Controlled grass cell is suitable")
 	world.natural_grass._cells[cell]=true; world.natural_grass._notify([cell])
-	var area=world.work_areas.create(C.to_sim(world.build_grid.cell_to_world(cell)),C.length_to_sim(1.0))
+	var area=AreaFixture.create(world.work_areas, C.to_sim(world.build_grid.cell_to_world(cell)),C.length_to_sim(1.0))
 	var actor=world.resident_runtimes[0]
 	check(world.player_control.assign_profession(actor.data.id,P.FARMER) and world.player_control.assign_work_area(actor.data.id,area.id),"Farmer can use the existing personal-area UI/API")
 	return {"world":world,"actor":actor,"cell":cell,"area":area}
@@ -57,7 +58,7 @@ func run() -> void:
 		match cause:
 			"cancel": a.farmer.cancel()
 			"trample": w.roads.set_trample_level(e.cell,1)
-			"area": w.work_areas.update_area(e.area.id,e.area.center+Vector2(1000,0),e.area.radius)
+			"area": AreaFixture.update(w.work_areas, e.area.id,e.area.center+Vector2(1000,0),e.area.get_meta("fixture_radius"))
 			"profession": w.player_control.assign_profession(a.data.id,P.MINER)
 			"removed": w.player_control.unregister_resident(a.data.id)
 			"surface": w.farm_fields.set_terrain([e.cell],w.farm_fields.Terrain.DIRT)
@@ -163,7 +164,7 @@ func several_days() -> void:
 			var counts: Dictionary=w.natural_grass._counts(chunk)
 			check(counts.G<=w.natural_grass.density_limit(counts.T),"Every actual chunk growth respects its current density limit"))
 	var area=e.area
-	w.work_areas.update_area(area.id,area.center,C.length_to_sim(5))
+	AreaFixture.update(w.work_areas, area.id,area.center,C.length_to_sim(5))
 	for a in w.resident_runtimes.slice(0,3):
 		w.player_control.assign_profession(a.data.id,P.FARMER); w.player_control.assign_work_area(a.data.id,area.id)
 	var daily: Array=[]

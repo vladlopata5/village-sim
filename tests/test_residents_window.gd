@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const P=preload("res://scripts/resident_profession.gd").Type
 const T=preload("res://scripts/building_type.gd").Type
@@ -58,7 +59,7 @@ func run() -> void:
 		window.eligibility_filter.select(role+1);flush(window)
 		check(window.visible_ids.size()==pc.get_residents().size(),"Profession eligibility independent of absent buildings/vacancy: %d" % role)
 	window.eligibility_filter.select(0)
-	var area=world.work_areas.create(Vector2(-700,-250),375)
+	var area=AreaFixture.create(world.work_areas, Vector2(-700,-250),375)
 	pc.assign_profession(world.residents[1].id,P.LUMBERJACK)
 	pc.assign_work_area(world.residents[1].id,area.id)
 	pc.clear_work_assignment(world.residents[0].id)

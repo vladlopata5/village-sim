@@ -44,7 +44,8 @@ func _run():
 				check(runtime.intents != other.intents and runtime.needs != other.needs and runtime.need_dynamics != other.need_dynamics and runtime.data.inventory != other.data.inventory, "Own controllers and inventory")
 		scene.resident_selection.clear()
 		scene.resident_selection.select(runtime.data)
-		check(scene.resident_selection.selected_resident == runtime.data and scene.resident_card_view().name_label.text == "Имя: " + runtime.data.resident_name, "Actual click/card selects each resident")
+		var expected_suffix := "♀" if runtime.data.sex == preload("res://scripts/resident_sex.gd").Type.FEMALE else "♂"
+		check(scene.resident_selection.selected_resident == runtime.data and scene.resident_card_view().name_label.text.begins_with(runtime.data.resident_name + "  " + expected_suffix), "Selected resident card shows their name and sex")
 		var target: Vector2 = runtime.view.global_position + Vector2(30, 40)
 		var command := InputEventMouseButton.new()
 		command.position = target

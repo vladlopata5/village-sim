@@ -2,7 +2,7 @@ extends PanelContainer
 ## Owns only presentation state. Selection and simulation objects remain external.
 signal preview_close_requested
 signal presentation_changed # Read-only map overlays; never an action request.
-const TITLES = {&"bio":"Био",&"work":"Работа",&"inventory":"Инвентарь",&"info":"Инфо",&"production":"Производство",&"storage":"Склад"}
+const TITLES = {&"bio":"Био",&"work":"Работа",&"inventory":"Инвентарь",&"info":"Инфо",&"edit":"Редактирование",&"production":"Производство",&"storage":"Склад"}
 var tab_rebuild_count := 0
 var selection: Node
 var clock: Node
@@ -11,6 +11,7 @@ var expanded := false
 var active_tab: StringName = &""
 var _tabs: Array[StringName] = []
 var _preview_definition: RefCounted
+var area_close_request: Callable
 var _last_day := -1
 @onready var resident_details: PanelContainer = $Column/Body/ResidentDetails
 @onready var building_details: PanelContainer = $Column/Body/BuildingDetails
@@ -18,6 +19,7 @@ var _last_day := -1
 @onready var preview: VBoxContainer = $Column/Body/PreviewScroll/BuildingTypePreview
 @onready var day_summary: Label = $Column/Body/DaySummary
 func _ready() -> void:
+	area_details.bind_header($Column/Header)
 	$Column/Tabs.add_theme_constant_override("separation",2)
 	$Column/Header/Expand.pressed.connect(func(): set_expanded(not expanded))
 	$Column/Header/Close.pressed.connect(_close)
@@ -46,16 +48,17 @@ func setup(time: Node, selected: Node, player: RefCounted, job_provider: Callabl
 	_selection_changed()
 func _selection_changed() -> void:
 	_preview_definition = null
-	if selection.selected_entity == null: expanded = false
+	if selection.selected_entity == null and not area_details.editing: expanded = false
 	_sync_tabs()
 	_apply()
 func _sync_tabs() -> void:
 	if selection == null: return
 	var tabs: Array[StringName] = []
-	if selection.selected_resident != null:
+	if _new_area_draft(): tabs.assign([&"edit"])
+	elif selection.selected_resident != null:
 		if not selection.selected_resident.is_visitor: tabs.assign([&"bio",&"work",&"inventory"])
 	elif selection.selected_building != null: tabs = building_details.available_tabs()
-	elif selection.selected_work_area != null: tabs.assign([&"info"])
+	elif selection.selected_work_area != null: tabs.assign([&"info",&"edit"])
 	if active_tab not in tabs: active_tab = tabs[0] if not tabs.is_empty() else &""
 	if tabs != _tabs:
 		tab_rebuild_count += 1
@@ -65,7 +68,7 @@ func _sync_tabs() -> void:
 			for child in holder.get_children():
 				holder.remove_child(child)
 				child.queue_free()
-		for id in (_tabs if selection.selected_building == null or _tabs.size() > 1 else []):
+		for id in (_tabs if _new_area_draft() or selection.selected_building == null or _tabs.size() > 1 else []):
 			var button := Button.new()
 			button.text = TITLES[id]
 			button.add_theme_font_size_override("font_size",14)
@@ -85,24 +88,31 @@ func _sync_tabs() -> void:
 		if _tabs.size()<4:
 			for button in container.get_children(): button.custom_minimum_size.x = width
 	_apply()
+func _new_area_draft() -> bool:
+	return area_details.is_new
+
 func _tabs_container() -> HBoxContainer:
+	if _new_area_draft(): return $Column/Tabs
 	if selection != null and selection.selected_resident != null: return resident_details.get_node("%ResidentTabs")
 	if selection != null and selection.selected_building != null: return building_details.get_node("%BuildingTabs")
 	return $Column/Tabs
 
 func select_tab(id: StringName) -> void:
 	if id not in _tabs: return
+	if id == &"edit" and not area_details.editing and selection.selected_work_area != null:
+		area_details.edit_requested.emit(selection.selected_work_area.id)
+		return
 	active_tab = id
 	resident_details.get_node("%Scroll").scroll_vertical = 0
 	building_details.get_node("%Scroll").scroll_vertical = 0
 	_apply()
 func set_expanded(value: bool) -> void:
-	expanded = value and selection != null and (selection.selected_entity != null or _preview_definition != null)
+	expanded = _new_area_draft() or (value and selection != null and (selection.selected_entity != null or _preview_definition != null or area_details.editing))
 	_apply()
 func _apply() -> void:
-	var resident: bool = selection != null and selection.selected_resident != null
-	var building: bool = selection != null and selection.selected_building != null
-	var area: bool = selection != null and selection.selected_work_area != null
+	var resident: bool = selection != null and selection.selected_resident != null and not _new_area_draft()
+	var building: bool = selection != null and selection.selected_building != null and not _new_area_draft()
+	var area: bool = selection != null and (selection.selected_work_area != null or area_details.editing)
 	var is_preview := _preview_definition != null
 	resident_details.visible = resident
 	building_details.visible = building
@@ -111,13 +121,16 @@ func _apply() -> void:
 	day_summary.visible = not resident and not building and not area and not is_preview
 	$Column/Header.visible = not day_summary.visible and not building
 	$Column/Tabs.visible = not resident and not building and expanded and not _tabs.is_empty()
+	$Column/Header/Expand.visible = not _new_area_draft()
 	$Column/Header/Expand.text = "▼" if expanded else "▲"
+	$Column/Header.move_child($Column/Header/Expand, $Column/Header/Close.get_index() - 1 if area else 1)
+	$Column/Header/Spacer.visible = not area
 	building_details.get_node("%Expand").text = $Column/Header/Expand.text
 	for button in _tabs_container().get_children(): button.set_pressed_no_signal(button.get_meta("tab_id")==active_tab)
 	resident_details.apply_presentation(expanded,active_tab)
 	building_details.apply_presentation(expanded,active_tab)
 	preview.apply_presentation(expanded)
-	area_details.apply_presentation(expanded)
+	area_details.apply_presentation(area, expanded, active_tab)
 	_layout()
 	presentation_changed.emit()
 func _layout_compact_building() -> void:
@@ -126,8 +139,10 @@ func _layout_compact_building() -> void:
 
 func _layout() -> void:
 	var height := 52.0 if day_summary.visible else (568.0 if expanded else 208.0)
-	if selection != null and selection.selected_resident != null:
+	if selection != null and selection.selected_resident != null and not _new_area_draft():
 		height = (252.0 if expanded else 146.0) if selection.selected_resident.is_visitor else (568.0 if expanded else 145.0)
+	elif not expanded and selection != null and selection.selected_work_area != null:
+		height = 108.0
 	elif not expanded and selection != null and selection.selected_building != null:
 		var minimum := building_details.get_combined_minimum_size().y + get_theme_stylebox("panel").get_minimum_size().y
 		height = minf(568.0, minimum + 2.0)
@@ -150,7 +165,20 @@ func clear_type_preview() -> void:
 	_preview_definition = null
 	expanded = false
 	_apply()
+func show_area_editor() -> void:
+	expanded = true
+	active_tab = &"edit"
+	_sync_tabs()
+
+func area_editor_closed() -> void:
+	if selection.selected_entity == null: expanded = false
+	active_tab = &"info"
+	_sync_tabs()
+
 func _close() -> void:
+	if area_details.editing and area_close_request.is_valid():
+		area_close_request.call()
+		return
 	if _preview_definition != null:
 		preview_close_requested.emit()
 		clear_type_preview()

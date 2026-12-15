@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 ## Each initial window/resolution is checked in a fresh process, before any card.
 const F=preload("res://tests/residents_ui_fixture.gd")
 const P=preload("res://scripts/resident_profession.gd").Type
@@ -30,7 +31,10 @@ func contents(win: Control, label: String) -> void:
 	check(win.get_global_rect().encloses(win.close_button.get_global_rect()),label+": footer inside")
 	check(win.get_global_rect().encloses(win.table.get_global_rect()),label+": table inside")
 	for row in win.rows.values():
-		if row.visible:check(is_equal_approx(win.table.get_item_area_rect(row,0).size.y,38.0),label+": one-line normal row height")
+		if row.visible:
+			# The roster has more compact rows than the building and area lists.
+			var line_height: float = row.custom_minimum_height + 2 * win.table.get_theme_constant("v_separation")
+			check(is_equal_approx(win.table.get_item_area_rect(row,0).size.y,line_height),label+": one-line normal row height")
 func frame(label: String, win: Control) -> void:
 	if rendered:
 		await RenderingServer.frame_post_draw
@@ -55,7 +59,7 @@ func empty_projection(kind: StringName) -> void:
 func population(kind: StringName, win: Control) -> void:
 	if kind==&"areas":
 		for count in [1,4,70]:
-			while world.work_areas.all().size()<count:world.work_areas.create(Vector2.ZERO,C.length_to_sim(8))
+			while world.work_areas.all().size()<count:AreaFixture.create(world.work_areas, Vector2.ZERO,C.length_to_sim(8))
 			await settle();await frame("rows-"+str(count),win)
 	elif kind==&"buildings":
 		check(win.rows.size()==1,"Canonical initial City Center is the one-row case")
@@ -81,7 +85,7 @@ func population(kind: StringName, win: Control) -> void:
 		for actor in world.resident_runtimes:
 			actor.decision._deciding=true;actor.intents.abort_current(actor.intents.current_intent);actor.view.set_physics_process(false)
 		await settle();await frame("rows-70",win)
-	check(win.table.is_v_scroll_enabled() and win.rows.size()*38>win.table.size.y,"Long table scrolls instead of resizing window")
+	check(win.table.is_v_scroll_enabled() and win.rows.size() * win.table.get_item_area_rect(win.rows.values().front(),0).size.y > win.table.size.y,"Long table scrolls instead of resizing window")
 	var last: TreeItem=win.rows.values().back()
 	win.table.scroll_to_item(last);await settle();await frame("scrolled",win)
 	check(win.table.get_scroll().y>0,"Last item can be reached through real scrolling")

@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const D=preload("res://scripts/building_definition.gd")
 const B=preload("res://scripts/building_instance.gd")
@@ -94,7 +95,7 @@ func harvest_and_priorities() -> void:
 	check(actor.farmer.request_work(),"Autumn operation claims a mature crop")
 	var second=F.building(world,Types.FARM,Vector3(5,0,22));var other=world.resident_runtimes[1]
 	world.player_control.assign_workplace(other.data.id,second.id,P.FARMER);second.set_stock_target(R.WHEAT,0)
-	var shared=world.work_areas.create(C_to_sim(world.build_grid.cell_to_world(cells[0])),100)
+	var shared=AreaFixture.create(world.work_areas, C_to_sim(world.build_grid.cell_to_world(cells[0])),100)
 	world.player_control.assign_building_work_area(second.id,shared.id)
 	check(not world.farm_fields.reserve([cells[1]],&"other",Fields.State.SOWN),"Overlapping farm cannot claim another operation's crop")
 	check(other.farmer.task().get("cells",[])==[cells[0]],"Second farmer selects the remaining crop in overlapping area")

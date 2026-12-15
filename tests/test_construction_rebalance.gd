@@ -1,4 +1,5 @@
 extends "res://tests/test_staged_builder.gd"
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 class NoGrain extends RefCounted:
 	func randf() -> float:return 0.99 # Straw/transport scenario excludes discovery rewards.
 const Expected=preload("res://tests/construction_recipe_expectations.gd")
@@ -67,7 +68,7 @@ func map_and_clay() -> void:
 		check(deposit.resource_type==R.CLAY and world.rock_locations.resolve(deposit,origin) is Vector2,"Every clay deposit is reachable from the settlement")
 	check(world.rock_locations.resolve(world.rocks[0],origin) is Vector2 and world.tree_locations.resolve(world.trees[0],origin) is Vector2,"Stone and forest remain reachable")
 	world.debug_spawn=null # Prove the extraction below has no debug dependency.
-	var area=world.work_areas.create(deposits[0].position,Coord.length_to_sim(12))
+	var area=AreaFixture.create(world.work_areas, deposits[0].position,Coord.length_to_sim(12))
 	check(world.player_control.assign_profession(actor.data.id,P.CLAY_DIGGER) and world.player_control.assign_work_area(actor.data.id,area.id),"Ordinary free clay assignment through existing API")
 	var miner=actor.get_node("Miner")
 	check(miner.has_work() and miner.request_work(),"Actual clay job starts without F10")
@@ -82,7 +83,7 @@ func map_and_clay() -> void:
 	world.free(); await process_frame
 func straw_before_farm() -> void:
 	var world=F.create(self); world.roads.chance=0
-	var actor=world.resident_runtimes[0]; var area=world.work_areas.create(Coord.to_sim(Vector3(-10,0,23)),Coord.length_to_sim(4))
+	var actor=world.resident_runtimes[0]; var area=AreaFixture.create(world.work_areas, Coord.to_sim(Vector3(-10,0,23)),Coord.length_to_sim(4))
 	actor.farmer.grain_rng=NoGrain.new()
 	check(world.player_control.assign_profession(actor.data.id,P.FARMER) and world.player_control.assign_work_area(actor.data.id,area.id),"Free farmer before any farm exists")
 	for cycle in 6:

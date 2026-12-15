@@ -3,7 +3,6 @@ extends RefCounted
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const TreeData = preload("res://scripts/tree_data.gd")
-const Area = preload("res://scripts/work_area.gd")
 var _world: WeakRef
 var claims: Dictionary = {}
 var _claim_areas: Dictionary = {} # Geometry accepted at claim time, not a second assignment.
@@ -32,25 +31,37 @@ func _spot_valid(area: RefCounted, position: Vector2, worker_id: String = "") ->
 	var rect := Rect2(center-Vector2.ONE*Balance.SAPLING_PHYSICAL_RADIUS,Vector2.ONE*Balance.SAPLING_PHYSICAL_RADIUS*2)
 	return world.runtime_placement_blockers.first_overlap(rect).is_empty()
 func planting_target(hut: RefCounted, from_position: Vector2) -> Dictionary:
-	var world: Node = _world.get_ref()
 	var area := _area(hut)
 	if area == null: return {}
+	if area.region != null:
+		var cells: Array = area.region.cells
+		# Bounded, deterministic sampling across the actual shape, including small islands.
+		var attempts := mini(112, cells.size())
+		for index in attempts:
+			var cell: Vector2i = cells[floori(float(index) * cells.size() / attempts)]
+			var candidate := _planting_offer(hut, Coordinates.to_sim(area.region.grid.cell_to_world(cell)), from_position)
+			if not candidate.is_empty(): return candidate
+		return {}
 	# First valid, reachable sample in the existing deterministic ring order.
 	for ring in range(1,8):
 		for index in range(16):
 			var offset := Vector2.from_angle(index*TAU/16.0)*(ring*Balance.TREE_MINIMUM_SPACING)
 			var position: Vector2 = area.center+offset*Coordinates.SIM_UNITS_PER_WORLD_UNIT
-			if not spot_valid(hut,position): continue
-			var temporary = TreeData.new(&"planting_candidate",position)
-			temporary.physical_radius = Balance.SAPLING_PHYSICAL_RADIUS
-			var access: Variant = world.tree_locations.resolve(temporary,from_position)
-			if access is Vector2: return {"kind":&"PLANT","point":access,"spot":position}
+			var candidate := _planting_offer(hut, position, from_position)
+			if not candidate.is_empty(): return candidate
 	return {}
+
+func _planting_offer(hut: RefCounted, position: Vector2, from_position: Vector2) -> Dictionary:
+	if not spot_valid(hut, position): return {}
+	var temporary = TreeData.new(&"planting_candidate", position)
+	temporary.physical_radius = Balance.SAPLING_PHYSICAL_RADIUS
+	var access: Variant = _world.get_ref().tree_locations.resolve(temporary, from_position)
+	return {"kind":&"PLANT","point":access,"spot":position} if access is Vector2 else {}
 func claim(worker_id: String, hut: RefCounted, position: Vector2) -> bool:
 	if claims.has(worker_id) or not spot_valid(hut,position): return false
 	claims[worker_id] = position
 	var area := _area(hut)
-	_claim_areas[worker_id] = Area.new(area.id,area.center,area.radius)
+	_claim_areas[worker_id] = area.snapshot()
 	return true
 func release(worker_id: String) -> void:
 	claims.erase(worker_id)

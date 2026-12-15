@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const P=preload("res://scripts/resident_profession.gd").Type
 const T=preload("res://scripts/building_type.gd").Type
@@ -86,8 +87,8 @@ func contexts() -> void:
 func areas() -> void:
 	var w=F.create(self);var pc=w.player_control;var selection=w.resident_selection
 	var a=w.residents[1];pc.assign_profession(a.id,P.LUMBERJACK)
-	var area=w.work_areas.create(C.to_sim(Vector3(-15,0,-20)),C.length_to_sim(12))
-	var other=w.work_areas.create(C.to_sim(Vector3(10,0,-20)),C.length_to_sim(8))
+	var area=AreaFixture.create(w.work_areas, C.to_sim(Vector3(-15,0,-20)),C.length_to_sim(12))
+	var other=AreaFixture.create(w.work_areas, C.to_sim(Vector3(10,0,-20)),C.length_to_sim(8))
 	var hut=F.building(w,T.LUMBERJACK_HUT,Vector3(-24,0,-18))
 	var kitchen=F.building(w,T.FOOD,Vector3(4,0,-18))
 	selection.select(a);w.game_ui.open_window(&"areas");await settle()
@@ -106,11 +107,14 @@ func areas() -> void:
 	w._confirm_resident_area()
 	check(hut.work_area_override_id==other.id,"Supported building receives actual shared WorkArea")
 	selection.select_building(kitchen);w.game_ui.open_window(&"areas");w.work_areas_window.activate_row(area.id)
-	check(not w.area_departure_dialog.visible and selection.selected_work_area==area,"Unsupported kitchen context opens ordinary area inspection")
+	check(w.area_departure_dialog.visible and not w.area_departure_dialog.confirm_button.visible and selection.selected_building==kitchen,"Unsupported kitchen context offers inspection without assignment")
 	w._confirm_resident_area();check(kitchen.work_area_override_id.is_empty(),"Disabled building action cannot be forced")
-	w.area_departure_dialog.close();pc.assign_profession(a.id,P.COOK);selection.select(a)
+	w.area_departure_dialog.view_button.pressed.emit()
+	check(selection.selected_work_area==area,"Kitchen context can inspect the area")
+	pc.assign_profession(a.id,P.COOK);selection.select(a)
+	w.game_ui.open_window(&"areas")
 	w.work_areas_window.activate_row(area.id)
-	check(not w.area_departure_dialog.visible and selection.selected_work_area==area and a.work_area_id.is_empty(),"Cook context only inspects the area and cannot receive a personal assignment")
+	check(w.area_departure_dialog.visible and not w.area_departure_dialog.confirm_button.visible and selection.selected_resident==a and a.work_area_id.is_empty(),"Cook context only offers inspection and cannot receive a personal assignment")
 	w.area_departure_dialog.view_button.pressed.emit()
 	check(selection.selected_work_area==area and a.work_area_id.is_empty(),"Viewing an area does not assign it")
 	pc.assign_profession(a.id,P.LUMBERJACK);selection.select(a);w.game_ui.open_window(&"areas");w.work_areas_window.activate_row(area.id)

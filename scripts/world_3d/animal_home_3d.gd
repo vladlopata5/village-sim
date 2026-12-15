@@ -26,10 +26,6 @@ func assign(body: Node3D, hut: RefCounted, uses: RefCounted, areas: RefCounted, 
 	return body.home==self
 func is_inside() -> bool: return is_instance_valid(_slot)
 func area() -> RefCounted: return BuildingArea.resolve(building,_areas)
-func area_center() -> Vector3:
-	return Coordinates.to_world(area().center)
-func area_radius() -> float:
-	return Coordinates.length_to_world(area().radius)
 func contains(point: Vector3) -> bool:
 	var region: RefCounted=area()
 	return region!=null and region.contains(Coordinates.to_sim(point))

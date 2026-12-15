@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Categories = preload("res://scripts/resource_category.gd").Type
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 ## Real canonical extraction and construction; no debug/resource spawn.
@@ -78,7 +79,7 @@ func run() -> void:
 	var miner = world.resident_runtimes[2]
 	var builder = world.resident_runtimes[1]
 	check(world.player_control.assign_profession(lumber.data.id,P.LUMBERJACK),"Free Lumberjack assigned through PlayerControl")
-	var forest = world.work_areas.create(C.to_sim(Vector3(-30,0,-9)),C.length_to_sim(15))
+	var forest = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-30,0,-9)),C.length_to_sim(15))
 	check(world.player_control.assign_work_area(lumber.data.id,forest.id),"Starter forest area assigned")
 	for cycle in range(6):
 		window()
@@ -87,7 +88,7 @@ func run() -> void:
 		world.game_time.debug_skip_minutes(Balance.TREE_WORK_MINUTES)
 	check(Stacks.total(world.ground_resources,R.LOG) == 18 and lumber.data.inventory.amount == 0,"Six natural trees yield eighteen Ground LOG")
 	check(world.player_control.assign_profession(miner.data.id,P.MINER),"Free Miner assigned through PlayerControl")
-	var quarry = world.work_areas.create(C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
+	var quarry = AreaFixture.create(world.work_areas, C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
 	check(world.player_control.assign_work_area(miner.data.id,quarry.id),"Starter rocks area assigned")
 	for cycle in range(10):
 		window()
@@ -110,7 +111,7 @@ func run() -> void:
 	check(center.resources.get_amount(R.LOG)==10 and center.resources.get_amount(R.STONE)==10 and Stacks.total(world.ground_resources,R.LOG)==8,"Initial quotas preserve the remaining eight logs on the ground")
 	# New approved roofs need real Straw, obtainable before any production building.
 	check(world.player_control.assign_profession(porter.data.id,P.FARMER),"Temporarily assign free mowing")
-	var grass_area=world.work_areas.create(C.to_sim(Vector3(-10,0,23)),C.length_to_sim(4))
+	var grass_area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(-10,0,23)),C.length_to_sim(4))
 	check(world.player_control.assign_work_area(porter.data.id,grass_area.id),"Personal area uses existing natural grass")
 	var trample_chance: float=world.roads.chance;world.roads.chance=0.0
 	for cycle in 8:

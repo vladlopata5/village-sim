@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
@@ -100,9 +101,9 @@ func run() -> void:
 					var other = preload("res://tests/forestry_fixture.gd").hut(world,&"other",Vector3(-20,0,4))
 					world.player_control.assign_workplace(actor.data.id,other.id)
 				"FREE", "area_edit":
-					var changed_area = world.work_areas.create(C.to_sim(Vector3(-45,0,25)),C.length_to_sim(15))
+					var changed_area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-45,0,25)),C.length_to_sim(15))
 					world.player_control.assign_work_area(actor.data.id,changed_area.id)
-					if change=="area_edit": changed_area.update(Vector2.ZERO,1.0)
+					if change=="area_edit": AreaFixture.update(world.work_areas,changed_area.id,Vector2.ZERO,1.0)
 			if not picked_up:
 				walk()
 				world.game_time.debug_skip_minutes(10)
@@ -156,9 +157,9 @@ func run() -> void:
 	fixture()
 	drop_at()
 	check(worker.has_work(),"Availability before reassignment")
-	var region = world.work_areas.create(C.to_sim(Vector3(55,0,25)),1.0)
+	var region = AreaFixture.create(world.work_areas, C.to_sim(Vector3(55,0,25)),1.0)
 	world.player_control.assign_work_area(actor.data.id,region.id)
-	region.update(C.to_sim(Vector3(50,0,25)),1.0)
+	AreaFixture.update(world.work_areas,region.id,C.to_sim(Vector3(50,0,25)),1.0)
 	check(not worker.request_work() and world.logistics.get_job(actor.data.id)==null,"Same-frame FREE area revision cannot use old COLLECT")
 	world.free()
 	# Last inbound and competing Porter claim remain common reservations.

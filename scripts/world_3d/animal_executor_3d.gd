@@ -49,13 +49,20 @@ func set_indoor(value: bool) -> void:
 func set_time_speed(multiplier: int) -> void: _time_speed = multiplier
 func _wander_offer(random: RandomNumberGenerator) -> Dictionary:
 	if not navigation.is_world_walkable(global_position): return {}
-	if home!=null and home.area()==null: return {}
-	var center: Vector3 = home.area_center() if home!=null else data.habitat_center
-	var extent: float = home.area_radius() if home!=null else data.habitat_radius
+	var area: RefCounted = home.area() if home != null else null
+	if home != null and area == null: return {}
+	var region: RefCounted = area.region if area != null else null
+	var center: Vector3 = Coordinates.to_world(area.center) if area != null else data.habitat_center
+	var extent: float = Coordinates.length_to_world(area.radius) if area != null else data.habitat_radius
 	for attempt in Balance.SHEEP_TARGET_ATTEMPTS:
-		var angle := random.randf()*TAU
-		var radius := sqrt(random.randf())*extent
-		var target := center+Vector3(cos(angle)*radius,0,sin(angle)*radius)
+		var target: Vector3
+		if region != null:
+			var cell: Vector2i = region.cells[random.randi_range(0, region.cells.size() - 1)]
+			target = region.grid.cell_to_world(cell)
+		else:
+			var angle := random.randf()*TAU
+			var radius := sqrt(random.randf())*extent
+			target = center+Vector3(cos(angle)*radius,0,sin(angle)*radius)
 		if global_position.distance_to(target)<Balance.SHEEP_MIN_WALK_DISTANCE or not navigation.is_world_walkable(target): continue
 		if not navigation.can_reach_point(global_position,target): continue
 		var raw: PackedVector3Array = navigation.find_raw_path(global_position,target)
@@ -118,8 +125,13 @@ func interrupt_movement() -> void:
 func _habitat_path(points: PackedVector3Array) -> bool:
 	# After an escort outside its wild habitat, a normal walk may return physically.
 	var region: RefCounted=home.area() if home!=null else null
-	var entered := _habitat_contains(points[0],region)
-	for point in points:
+	var samples := points
+	if region != null and region.region != null:
+		samples = PackedVector3Array([points[0]])
+		for index in range(1, points.size()):
+			samples.append_array(region.region.segment_samples(points[index - 1], points[index]))
+	var entered := false
+	for point in samples:
 		if _habitat_contains(point,region): entered = true
 		elif entered: return false
 	return entered

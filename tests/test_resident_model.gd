@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const Model=preload("res://scripts/world_3d/resident_model_3d.gd")
 const Executor=preload("res://scripts/world_3d/resident_executor_3d.gd")
@@ -112,7 +113,7 @@ func world_contract() -> void:
 	check(world.resident_runtimes.slice(-2).all(func(runtime):return runtime.view.view.model.instance.scene_file_path==Model.MODEL.resource_path),"Spawned residents also receive the shared artwork")
 	var mill=F.building(world,T.SAWMILL,Vector3(7,0,16))
 	check(world.player_control.assign_workplace(actor.data.id,mill.id) and actor.data.work_location_id==mill.id,"Ordinary production assignment retained with new model")
-	var area=world.work_areas.create(Coord.to_sim(Vector3(30,0,-9)),Coord.length_to_sim(15))
+	var area=AreaFixture.create(world.work_areas, Coord.to_sim(Vector3(30,0,-9)),Coord.length_to_sim(15))
 	check(world.player_control.assign_profession(actor.data.id,P.MINER) and world.player_control.assign_work_area(actor.data.id,area.id) and actor.get_node("Miner").has_work(),"Personal work area and work discovery retained")
 	world.player_control.clear_work_assignment(actor.data.id)
 	actor.view.position=Vector3(-20.25,0,8.25)

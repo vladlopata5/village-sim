@@ -213,11 +213,13 @@ func _refresh() -> void:
 	profession_choice.disabled = _control == null
 	var intent = _control.current_intent(data.id) if _control != null else null
 	var reason: String = String(intent.reason_id) if intent != null else ""
-	activity_label.text = _activity_text(data.activity)
+	var activity_text := _activity_text(data.activity)
 	if reason == "vent_anger":
-		activity_label.text = "Идёт выпустить злость" if data.activity == Activity.Type.MOVING else "Выпускает злость"
-	elif data.activity == Activity.Type.MOVING and not _intent_text(reason).is_empty():
-		activity_label.text = _intent_text(reason)
+		activity_text = "Идёт выпустить злость" if data.activity == Activity.Type.MOVING else "Выпускает злость"
+	elif data.activity == Activity.Type.MOVING:
+		var intent_text := _intent_text(reason)
+		if not intent_text.is_empty(): activity_text = intent_text
+	activity_label.text = "Занятие: " + activity_text
 	activity_label.tooltip_text = activity_label.text
 	_refresh_states(data)
 	refresh_work_task()

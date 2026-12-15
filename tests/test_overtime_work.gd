@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F = preload("res://tests/residents_ui_fixture.gd")
 const T = preload("res://scripts/building_type.gd").Type
 const P = preload("res://scripts/resident_profession.gd").Type
@@ -142,7 +143,7 @@ func extraction_and_fields() -> void:
 			worker=actor.get_node("Lumberjack" if profession==P.LUMBERJACK else "Miner")
 			if profession==P.CLAY_DIGGER:world.debug_spawn.spawn_clay_deposit(Vector3(-17,0,16))
 			var source: RefCounted=world.trees[0] if profession==P.LUMBERJACK else worker.rocks.filter(func(value):return value.resource_type==(R.CLAY if profession==P.CLAY_DIGGER else R.STONE))[0]
-			var area: RefCounted=world.work_areas.create(source.position,100.0)
+			var area: RefCounted=AreaFixture.create(world.work_areas, source.position,100.0)
 			world.player_control.assign_work_area(actor.data.id,area.id)
 		choose(actor)
 		check(actor.intents.current_intent.overtime_work,"Existing profession provider accepts the overtime request")

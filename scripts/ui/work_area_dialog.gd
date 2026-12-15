@@ -1,13 +1,11 @@
 extends PanelContainer
-## Rename/delete only. Geometry stays in the shared map preview tool.
+## Deletion confirmation for the currently selected live area.
 var control: RefCounted
 var selection: Node
 var coordinator: Control
 var area: RefCounted
-var deleting := false
 var title_label: Label
 var warning: Label
-var name_input: LineEdit
 var feedback: Label
 var confirm_button: Button
 var cancel_button: Button
@@ -19,10 +17,6 @@ func _ready() -> void:
 	title_label = Label.new()
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(title_label)
-	name_input = LineEdit.new()
-	name_input.placeholder_text = "Название области"
-	name_input.text_submitted.connect(func(_text): execute())
-	column.add_child(name_input)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -61,23 +55,17 @@ func setup(player: RefCounted, selected: Node, ui: Control) -> void:
 	control.building_unregistered.connect(_building_changed)
 	get_parent().resized.connect(_layout)
 
-func open_rename(id: StringName) -> void: _open(id,false)
-func open_delete(id: StringName) -> void: _open(id,true)
-func _open(id: StringName, remove: bool) -> void:
+func open_delete(id: StringName) -> void:
 	var current: RefCounted = control.work_areas.get_area(id)
 	if current == null or selection.selected_work_area != current: return
 	close()
 	area = current
-	deleting = remove
-	name_input.text = area.display_name
-	name_input.visible = not deleting
 	feedback.text = ""
-	confirm_button.text = "Удалить" if deleting else "Переименовать"
+	confirm_button.text = "Удалить"
 	confirm_button.disabled = false
 	coordinator.open_top_dialog(self)
 	_refresh()
 	_layout.call_deferred()
-	if not deleting: name_input.grab_focus()
 
 func _layout() -> void:
 	if not is_inside_tree(): return
@@ -91,15 +79,12 @@ func _refresh() -> void:
 	if selection.selected_work_area != area or control.work_areas.get_area(area.id) != area:
 		close()
 		return
-	title_label.text = ("Удалить область «%s»?" if deleting else "Переименовать «%s»") % area.display_name
-	if not deleting:
-		warning.text = "Технический ID и назначения сохранятся."
-		return
+	title_label.text = "Удалить область «%s»?" % area.display_name
 	var names: Array[String] = []
-	for resident in control.get_work_area_residents(area.id): names.append("• %s (%s)" % [resident.resident_name,resident.id])
+	for resident in control.get_work_area_residents(area.id): names.append("• " + resident.resident_name)
 	warning.text = "Прямых назначений нет." if names.is_empty() else "Будут сняты прямые назначения:\n"+"\n".join(names)
 	var buildings: Array[String] = []
-	for building in control.get_work_area_buildings(area.id): buildings.append("• %s (%s)" % [building.display_name,building.id])
+	for building in control.get_work_area_buildings(area.id): buildings.append("• " + building.display_name)
 	if not buildings.is_empty(): warning.text += "\nВернутся к стандартной области:\n"+"\n".join(buildings)
 	warning.text += "\nПрофессии сохранятся. Принятая работа не прерывается. Новая область автоматически не назначается."
 
@@ -108,11 +93,11 @@ func execute() -> void:
 	if selection.selected_work_area != area or control.work_areas.get_area(area.id) != area: close(); return
 	var id: StringName = area.id
 	confirm_button.disabled = true
-	var accepted: bool = control.remove_work_area(id) if deleting else control.rename_work_area(id,name_input.text)
+	var accepted: bool = control.remove_work_area(id)
 	if accepted: close()
 	else:
 		confirm_button.disabled = false
-		feedback.text = "Операция отклонена." if deleting else "Введите непустое название."
+		feedback.text = "Операция отклонена."
 
 func close() -> void:
 	if coordinator != null: coordinator.close_top_dialog(self)

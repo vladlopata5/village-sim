@@ -480,8 +480,8 @@ func _set_building_work_area(building_id: StringName, area_id: StringName) -> bo
 func rename_work_area(area_id: StringName, label: String) -> bool:
 	var area = work_areas.get_area(area_id) if work_areas != null else null
 	return area != null and area.rename(label)
-func edit_work_area(area_id: StringName, center: Vector2, radius: float) -> bool:
-	return work_areas != null and work_areas.update_area(area_id,center,radius)
+func edit_work_area(area_id: StringName, region: RefCounted) -> bool:
+	return work_areas != null and work_areas.update_area(area_id,region)
 func remove_work_area(area_id: StringName) -> bool:
 	if work_areas == null or not work_areas.remove(area_id): return false
 	# Remove first: callbacks cannot reassign anyone to the deleted ID.

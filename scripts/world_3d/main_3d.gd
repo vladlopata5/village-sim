@@ -46,12 +46,9 @@ var _road_dragging := false
 var _spring_grass_color: Color
 var building_ghost: Node3D
 var work_areas = preload("res://scripts/work_areas.gd").new()
+var work_area_overview = preload("res://scripts/world_3d/work_area_overview_3d.gd").new()
 var work_highlight = preload("res://scripts/world_3d/resident_work_highlight_3d.gd").new()
 var work_area_tool = preload("res://scripts/world_3d/work_area_tool_3d.gd").new()
-var area_confirm: Button
-var area_edit_controls: PanelContainer
-var area_radius_input: LineEdit
-var area_edit_feedback: Label
 var work_area_dialog: PanelContainer
 var forestry_area = preload("res://scripts/world_3d/forestry_area_3d.gd").new()
 var _next_tree_id := 17
@@ -101,6 +98,7 @@ func _ready() -> void:
 	world_locations.navigation = navigation
 	building_uses.navigation = navigation
 	world_locations.uses = building_uses
+	work_areas.grid = build_grid
 	player_control.work_areas = work_areas
 	super._ready()
 	social_venues.setup(self)
@@ -114,14 +112,23 @@ func _ready() -> void:
 	$World.add_child(work_area_tool)
 	$World.add_child(work_highlight)
 	work_highlight.setup(game_ui.info_panel,player_control,work_areas,world_locations)
-	area_confirm = Button.new()
-	area_confirm.text = "Подтвердить область (Enter) • ПКМ/Esc: отмена"
-	area_confirm.position = Vector2(12,170)
-	area_confirm.hide()
-	area_confirm.pressed.connect(_confirm_work_area)
-	$HUD.add_child(area_confirm)
-	game_ui.register_pointer_control(area_confirm)
-	_setup_area_edit_controls()
+	work_area_tool.changed.connect(_area_editor_changed)
+	game_ui.info_panel.area_close_request = _request_close_work_area
+	resident_selection.change_guard = _guard_area_selection
+	$World.add_child(work_area_overview)
+	work_area_overview.setup(work_areas)
+	resident_selection.selection_changed.connect(_sync_area_editor)
+	game_ui.info_panel.presentation_changed.connect(_sync_area_editor)
+	var area_details = game_ui.info_panel.area_details
+	area_details.save_requested.connect(_confirm_work_area)
+	area_details.cancel_requested.connect(_cancel_work_area)
+	area_details.discard_requested.connect(_discard_work_area)
+	area_details.tool_requested.connect(work_area_tool.select_tool)
+	area_details.brush_requested.connect(work_area_tool.adjust_brush)
+	area_details.name_requested.connect(work_area_tool.rename_draft)
+	area_details.color_requested.connect(work_area_tool.choose_color)
+	area_details.resident_requested.connect(_view_area_resident)
+	area_details.building_requested.connect(_view_registered_building)
 	resident_card_view().work_area_requested.connect(_choose_resident_area)
 	player_control.work_assignment_changed.connect(_work_assignment_updated)
 	player_control.building_work_area_changed.connect(_building_work_area_updated)
@@ -141,10 +148,12 @@ func _ready() -> void:
 	work_areas_window.area_selected.connect(_view_work_area)
 	work_areas_window.context_requested.connect(_context_area_selected)
 	work_areas_window.create_requested.connect(_start_work_area)
+	work_areas_window.focus_requested.connect(_focus_registered_area)
+	work_areas_window.show_all_changed.connect(work_area_overview.set_enabled)
 	buildings_window = preload("res://scenes/ui/buildings_window.tscn").instantiate()
 	$HUD.add_child(buildings_window)
 	game_ui.register_window(&"buildings",buildings_window)
-	buildings_window.setup(player_control,resident_selection)
+	buildings_window.setup(player_control,resident_selection,_ui_visitors,_ui_natural_progress)
 	buildings_window.building_selected.connect(_view_registered_building)
 	buildings_window.focus_requested.connect(_focus_registered_building)
 	game_ui.info_panel.area_details.focus_requested.connect(_focus_work_area)
@@ -178,7 +187,6 @@ func _ready() -> void:
 	work_area_dialog = preload("res://scripts/ui/work_area_dialog.gd").new()
 	game_ui.get_node("Windows").add_child(work_area_dialog)
 	work_area_dialog.setup(player_control,resident_selection,game_ui)
-	game_ui.info_panel.area_details.rename_requested.connect(work_area_dialog.open_rename)
 	game_ui.info_panel.area_details.delete_requested.connect(work_area_dialog.open_delete)
 	assignment_dialog=preload("res://scenes/ui/assignment_dialog.tscn").instantiate()
 	game_ui.get_node("Windows").add_child(assignment_dialog)
@@ -186,6 +194,7 @@ func _ready() -> void:
 	settlement_panel.assignment_requested.connect(assignment_dialog.open_for.bind(settlement_panel))
 	buildings_window.resident_assignment_requested.connect(assignment_dialog.open_for_building.bind(buildings_window))
 	assignment_dialog.focus_requested.connect(_focus_assignment_target)
+	assignment_dialog.building_focus_requested.connect(_focus_registered_building)
 	resident_card_view().workplace_requested.connect(_choose_resident_workplace)
 	resident_card_view().home_focus_requested.connect(_focus_work_area)
 	resident_card_view().work_building_requested.connect(_view_registered_building)
@@ -515,7 +524,10 @@ func _placement_ui_changed() -> void:
 func _construction_collapsed(collapsed: bool) -> void:
 	if collapsed and (placement.is_active() or _confirming_placement or road_tool.active): _cancel_active_world_tool()
 func _selection_tool_changed() -> void:
-	if resident_selection.selected_entity!=null or work_area_tool.edited_area!=null: _cancel_active_world_tool()
+	if work_area_tool.active():
+		if resident_selection.selected_work_area != work_area_tool.edited_area: _cancel_work_area()
+		return
+	if resident_selection.selected_entity != null: _cancel_active_world_tool()
 func _cancel_building_placement() -> void:
 	# Also records cancellation while base confirm has cleared its definition.
 	_tool_generation+=1
@@ -527,8 +539,8 @@ func _select_road_tool() -> void:
 	if road_tool.active:
 		_cancel_road_tool()
 		return
+	if not _leave_work_area_editor(_select_road_tool): return
 	_cancel_debug_placement()
-	_cancel_work_area()
 	_cancel_building_placement()
 	interaction_menu.hide()
 	road_tool.select()
@@ -544,9 +556,9 @@ func _select_building_definition(definition: BuildingDefinition) -> void:
 		_cancel_building_placement()
 		return
 	# Capture only presentation state before synchronous cancellation/selection callbacks.
+	if not _leave_work_area_editor(_select_building_definition.bind(definition)): return
 	var expansion: bool=game_ui.info_panel.expanded
 	_cancel_debug_placement()
-	_cancel_work_area()
 	_cancel_road_tool()
 	_cancel_building_placement()
 	interaction_menu.hide()
@@ -589,9 +601,9 @@ func _process(_delta: float) -> void:
 			if debug_hit.has("position"):
 				debug_spawn_marker.global_position=debug_hit.position+Vector3(0,0.03,0)
 				debug_spawn_marker.show()
-	if work_area_tool.active() and not work_area_tool.locked:
-		var area_hit := ground_pick(_pointer_position)
-		if area_hit.has("position"): work_area_tool.update_world(area_hit.position)
+	if work_area_tool.active() and not game_ui.info_panel.area_details.confirming_discard():
+		var over_ui: bool = game_ui.input_context.pointer_blocked(_pointer_position)
+		work_area_tool.pointer(null if over_ui else _area_ground_point(_pointer_position))
 	if not ready_for_play or not placement.is_active(): return
 	var hit := ground_pick(_pointer_position)
 	placement.has_ground_position = not hit.is_empty()
@@ -824,6 +836,23 @@ func _on_movement_failed(intent: RefCounted, data: ResidentData) -> void:
 func _input(event: InputEvent) -> void:
 	# Observe pointer motion without consuming UI clicks; placement ray follows this viewport position.
 	if event is InputEventMouse: _pointer_position = event.position
+	if work_area_tool.active() and event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and (event.keycode == KEY_Z or event.physical_keycode == KEY_Z):
+		if game_ui.info_panel.expanded and game_ui.info_panel.active_tab == &"edit" and not game_ui.input_context.text_editing() and not game_ui.info_panel.area_details.confirming_discard():
+			work_area_tool.undo_geometry()
+			get_viewport().set_input_as_handled()
+			return
+	if work_area_tool.active():
+		var released: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
+		if (event is InputEventMouseMotion or released) and not game_ui.info_panel.area_details.confirming_discard():
+			var over_ui: bool = game_ui.input_context.pointer_blocked(event.position)
+			work_area_tool.pointer(null if over_ui else _area_ground_point(event.position))
+		if released: work_area_tool.end_drag()
+	if work_area_tool.active() and event is InputEventMouseButton:
+		if event.pressed and event.ctrl_pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and work_area_tool.tool != work_area_tool.Tool.TRANSFORM and game_ui.info_panel.active_tab == &"edit":
+			if not game_ui.info_panel.area_details.confirming_discard():
+				work_area_tool.adjust_brush(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+			get_viewport().set_input_as_handled()
+			return
 	if not road_tool.active: return
 	# Release always ends a stroke, including releases consumed by a UI control.
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -848,10 +877,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if work_area_tool.active():
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE: _cancel_work_area()
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE: _request_close_work_area()
 		elif event is InputEventKey and event.pressed and event.keycode == KEY_ENTER: _confirm_work_area()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT: _cancel_work_area()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT: _queue_world_click(event)
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT: _request_close_work_area()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var point: Variant = _area_ground_point(event.position)
+			if point != null and not game_ui.info_panel.area_details.confirming_discard():
+				work_area_tool.press(point, event.position, $World/Camera3D)
 		else: return
 		get_viewport().set_input_as_handled()
 		return
@@ -906,7 +938,7 @@ func _physics_process(_delta: float) -> void:
 	for event in pending:
 		if event.get_meta("tool_generation",-1)!=_tool_generation: continue
 		if not game_ui.input_context.pointer_blocked(event.position):
-			handle_world_click(event.button_index, ground_pick(event.position) if placement.is_active() or work_area_tool.active() or (developer_panel!=null and developer_panel.active()) else pick(event.position), event.position)
+			handle_world_click(event.button_index, ground_pick(event.position) if placement.is_active() or (developer_panel!=null and developer_panel.active()) else pick(event.position), event.position)
 func _queue_world_click(event: InputEventMouseButton) -> void:
 	var queued: InputEventMouseButton=event.duplicate()
 	queued.set_meta("tool_generation",_tool_generation)
@@ -929,14 +961,7 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 			else: developer_panel._show_result(debug_spawn.rejected("Нет попадания по земле внутри карты"))
 		if not developer_panel.active(): debug_spawn_marker.hide()
 		return
-	if work_area_tool.active():
-		if button == MOUSE_BUTTON_RIGHT: _cancel_work_area()
-		elif button == MOUSE_BUTTON_LEFT and hit.has("position"):
-			if work_area_tool.edited_area != null: work_area_tool.locked = false
-			work_area_tool.update_world(hit.position)
-			work_area_tool.locked = true
-			area_confirm.show()
-		return
+	if work_area_tool.active(): return
 	if road_tool.active: return
 	if placement.is_active():
 		if button == MOUSE_BUTTON_RIGHT: _cancel_building_placement()
@@ -1194,13 +1219,13 @@ func _offer_resident_area(resident: RefCounted, area: RefCounted) -> void:
 	var building = player_control.get_building(resident.work_location_id)
 	if not resident.work_location_id.is_empty() and building==null: return
 	_resident_area_offer={"resident":resident,"area":area,"area_revision":area.revision,"revision":resident.work_assignment_revision,"building":building}
-	var text := "Назначить область «%s» жителю «%s»?" % [area.display_name,resident.resident_name]
-	if building!=null:
-		text+="\nЭто снимет рабочее назначение здания %s. " % building.display_name
-		text+=("Профессия сохраняется. Несовместимая добыча глины будет отменена." if resident.profession==Profession.Type.CLAY_DIGGER else "Профессия и принятая работа сохраняются.")
-	area_departure_dialog.open(text)
-	area_departure_dialog.confirm_button.text="Назначить область жителю"
 	var target: RefCounted = resident if _area_assignment_kind==AreaAssignment.AREA_RESIDENT else area
+	var caution := ""
+	if building != null:
+		caution = "Рабочее место %s будет снято." % building.display_name
+		if resident.profession == Profession.Type.CLAY_DIGGER: caution += " Несовместимая добыча глины будет отменена."
+	var label := "Назначить жителю «%s»" % resident.resident_name if target == area else "Назначить область «%s»" % area.display_name
+	area_departure_dialog.open(area.display_name if target == area else resident.resident_name,label,caution)
 	var caption := "Открыть карточку жителя" if target==resident else "Открыть карточку области"
 	area_departure_dialog.inspect_with(_inspect_area_target.bind(target),_inspect_area_target.bind(target,true),caption)
 func _resident_offer_current(offer: Dictionary) -> bool:
@@ -1236,22 +1261,38 @@ func _context_area_selected(id: StringName) -> void:
 	if area_departure_dialog.visible: return
 	var area=work_areas.get_area(id)
 	if area==null: return
-	var source=resident_selection.selected_entity
-	if source is ResidentData and player_control.get_resident(source.id)==source and player_control.can_assign_work_area(source.id):
-		_area_assignment_source=source;_area_assignment_kind=AreaAssignment.RESIDENT
+	var source = resident_selection.selected_entity
+	if source is ResidentData:
+		_area_assignment_source = source
+		_area_assignment_kind = AreaAssignment.RESIDENT
 		_offer_resident_area(source,area)
-	elif source is BuildingInstance and player_control.get_building(source.id)==source and preload("res://scripts/building_work_area.gd").supports(source):
-		_area_assignment_source=source;_area_assignment_kind=AreaAssignment.BUILDING
-		_offer_building_area(source,area)
-	else: work_areas_window.area_selected.emit(id)
+	elif source is BuildingInstance:
+		_area_assignment_source = source
+		_area_assignment_kind = AreaAssignment.BUILDING
+		if player_control.get_building(source.id) == source: _offer_building_area(source,area)
+	else:
+		work_areas_window.area_selected.emit(id)
+		return
+	if not area_departure_dialog.visible:
+		area_departure_dialog.open(area.display_name)
+		area_departure_dialog.inspect_with(_inspect_area_target.bind(area),_inspect_area_target.bind(area,true))
 func _context_building_selected(id: StringName) -> void:
 	if area_departure_dialog.visible: return
 	var area=resident_selection.selected_work_area
 	var building=player_control.get_building(id)
-	if area!=null and work_areas.get_area(area.id)==area and preload("res://scripts/building_work_area.gd").supports(building):
-		_area_assignment_source=area;_area_assignment_kind=AreaAssignment.AREA_BUILDING
+	if building == null: return
+	if area == null or work_areas.get_area(area.id) != area:
+		_view_registered_building(id)
+		return
+	_area_assignment_source = area
+	_area_assignment_kind = AreaAssignment.AREA_BUILDING
+	if preload("res://scripts/building_work_area.gd").supports(building):
 		_offer_building_area(building,area)
-	else: _view_registered_building(id)
+	else:
+		var reason := "Здание не использует рабочую область" if building.is_built() else "Здание ещё строится"
+		var action := "Назначить область «%s»" % area.display_name
+		area_departure_dialog.open(building.display_name, action, "", reason)
+		area_departure_dialog.inspect_with(_inspect_area_target.bind(building), _inspect_area_target.bind(building,true), "Открыть карточку здания")
 func _context_resident_selected(id: String) -> void:
 	if area_departure_dialog.visible: return
 	var area=resident_selection.selected_work_area
@@ -1264,9 +1305,9 @@ func _context_resident_selected(id: String) -> void:
 func _offer_building_area(building: RefCounted, area: RefCounted) -> void:
 	if area_departure_dialog.visible or area==null or not preload("res://scripts/building_work_area.gd").supports(building): return
 	_building_area_offer={"building":building,"area":area,"area_revision":area.revision,"previous":building.work_area_override_id}
-	area_departure_dialog.open("Назначить область «%s» зданию %s?" % [area.display_name,building.display_name])
-	area_departure_dialog.confirm_button.text="Назначить область зданию"
 	var target: RefCounted = building if _area_assignment_kind==AreaAssignment.AREA_BUILDING else area
+	var label := "Назначить зданию %s" % building.display_name if target == area else "Назначить область «%s»" % area.display_name
+	area_departure_dialog.open(target.display_name,label)
 	var caption := "Открыть карточку здания" if target==building else "Открыть карточку области"
 	area_departure_dialog.inspect_with(_inspect_area_target.bind(target),_inspect_area_target.bind(target,true),caption)
 func _building_offer_current(offer: Dictionary) -> bool:
@@ -1276,10 +1317,25 @@ func _inspect_area_target(target: RefCounted, focus: bool = false) -> void:
 	var source := _area_assignment_source
 	var building_offer := not _building_area_offer.is_empty()
 	var offer: Dictionary = _building_area_offer.duplicate() if building_offer else _resident_area_offer.duplicate()
+	if offer.is_empty():
+		area_departure_dialog.close()
+		if resident_selection.selected_entity != source: return
+		if target is BuildingInstance and player_control.get_building(target.id) == target:
+			if focus: _focus_registered_building(target.id)
+			else: _view_registered_building(target.id)
+		elif work_areas.get_area(target.id) == target:
+			_end_area_assignment()
+			work_areas_window.area_selected.emit(target.id)
+			if focus: _focus_work_area(target.center)
+		return
 	var expected: RefCounted=offer.area
 	if _area_assignment_kind==AreaAssignment.AREA_BUILDING: expected=offer.building
 	elif _area_assignment_kind==AreaAssignment.AREA_RESIDENT: expected=offer.resident
 	if target!=expected: return
+	if focus and target is BuildingInstance:
+		area_departure_dialog.close()
+		_focus_registered_building(target.id)
+		return
 	_end_area_assignment()
 	if resident_selection.selected_entity!=source: return
 	if building_offer:
@@ -1309,97 +1365,139 @@ func _view_registered_building(id: StringName) -> void:
 	game_ui.info_panel.set_expanded(true)
 func _focus_registered_building(id: StringName) -> void:
 	var building = player_control.get_building(id)
-	if building != null and resident_selection.selected_building == building: _focus_work_area(building.position)
+	if building != null: _focus_work_area(building.position, false)
 
-func _focus_work_area(center: Vector2) -> void:
-	game_ui.close_window()
+func _focus_registered_area(id: StringName) -> void:
+	var area = work_areas.get_area(id)
+	if area != null: _focus_work_area(area.center,false)
+
+func _view_area_resident(id: String) -> void:
+	var resident = player_control.get_resident(id)
+	if resident == null: return
+	resident_selection.select(resident)
+	game_ui.info_panel.set_expanded(true)
+
+func _focus_work_area(center: Vector2, close_list: bool = true) -> void:
+	if close_list: game_ui.close_window()
 	var camera = $World/Camera3D
 	camera.global_position += Coordinates.to_world(center)-camera.get_focus_position()
 
-func _start_work_area(resident_id: String = "") -> void:
+func _area_ground_point(screen: Vector2) -> Variant:
+	var camera: Camera3D = $World/Camera3D
+	return Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
+
+func _prepare_area_editor() -> void:
 	_cancel_debug_placement()
-	var resident = player_control.get_resident(resident_id)
-	if not resident_id.is_empty() and (resident == null or resident.profession not in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER]): return
 	_cancel_building_placement()
 	_cancel_road_tool()
 	game_ui.close_window()
 	interaction_menu.hide()
-	_clicks.clear()
-	area_confirm.hide()
-	area_confirm.disabled = false
-	area_confirm.text = "Подтвердить область (Enter) • ПКМ/Esc: отмена"
-	area_edit_controls.hide()
-	work_area_tool.start(resident_id,preload("res://scripts/balance_config.gd").FREE_WORK_AREA_RADIUS)
-func _setup_area_edit_controls() -> void:
-	area_edit_controls = PanelContainer.new()
-	area_edit_controls.theme_type_variation = &"BluePanel"
-	area_edit_controls.position = Vector2(12,212)
-	var column := VBoxContainer.new()
-	area_edit_controls.add_child(column)
-	var hint := Label.new()
-	hint.text = "ЛКМ на карте — новый центр • ПКМ/Esc — отмена"
-	column.add_child(hint)
-	var row := HBoxContainer.new()
-	column.add_child(row)
-	var caption := Label.new()
-	caption.text = "Радиус (мир):"
-	row.add_child(caption)
-	area_radius_input = LineEdit.new()
-	area_radius_input.custom_minimum_size.x = 110
-	area_radius_input.text_changed.connect(_area_radius_changed)
-	area_radius_input.text_submitted.connect(func(_text): _confirm_work_area())
-	row.add_child(area_radius_input)
-	area_edit_feedback = Label.new()
-	column.add_child(area_edit_feedback)
-	$HUD.add_child(area_edit_controls)
-	game_ui.register_pointer_control(area_edit_controls)
-	area_edit_controls.hide()
+	_clear_world_input()
+
+func _start_work_area(resident_id: String = "") -> void:
+	if not resident_id.is_empty() and not player_control.can_assign_work_area(resident_id): return
+	if not _leave_work_area_editor(_start_work_area.bind(resident_id)): return
+	_prepare_area_editor()
+	resident_selection.clear()
+	var camera = $World/Camera3D
+	var focus: Vector3 = camera.get_focus_position()
+	work_area_tool.start(work_areas, focus, resident_id)
+	game_ui.info_panel.show_area_editor()
+
 func _edit_work_area(id: StringName) -> void:
 	var area = work_areas.get_area(id)
 	if area == null or resident_selection.selected_work_area != area: return
-	_start_work_area()
-	work_area_tool.start_edit(area)
-	area_radius_input.text = str(Coordinates.length_to_world(area.radius))
-	area_edit_feedback.text = "0 < радиус ≤ 30. Действующая область изменится после подтверждения."
-	area_confirm.text = "Применить изменения (Enter) • ПКМ/Esc: отмена"
-	area_confirm.show()
-	area_edit_controls.show()
-func _area_radius_changed(text: String) -> void:
-	if work_area_tool.edited_area == null: return
-	var value := text.strip_edges().replace(",",".")
-	# Godot warns before returning infinity for extreme exponents. Reject those
-	# strings before conversion; this is numeric parsing, not a minimum radius.
-	var exponent := value.to_lower().get_slice("e",1) if "e" in value.to_lower() else ""
-	var convertible: bool = value.is_valid_float() and (exponent.is_empty() or (exponent.length() <= 4 and absi(exponent.to_int()) <= 324))
-	var accepted: bool = convertible and work_area_tool.set_radius_world(value.to_float())
-	area_confirm.disabled = not accepted
-	area_edit_feedback.text = "Изменения ещё не применены." if accepted else "Введите конечное число больше 0 и не больше 30."
+	if work_area_tool.active() and work_area_tool.edited_area == area:
+		game_ui.info_panel.show_area_editor()
+		return
+	if not _leave_work_area_editor(_edit_work_area.bind(id)): return
+	_prepare_area_editor()
+	work_area_tool.start(work_areas, Vector3.ZERO, "", area)
+	game_ui.info_panel.show_area_editor()
+
+func _area_editor_changed() -> void:
+	game_ui.info_panel.area_details.update_editor(work_area_tool.preview, work_area_tool.tool, work_area_tool.brush_size, work_area_tool.feedback, work_area_tool.edited_area == null, work_area_tool.draft_name, work_area_tool.draft_color)
+
+func _sync_area_editor() -> void:
+	var editing: bool = game_ui.info_panel.expanded and game_ui.info_panel.active_tab == &"edit"
+	work_area_tool.set_editable(editing)
+	var selected = resident_selection.selected_work_area
+	work_area_overview.set_active(selected.id if selected != null else &"")
+
+var _after_area_discard: Callable
+func _guard_area_selection(target: RefCounted) -> bool:
+	if not work_area_tool.active(): return true
+	if work_area_tool.edited_area != null and work_areas.get_area(work_area_tool.edited_area.id) != work_area_tool.edited_area:
+		_cancel_work_area()
+		return true
+	return _leave_work_area_editor(_select_after_area_discard.bind(target))
+
+func _select_after_area_discard(target: RefCounted) -> void:
+	if target == null:
+		resident_selection.clear()
+	elif target is ResidentData and player_control.get_resident(target.id) == target:
+		_view_area_resident(target.id)
+	elif target is BuildingInstance and player_control.get_building(target.id) == target:
+		_view_registered_building(target.id)
+	elif work_areas.get_area(target.id) == target:
+		_view_work_area(target.id)
+
+func _leave_work_area_editor(next: Callable = Callable()) -> bool:
+	if not work_area_tool.active(): return true
+	game_ui.info_panel.area_details.finish_name_edit(true)
+	if work_area_tool.dirty():
+		_request_close_work_area(next)
+		return false
+	_cancel_work_area()
+	return true
+
+func _request_close_work_area(next: Callable = Callable()) -> void:
+	if not work_area_tool.active(): return
+	game_ui.info_panel.area_details.finish_name_edit(true)
+	_after_area_discard = next
+	if work_area_tool.dirty():
+		work_area_tool.end_drag()
+		game_ui.info_panel.show_area_editor()
+		game_ui.info_panel.area_details.prompt_discard()
+	else:
+		_discard_work_area()
+
+func _discard_work_area() -> void:
+	var closing_existing := work_area_tool.edited_area != null
+	var next := _after_area_discard
+	_cancel_work_area()
+	if next.is_valid(): next.call()
+	elif closing_existing: resident_selection.clear()
+
 func _cancel_work_area() -> void:
-	_tool_generation+=1
+	_after_area_discard = Callable()
+	if not work_area_tool.active(): return
+	_tool_generation += 1
 	_clear_world_input()
 	work_area_tool.cancel()
-	if area_confirm != null: area_confirm.hide()
-	if area_edit_controls != null: area_edit_controls.hide()
-	_clicks.clear()
+	game_ui.info_panel.area_editor_closed()
+
 func _confirm_work_area() -> void:
-	if not work_area_tool.active() or not work_area_tool.locked or area_confirm.disabled: return
+	if not work_area_tool.active() or game_ui.info_panel.area_details.confirming_discard(): return
+	game_ui.info_panel.area_details.finish_name_edit(true)
 	if work_area_tool.edited_area != null:
 		var current = work_area_tool.edited_area
-		if work_areas.get_area(current.id) != current or current.revision != work_area_tool.edited_revision:
-			area_edit_feedback.text = "Область изменилась. Отмените редактирование и начните заново."
-			area_confirm.disabled = true
+		if work_areas.get_area(current.id) != current or current.revision != work_area_tool.edited_revision or current.presentation_revision != work_area_tool.edited_presentation:
+			work_area_tool._report("Область изменилась. Отмените редактирование и начните заново.")
 			return
-		if player_control.edit_work_area(current.id,work_area_tool.preview.center,work_area_tool.preview.radius): _cancel_work_area()
+		if work_areas.commit_edit(current.id, work_area_tool.preview, work_area_tool.draft_name, work_area_tool.draft_color): _cancel_work_area()
 		return
-	var independent: bool = work_area_tool.resident_id.is_empty()
-	var resident = player_control.get_resident(work_area_tool.resident_id)
-	if not independent and (resident == null or resident.profession not in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER]):
-		_cancel_work_area()
+	var id: String = work_area_tool.resident_id
+	if not id.is_empty() and not player_control.can_assign_work_area(id):
+		work_area_tool._report("Житель больше не может принять назначение.")
 		return
-	var area = work_areas.create(work_area_tool.preview.center,work_area_tool.preview.radius)
-	if area != null and not independent and not player_control.assign_work_area(resident.id,area.id): work_areas.remove(area.id)
+	var area = work_areas.create(work_area_tool.preview, work_area_tool.draft_name, work_area_tool.draft_color)
+	if area == null: return
+	if not id.is_empty() and not player_control.assign_work_area(id, area.id):
+		work_areas.remove(area.id)
+		return
 	_cancel_work_area()
-	if independent and area != null: game_ui.open_window(&"areas")
+	_view_work_area(area.id)
 var _work_updates: Dictionary = {}
 func _work_assignment_updated(id: String) -> void:
 	for runtime in resident_runtimes:
@@ -1525,7 +1623,9 @@ func register_spawned_resident(data: ResidentData, point: Vector3) -> ResidentRu
 	return runtime
 
 func _start_debug_placement() -> void:
-	_cancel_work_area()
+	if not _leave_work_area_editor():
+		_cancel_debug_placement()
+		return
 	_cancel_road_tool()
 	_cancel_building_placement()
 	_clear_world_input()
@@ -1551,7 +1651,7 @@ func _clear_world_input() -> void:
 func _cancel_active_world_tool() -> bool:
 	if developer_panel != null and developer_panel.active():
 		_cancel_debug_placement()
-	elif work_area_tool.active(): _cancel_work_area()
+	elif work_area_tool.active(): _request_close_work_area()
 	elif road_tool.active: _cancel_road_tool()
 	elif placement.is_active() or _confirming_placement: _cancel_building_placement()
 	else: return false

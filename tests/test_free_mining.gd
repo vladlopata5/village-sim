@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
 const C = preload("res://scripts/world_3d/world_coordinates.gd")
@@ -55,7 +56,7 @@ func run() -> void:
 	check(not actor.decision._has_work(),"No area means no WORK")
 	actor.data.work_area_id = &"missing"
 	check(not actor.decision._has_work(),"Missing area safely unavailable")
-	var area = scene.work_areas.create(C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
+	var area = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
 	check(scene.player_control.assign_work_area(actor.data.id,area.id),"Reuse existing WorkArea for miner")
 	check(not scene.player_control.assign_work_area(actor.data.id,&"missing") and actor.data.work_area_id==area.id,"Invalid reassignment atomic")
 	check(worker.has_work(),"Area exposes mining")
@@ -132,9 +133,9 @@ func run() -> void:
 	actor.intents.abort_current(actor.intents.current_intent)
 	# Revision invalidates even in same frame; no stale target.
 	worker.has_work()
-	area.update(C.to_sim(Vector3(55,0,30)),C.length_to_sim(1))
+	AreaFixture.update(scene.work_areas,area.id,C.to_sim(Vector3(55,0,30)),C.length_to_sim(1))
 	check(not worker.request_work(),"Same-frame area revision invalidates cache")
-	area.update(C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
+	AreaFixture.update(scene.work_areas,area.id,C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
 	check(worker.request_work(),"Restored area available")
 	walk(actor)
 	var final_source = worker.rock
@@ -146,7 +147,7 @@ func run() -> void:
 	check(scene.navigation.is_world_walkable(C.to_world(final_source.position)),"Last yield removes hard blocker")
 	check(Stacks.total(scene.ground_resources)==2,"Last resource survives removed source")
 	# Reentrant interrupt at completion: receipt publication and XP still finish exactly once.
-	var fresh_area = scene.work_areas.create(C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
+	var fresh_area = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
 	scene.player_control.assign_work_area(actor.data.id,fresh_area.id)
 	check(worker.request_work(),"Reentrant test action")
 	walk(actor)

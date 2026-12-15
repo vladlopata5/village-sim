@@ -76,20 +76,26 @@ func _grass_identity() -> Array:
 	return [] if area==null else [runtime.data.work_assignment_revision,area.id,area.revision,area.center,area.radius]
 func _straw_cell(cell: Vector2i) -> Variant:
 	return world.ground_resources.find_placement(R.STRAW,cell,Balance.GROUND_WORKER_PLACEMENT_RADIUS,world._ground_cell_allowed,world._ground_cell_reachable.bind(_point(cell)))
+# Scan a custom shape only when its geometry or the relevant resource revision changes.
+# Reachability, drops and placement blockers are still checked live by the caller.
+var _cell_candidates_stamp: Array = []
+var _cell_candidates: Array = []
+
+func _available_area_cells(area: RefCounted, grass: bool) -> Array:
+	var stamp := [area.region, grass, world.natural_grass.revision if grass else world.farm_fields.revision]
+	if _cell_candidates_stamp != stamp:
+		_cell_candidates_stamp = stamp
+		var available: Callable = world.natural_grass.has_grass if grass else world.farm_fields.available.bind(Field.State.BARE)
+		_cell_candidates = area.region.cells.filter(available)
+	return _cell_candidates.duplicate()
+
 func _grass_task() -> Dictionary:
 	var area:=_grass_area()
 	if area==null: return {}
-	var center:=C.to_world(area.center); var radius: float=C.length_to_world(area.radius)
-	var low: Vector2i=world.build_grid.world_to_cell(center-Vector3(radius,0,radius))
-	var high: Vector2i=world.build_grid.world_to_cell(center+Vector3(radius,0,radius))
-	var size: Vector2i=world.build_grid.grid_size(); var cells: Array=[]
-	for y in range(maxi(0,low.y),mini(size.y,high.y+1)):
-		for x in range(maxi(0,low.x),mini(size.x,high.x+1)):
-			var cell:=Vector2i(x,y)
-			if world.natural_grass.available(cell) and area.contains(_point(cell)): cells.append(cell)
+	var cells := _available_area_cells(area, true)
 	cells.assign(TargetScore.ordered(cells,_origin(),area.center,_point,func(cell): return cell))
 	for cell in cells:
-		if _straw_cell(cell)!=null and _reachable(cell): return {"kind":&"MOW_GRASS","cells":[cell]}
+		if world.natural_grass.available(cell) and _straw_cell(cell)!=null and _reachable(cell): return {"kind":&"MOW_GRASS","cells":[cell]}
 	return {}
 func _place_straw(cell: Vector2i) -> bool:
 	var destination: Variant=_straw_cell(cell)
@@ -102,6 +108,10 @@ func _rank(cells: Array, mature: bool=false) -> void:
 	cells.assign(TargetScore.ordered(cells,_origin(),workplace().position,_point,func(cell):return cell,priority))
 func _plow_candidates(place: RefCounted) -> Array:
 	var area: RefCounted=Area.resolve(place,world.work_areas)
+	if area.region != null:
+		var cells := _available_area_cells(area, false)
+		_rank(cells)
+		return cells
 	var center: Vector3=C.to_world(area.center);var radius: float=C.length_to_world(area.radius)
 	var start: Vector2i=world.build_grid.world_to_cell(center-Vector3(radius,0,radius))
 	var end: Vector2i=world.build_grid.world_to_cell(center+Vector3(radius,0,radius))

@@ -5,6 +5,7 @@ const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const Types = preload("res://scripts/building_type.gd").Type
 const Profession = preload("res://scripts/resident_profession.gd").Type
 var circle := MeshInstance3D.new()
+var cells := preload("res://scripts/world_3d/cell_region_view_3d.gd").new()
 var _panel: Control
 var _control: RefCounted
 var _areas: RefCounted
@@ -21,6 +22,8 @@ func _ready() -> void:
 	material.albedo_color = Color("ffd56b")
 	circle.material_override = material
 	add_child(circle)
+	add_child(cells)
+	cells.set_outline_color(Color("#ffd56b"))
 
 func setup(panel: Control, control: RefCounted, areas: RefCounted, locations: RefCounted) -> void:
 	_panel = panel
@@ -46,16 +49,16 @@ func _assignment_changed(resident_id: String) -> void:
 func _building_removed(_building_id: StringName) -> void: refresh()
 
 func refresh() -> void:
-	if not is_instance_valid(_panel) or _panel.selection == null or not _panel.is_visible_in_tree() or not _panel.expanded:
+	if not is_instance_valid(_panel) or _panel.selection == null or not _panel.is_visible_in_tree():
 		_show(null,Vector2.ZERO,0.0,[])
 		return
 	var selected_area: RefCounted = _panel.selection.selected_work_area
 	if selected_area != null:
-		if _areas.get_area(selected_area.id) == selected_area:
-			_show(null,selected_area.center,Coordinates.length_to_world(selected_area.radius),[selected_area.get_instance_id(),selected_area.revision,selected_area.center,selected_area.radius])
+		if _areas.get_area(selected_area.id) == selected_area and (not _panel.expanded or _panel.active_tab != &"edit"):
+			_show(null,selected_area.center,0.0,[selected_area.get_instance_id(),selected_area.revision,selected_area.color_index],selected_area.region,selected_area.color)
 		else: _show(null,Vector2.ZERO,0.0,[])
 		return
-	if _panel.active_tab != &"work":
+	if not _panel.expanded or _panel.active_tab != &"work" or _panel.area_details.editing:
 		_show(null,Vector2.ZERO,0.0,[])
 		return
 	var resident: RefCounted = _panel.selection.selected_resident
@@ -66,6 +69,8 @@ func refresh() -> void:
 	var center := Vector2.ZERO
 	var radius := 0.0 # WORLD units, not ground-resource search radius.
 	var area_identity: Array = []
+	var region: RefCounted
+	var color := Color("#74e6ff")
 	if not resident.work_location_id.is_empty():
 		var building: RefCounted = _control.get_building(resident.work_location_id)
 		if building != null and building.is_built() and resident.profession in _control.get_workplace_roles(building.id):
@@ -76,24 +81,34 @@ func refresh() -> void:
 					center = area.center
 					radius = Coordinates.length_to_world(area.radius)
 					area_identity = [area.id,area.revision]
-	elif resident.profession in [Profession.LUMBERJACK,Profession.MINER,Profession.CLAY_DIGGER]:
+					region = area.region
+					color = area.color
+	elif resident.profession in [Profession.LUMBERJACK,Profession.MINER,Profession.CLAY_DIGGER,Profession.FARMER]:
 		var area: RefCounted = _areas.get_area(resident.work_area_id)
 		if area != null:
 			center = area.center
 			radius = Coordinates.length_to_world(area.radius)
 			area_identity = [area.get_instance_id(),area.revision]
+			region = area.region
+			color = area.color
 	if not center.is_finite() or not is_finite(radius) or radius <= 0: radius = 0.0
 	var identity := [resident.get_instance_id(),resident.work_assignment_revision,presentation.get_instance_id() if presentation != null else 0,center,radius] + area_identity
-	_show(presentation,center,radius,identity)
+	_show(presentation,center,radius,identity + [color],region,color)
 
-func _show(presentation: Node, center: Vector2, radius: float, identity: Array) -> void:
+func _show(presentation: Node, center: Vector2, radius: float, identity: Array, region: RefCounted = null, color := Color("#74e6ff")) -> void:
 	if identity == _signature: return
 	_signature = identity
 	if _building_view != presentation:
 		if is_instance_valid(_building_view): _building_view.set_workplace_highlighted(false)
 		_building_view = presentation
 		if is_instance_valid(_building_view): _building_view.set_workplace_highlighted(true)
-	circle.visible = radius > 0
+	cells.visible = region != null
+	if region != null:
+		cells.show_region(region)
+		cells.position.y = 0.042
+		cells.set_fill_color(Color(color,0.23))
+		cells.set_outline_color(color)
+	circle.visible = radius > 0 and region == null
 	if radius <= 0: return
 	if radius != _radius:
 		_radius = radius

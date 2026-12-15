@@ -15,17 +15,15 @@ const ResourceType = preload("res://scripts/resource_type.gd")
 const Categories = preload("res://scripts/resource_category.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 const Style = preload("res://scripts/ui/building_card_style.gd")
+const Readout = preload("res://scripts/ui/building_readout.gd")
 const Profession = preload("res://scripts/resident_profession.gd")
 const Purpose = preload("res://scripts/building_slot_purpose.gd").Type
-const Activity = preload("res://scripts/resident_activity.gd").Type
 const ROLE_ICONS := {
 	Profession.Type.PORTER:"storage", Profession.Type.SAWYER:"saw", Profession.Type.COOK:"kitchen",
 	Profession.Type.GATHERER:"basket", Profession.Type.LUMBERJACK:"tree", Profession.Type.MINER:"rock",
 	Profession.Type.CLAY_DIGGER:"clay", Profession.Type.POTTER:"pottery", Profession.Type.FARMER:"wheat",
 	Profession.Type.MILLER:"windmill", Profession.Type.WEAVER:"loom", Profession.Type.TAILOR:"needle",
 }
-const Batch = preload("res://scripts/production_batch.gd")
-const Supply = preload("res://scripts/production_supply.gd")
 const RecipeView = preload("res://scripts/ui/production_recipe_view.gd")
 var farm_stock_section: VBoxContainer
 var farm_stock_editor: LineEdit
@@ -54,6 +52,7 @@ signal household_requested(household_id: StringName)
 var household_views: Dictionary = {} # Stable household ID -> local presentation only.
 signal work_area_requested(building_id: StringName)
 const BuildingArea = preload("res://scripts/building_work_area.gd")
+const AreaDetails = preload("res://scripts/ui/work_area_details.gd")
 var work_area_section: VBoxContainer
 var work_area_label: Label
 var assign_area_button: Button
@@ -180,12 +179,12 @@ func _refresh() -> void:
 	var producers: Array = _control.get_production_workers(_building.id) if built and _control != null else []
 	var porters: Array = _control.get_porters(_building.id) if built and _control != null else []
 	var visitors: Array = visitors_provider.call(_building.id) if built and visitors_provider.is_valid() else []
-	var natural: PackedStringArray = natural_progress_provider.call(_building.id) if built and _building.definition.worker_profession in [Profession.Type.LUMBERJACK, Profession.Type.MINER, Profession.Type.CLAY_DIGGER] and natural_progress_provider.is_valid() else PackedStringArray()
+	var natural := Readout.natural_progress(_building, natural_progress_provider)
 	_widget("NaturalProgress").text = "\n".join(natural)
 	_widget("NaturalProgress").visible = not natural.is_empty()
 	_refresh_construction()
 	_refresh_housing()
-	var groups := _buffer_groups()
+	var groups := Readout.buffer_groups(_building)
 	_refresh_overview(producers, porters, visitors, not natural.is_empty(), groups)
 	_refresh_buffers(groups)
 	_refresh_storage()
@@ -235,12 +234,7 @@ func _finish_name_edit(save: bool) -> void:
 func _refresh_image() -> void:
 	if _image_type == _building.type: return
 	_image_type = _building.type
-	var icon := "home"
-	for category in preload("res://scripts/ui/construction_catalog_data.gd").categories():
-		for entry in category.entries:
-			if entry.action == &"building" and entry.definition.type == _image_type:
-				icon = entry.icon
-	_widget("Image").texture = Style.texture(icon)
+	_widget("Image").texture = Readout.building_icon(_building.type)
 
 func _refresh_construction() -> void:
 	var constructing := not _building.is_built()
@@ -252,11 +246,8 @@ func _refresh_construction() -> void:
 	var ratio := _building.get_construction_progress_ratio()
 	Style.update_bar(structural_progress, ratio, Style.BLUE, "%s · %.0f%%" % [_building.work_status(), ratio * 100])
 	construction_builders.text = "Строители: %d / %d" % [_building.active_builder_ids.size(), plan.max_builders]
-	var materials: Array = []
+	var materials := Readout.construction_materials(_building)
 	var restoration := _building.previously_built and not _building.is_upgrading()
-	if not restoration:
-		for resource in plan.construction_requirements:
-			materials.append([resource, _building.get_delivered_amount(resource), plan.construction_requirements[resource]])
 	var snapshot := [restoration, materials]
 	_widget("MiniMaterials").visible = not materials.is_empty()
 	if snapshot == _materials_snapshot: return
@@ -269,23 +260,19 @@ func _refresh_construction() -> void:
 		construction_materials.add_child(Style.label("Материалы"))
 	for item in materials:
 		var caption := "%d / %d" % [item[1], item[2]]
-		var tint := Style.BAD if item[1] == 0 else (Style.GOOD if item[1] >= item[2] else Style.WARN)
+		var tint := Readout.material_tint(item[1], item[2])
 		for compact in [true, false]:
 			var row := Style.resource_row(item[0], caption, compact)
 			row.get_child(1).add_theme_color_override("font_color", tint)
 			var target: Node = _widget("MiniMaterials") if compact else construction_materials
 			target.add_child(row)
 
-func _set_meter(key: StringName, amount: int, capacity: int, caption: String, reversed: bool = false) -> void:
+func _set_meter(key: StringName, amount: int, capacity: int, caption: String) -> void:
 	var meter: Dictionary = _meters[key]
 	meter.row.visible = capacity > 0
 	if capacity <= 0: return
 	var ratio := float(amount) / capacity
-	var color := Style.BLUE
-	if key == &"input":
-		color = Style.BAD if amount == 0 else (Style.GOOD if ratio >= 0.8 else Style.WARN)
-	elif reversed:
-		color = Style.BAD if ratio >= 1 else (Style.WARN if ratio >= 0.8 else Style.GOOD)
+	var color := Readout.meter_tint(key, amount, capacity)
 	meter.caption.text = caption
 	Style.update_bar(meter.bar, ratio, color, "%s · %d / %d" % [caption, amount, capacity])
 	if key == &"input" and amount == 0:
@@ -293,40 +280,19 @@ func _set_meter(key: StringName, amount: int, capacity: int, caption: String, re
 	else:
 		meter.bar.get_theme_stylebox("background").bg_color = Style.TRACK
 
-func _buffer_groups() -> Dictionary:
-	var groups := {&"input": [], &"output": [], &"storage": []}
-	if _building.definition.is_storage or not _building.is_built(): return groups
-	var definition := _building.definition
-	for resource in ResourceType.Type.values():
-		if _building.resources.get_capacity(resource) <= 0: continue
-		var input := definition.production_recipes.any(func(recipe): return recipe.inputs.has(resource))
-		var output: bool = resource in definition.internal_resources or definition.production_recipes.any(func(recipe): return recipe.outputs.has(resource) or recipe.optional_outputs.has(resource))
-		if input: groups.input.append(resource)
-		if output: groups.output.append(resource)
-		if not input and not output: groups.storage.append(resource)
-	return groups
-
-func _buffer_amounts(resources: Array) -> Vector2i:
-	var totals := Vector2i.ZERO
-	for resource in resources:
-		totals.x += _building.resources.get_amount(resource)
-		totals.y += _building.resources.get_capacity(resource)
-	return totals
-
 func _refresh_overview(producers: Array, porters: Array, visitors: Array, active_natural: bool, groups: Dictionary) -> void:
 	var definition := _building.definition
 	var built := _building.is_built()
 	var status := ""
 	var counts := PackedStringArray()
 	if not built:
-		status = _building.work_status()
-		if _building.work_paused: status += " · Приостановлено"
+		status = Readout.construction_status(_building)
 		counts.append(construction_builders.text)
 	elif definition.worker_profession != Profession.Type.NONE:
-		status = _production_status(producers, active_natural, groups.output)
+		status = Readout.production_status(_building, producers, active_natural, groups.output)
 		counts.append("Работники: %d / %s" % [producers.size(), str(definition.worker_capacity) if definition.worker_capacity > 0 else "∞"])
 	if built and definition.visitor_capacity > 0:
-		var seats := visitors.filter(func(entry): return entry.purpose == Purpose.VISITOR).size()
+		var seats := Readout.visitor_count(visitors)
 		counts.append("Места: %d / %d" % [seats, definition.visitor_capacity])
 	if built and definition.porter_capacity > 0:
 		counts.append("Носильщики: %d / %d" % [porters.size(), definition.porter_capacity])
@@ -337,38 +303,15 @@ func _refresh_overview(producers: Array, porters: Array, visitors: Array, active
 	_widget("StaffSummary").text = "   ·   ".join(counts)
 	_widget("StaffSummary").visible = not counts.is_empty()
 	for key in [&"input", &"output"]:
-		var totals := _buffer_amounts(groups[key])
-		_set_meter(key, totals.x, totals.y, "Сырьё" if key == &"input" else "Продукция", key == &"output")
-	var storage := _buffer_amounts(groups.storage)
+		var totals := Readout.buffer_amounts(_building, groups[key])
+		_set_meter(key, totals.x, totals.y, "Сырьё" if key == &"input" else "Продукция")
+	var storage := Readout.buffer_amounts(_building, groups.storage)
 	if built and _building.resources.is_warehouse():
 		storage = Vector2i(_building.resources.get_total_amount(), _building.resources.shared_capacity)
 		var incoming := _building.resources.get_total_reserved_in()
 		_set_meter(&"storage", storage.x, storage.y, "Склад: %d / %d  ·  В пути: %d" % [storage.x, storage.y, incoming])
 	else:
 		_set_meter(&"storage", storage.x, storage.y, "Запасы: %d / %d" % [storage.x, storage.y])
-
-func _production_status(producers: Array, active_natural: bool, outputs: Array) -> String:
-	if _building.work_paused: return "Приостановлено"
-	var batches := _building.production_batches
-	if batches.any(func(batch): return batch.state == Batch.State.RUNNING): return "Работает"
-	if batches.any(func(batch): return batch.state == Batch.State.PAUSED): return "Приостановлено"
-	var recipes := _building.definition.production_recipes
-	if recipes.is_empty():
-		if producers.is_empty(): return "Ожидает работников"
-		for person in producers:
-			if person.activity == Activity.WORKING: return "Работает"
-		if active_natural: return "Ожидает работников"
-		if not outputs.is_empty() and outputs.all(func(resource): return _building.resources.get_available_free_capacity(resource) <= 0): return "Склад заполнен"
-		return "Нет задач"
-	if not _building.select_production_work().is_empty() or batches.any(func(batch): return batch.state in [Batch.State.PREPARING, Batch.State.READY]):
-		return "Ожидает работников"
-	var output_full := false
-	for recipe in recipes:
-		match _building.supply.availability(recipe.id):
-			Supply.Availability.AVAILABLE: return "Ожидает сырьё" if not producers.is_empty() else "Ожидает работников"
-			Supply.Availability.OUTPUT_FULL: output_full = true
-	if output_full: return "Склад заполнен"
-	return "Нет задач"
 
 func _refresh_buffers(groups: Dictionary) -> void:
 	var built := _building.is_built()
@@ -439,7 +382,7 @@ func _refresh_work_area() -> void:
 	if not work_area_section.visible: return
 	var area: RefCounted = _control.work_areas.get_area(_building.work_area_override_id) if _control.work_areas != null else null
 	reset_area_button.visible = area != null
-	work_area_label.text = "Рабочая область: Пользовательская\n%s\nID: %s" % [area.display_name,area.id] if area != null else "Рабочая область: Стандартная\nРадиус: %.1f мировых единиц" % _building.definition.work_radius
+	work_area_label.text = "Рабочая область: Пользовательская\n%s · %s м²\nID: %s" % [area.display_name, AreaDetails.format_area(area.region.cells.size()), area.id] if area != null else "Рабочая область: Стандартная\nРадиус: %.1f мировых единиц" % _building.definition.work_radius
 func _disconnect_work_area() -> void:
 	if _control == null: return
 	if _control.building_work_area_changed.is_connected(_building_area_changed): _control.building_work_area_changed.disconnect(_building_area_changed)

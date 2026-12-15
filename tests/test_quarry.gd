@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Categories = preload("res://scripts/resource_category.gd").Type
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
@@ -63,7 +64,7 @@ func run() -> void:
 	check(preload("res://scripts/world_3d/building_layouts_3d.gd").validate(layout,definition),"Authored worker/courier/entrance/construction slots valid")
 	layout.free()
 	check(world.player_control.assign_profession(miner.data.id,P.MINER),"FREE miner profession without Quarry")
-	var area = world.work_areas.create(C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
+	var area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(30,0,-9)),C.length_to_sim(15))
 	world.player_control.assign_work_area(miner.data.id,area.id)
 	for cycle in range(4):
 		await decision(miner)
@@ -74,7 +75,7 @@ func run() -> void:
 	# Natural wood fixture: four real FREE chops, no free building materials.
 	var lumberjack = world.resident_runtimes[2]
 	world.player_control.assign_profession(lumberjack.data.id,P.LUMBERJACK)
-	var forest = world.work_areas.create(C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
+	var forest = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
 	world.player_control.assign_work_area(lumberjack.data.id,forest.id)
 	world.game_time.total_minutes=420
 	for cycle in range(4):
@@ -105,7 +106,7 @@ func run() -> void:
 			walk(porter); world.game_time.debug_skip_minutes(10)
 	# The approved roof uses the existing free mowing route, before any farm.
 	check(world.player_control.assign_profession(porter.data.id,P.FARMER),"Free farmer supplies Quarry roof")
-	var grass_area=world.work_areas.create(C.to_sim(Vector3(24,0,12)),C.length_to_sim(4))
+	var grass_area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(24,0,12)),C.length_to_sim(4))
 	check(world.player_control.assign_work_area(porter.data.id,grass_area.id),"Personal mowing area near construction")
 	var trample_chance: float=world.roads.chance;world.roads.chance=0.0
 	for cycle in 4:

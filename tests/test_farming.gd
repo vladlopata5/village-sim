@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const Fields=preload("res://scripts/farm_fields.gd")
 const Definition=preload("res://scripts/building_definition.gd")
@@ -69,7 +70,7 @@ func soil_and_sowing() -> void:
 func three_cells() -> void:
 	var env:=fixture();var world=env.world;var farm=env.farm;var actor=env.actor
 	var center: Vector2i=world.build_grid.world_to_cell(Vector3(-10,0,22))
-	var area=world.work_areas.create(C.to_sim(world.build_grid.cell_to_world(center)),C.length_to_sim(0.51))
+	var area=AreaFixture.create(world.work_areas, C.to_sim(world.build_grid.cell_to_world(center)),C.length_to_sim(0.51))
 	check(world.player_control.assign_building_work_area(farm.id,area.id),"Use existing configurable building area")
 	world.ground_resources.try_place(R.LOG,1,center+Vector2i.LEFT);world.ground_resources.try_place(R.LOG,1,center+Vector2i.RIGHT)
 	farm.resources.add(R.WHEAT,1)
@@ -101,7 +102,7 @@ func no_seed_and_cancellations() -> void:
 			"hunger":check(actor.needs.try_eat(10000,100),"Critical hunger interrupts field preparation")
 			"fatigue":check(actor.needs.try_rest(10000,100),"Critical fatigue interrupts field preparation")
 			"area":
-				var area=world.work_areas.create(Vector2(600,600),50);world.player_control.assign_building_work_area(farm.id,area.id)
+				var area=AreaFixture.create(world.work_areas, Vector2(600,600),50);world.player_control.assign_building_work_area(farm.id,area.id)
 			"assignment":world.player_control.assign_profession(actor.data.id,P.NONE)
 			"demolition":world.change_construction_direction(farm.id,true)
 			"reserve":farm.resources.release_out(R.WHEAT,1);world.game_time.advance(1)

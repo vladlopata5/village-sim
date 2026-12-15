@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const C=preload("res://scripts/world_3d/world_coordinates.gd")
 const D=preload("res://scripts/building_definition.gd")
 const B=preload("res://scripts/building_instance.gd")
@@ -106,7 +107,7 @@ func run() -> void:
 	world.logistics.sources.route_available=original_route
 	# Invalidate the synthetic route result using actual source revision.
 	clear_nature()
-	var area=world.work_areas.create(C.to_sim(Vector3(25,0,25)),25.0)
+	var area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(25,0,25)),25.0)
 	check(world.player_control.assign_building_work_area(hut.id,area.id),"Existing building-area assignment supports Gatherer Hut")
 	land.add_mushrooms(target)
 	check(not actor.self_logistics.has_work(),"Assigned building area excludes otherwise nearby fungus")
@@ -158,7 +159,7 @@ func run() -> void:
 	# Two overlapping building areas share natural stock, never exclusive ownership.
 	var second_hut=B.new(&"second_gatherer",D.for_type(T.GATHERER_HUT),C.to_sim(Vector3(5,0,-15)))
 	world.buildings.append(second_hut);world._show_building(second_hut)
-	var shared=world.work_areas.create(C.to_sim(Vector3(-5,0,2)),100.0)
+	var shared=AreaFixture.create(world.work_areas, C.to_sim(Vector3(-5,0,2)),100.0)
 	world.player_control.assign_building_work_area(hut.id,shared.id)
 	world.player_control.assign_building_work_area(second_hut.id,shared.id)
 	var second=world.resident_runtimes[1]

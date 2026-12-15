@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
 const C = preload("res://scripts/world_3d/world_coordinates.gd")
@@ -53,9 +54,11 @@ func run() -> void:
 	check(not actor.decision._has_work(),"No area means no WORK")
 	actor.data.work_area_id = &"missing"
 	check(not actor.decision._has_work(),"Missing area safely unavailable")
-	var area = scene.work_areas.create(C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
-	check(area.contains(area.center+Vector2(375,0)) and not area.contains(area.center+Vector2(375.01,0)),"Circle boundary in simulation units")
-	check(C.to_world(area.center)==Vector3(-29,0,-9) and C.length_to_world(area.radius)==15,"Coordinate bridge and fixed radius")
+	var area = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
+	var boundary_cell: Vector2i = area.region.cells.filter(func(cell): return cell.x == area.region.bounds.end.x - 1)[0]
+	var cell_world: Vector3 = scene.build_grid.cell_to_world(boundary_cell)
+	check(area.contains(C.to_sim(cell_world + Vector3(0.24,0,0))) and not area.contains(C.to_sim(cell_world + Vector3(0.26,0,0))),"Exact cell boundary in simulation units")
+	check(C.to_world(area.center)==Vector3(-29,0,-9) and area.region.bounds.size == Vector2i(60,60),"Coordinate bridge keeps the expected center and grid extent")
 	check(scene.player_control.assign_work_area(actor.data.id,area.id),"Assign existing area")
 	check(actor.data.work_location_id.is_empty() and actor.data.work_area_id==area.id,"Exclusive FREE references")
 	check(not scene.player_control.assign_work_area(actor.data.id,&"missing") and actor.data.work_area_id==area.id,"Failed area assignment preserves previous")
@@ -118,14 +121,14 @@ func run() -> void:
 	second.intents.abort_current(second.intents.current_intent)
 	# Cache invalidation and deletion do not invalidate an active source.
 	check(worker.has_work(),"Candidate available before area edit")
-	var far_area = scene.work_areas.create(C.to_sim(Vector3(40,0,25)),area.radius)
+	var far_area = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(40,0,25)),area.get_meta("fixture_radius"))
 	scene.player_control.assign_work_area(actor.data.id,far_area.id)
 	check(not worker.request_work(),"Same-frame reassignment invalidates cached tree")
 	scene.player_control.assign_work_area(actor.data.id,area.id)
 	check(worker.has_work(),"Availability restored before revision test")
-	area.update(C.to_sim(Vector3(40,0,25)),area.radius)
+	AreaFixture.update(scene.work_areas, area.id, C.to_sim(Vector3(40,0,25)), area.get_meta("fixture_radius"))
 	check(not worker.request_work(),"Same-frame revision invalidates cached tree")
-	area.update(C.to_sim(Vector3(-29,0,-9)),area.radius)
+	AreaFixture.update(scene.work_areas, area.id, C.to_sim(Vector3(-29,0,-9)), area.get_meta("fixture_radius"))
 	check(worker.request_work(),"Edited area restored")
 	var claimed = worker.tree
 	scene.work_areas.remove(area.id)
@@ -137,7 +140,7 @@ func run() -> void:
 	# Hut compatibility and mode switching.
 	var hut = preload("res://tests/forestry_fixture.gd").hut(scene)
 	check(scene.player_control.assign_workplace(actor.data.id,hut.id) and actor.data.work_area_id.is_empty(),"FREE to BUILDING replaces references")
-	var replacement = scene.work_areas.create(C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
+	var replacement = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(-29,0,-9)),C.length_to_sim(15))
 	check(worker.best_task().kind==&"COLLECT" and worker.request_work(),"Hut retains Ground collection priority")
 	walk(actor)
 	scene.game_time.debug_skip_minutes(10)
@@ -155,8 +158,7 @@ func run() -> void:
 	check(card.work_place_label.text == scene.work_areas.get_area(actor.data.work_area_id).display_name and card.workplace_target.visible,"Card shows the assigned area with its target")
 	# Tool confirmation/cancellation and no forced command.
 	scene._start_work_area(actor.data.id)
-	scene.handle_world_click(MOUSE_BUTTON_LEFT,{"position":Vector3(-29,0,-9)})
-	check(scene.work_area_tool.locked and scene.area_confirm.visible,"Map click freezes preview pending confirm")
+	check(scene.work_area_tool.preview.cells.size()==1600 and scene.game_ui.info_panel.active_tab == &"edit","Draft opens in the editor before confirmation")
 	await capture("area_preview")
 	scene._confirm_work_area()
 	check(not scene.work_area_tool.active() and actor.data.work_area_id!=replacement.id,"Confirm creates real assigned area")

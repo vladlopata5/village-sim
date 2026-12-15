@@ -29,7 +29,7 @@ func free_clay() -> void:
 	actor.data.work_area_id=&"missing"
 	check(not worker.has_work(),"Missing area also supplies no work")
 	actor.data.work_area_id=&""
-	var area=world.work_areas.create(source.position,Coord.length_to_sim(2))
+	var area=AreaFixture.create(world.work_areas, source.position,Coord.length_to_sim(2))
 	check(pc.assign_work_area(actor.data.id,area.id) and actor.data.work_location_id.is_empty(),"Personal assignment enters FREE")
 	check(pc.assign_profession(actor.data.id,P.CLAY_DIGGER) and actor.data.work_area_id==area.id,"Repeated same profession preserves personal assignment")
 	var counted=CountedLocations.new();counted.navigation=world.navigation;worker.locations=counted
@@ -49,14 +49,14 @@ func free_clay() -> void:
 	var drop=world.ground_resources.drops.filter(func(item):return item.resource_type==R.CLAY)[0]
 	check(world.rock_locations.is_available(drop.world_position) and hut.resources.get_amount(R.CLAY)==0,"Yield follows FREE stone placement on walkable ground")
 	check(drop.reserve(&"fixture_consumer") and world.ground_resources.take_reserved(drop,&"fixture_consumer"),"Completed ground yield can be consumed normally")
-	area.update(second.position,Coord.length_to_sim(2))
+	AreaFixture.update(world.work_areas,area.id,second.position,Coord.length_to_sim(2))
 	check(worker.request_work() and worker.rock==second,"Next ordinary search discovers remaining in-area work")
-	area.update(Coord.to_sim(Vector3(-30,0,30)),Coord.length_to_sim(1))
+	AreaFixture.update(world.work_areas,area.id,Coord.to_sim(Vector3(-30,0,30)),Coord.length_to_sim(1))
 	check(worker.rock==null and second.reservation_owner_id.is_empty() and second.stock==10 and not worker.has_work(),"Editing area cancels incompatible accepted clay without unpaid yield")
-	area.update(second.position,Coord.length_to_sim(2))
+	AreaFixture.update(world.work_areas,area.id,second.position,Coord.length_to_sim(2))
 	check(worker.request_work(),"Restored personal area can resume")
 	check(pc.remove_work_area(area.id) and worker.rock==null and second.reservation_owner_id.is_empty() and actor.data.work_area_id.is_empty(),"Removing area clears assignment and live claim immediately")
-	area=world.work_areas.create(second.position,Coord.length_to_sim(2))
+	area=AreaFixture.create(world.work_areas, second.position,Coord.length_to_sim(2))
 	pc.assign_work_area(actor.data.id,area.id)
 	check(worker.request_work(),"New personal period")
 	pc.clear_work_assignment(rival.data.id)
@@ -78,11 +78,11 @@ func free_clay() -> void:
 	pc.assign_work_area(actor.data.id,area.id)
 	check(worker.request_work(),"Personal assignment restores independent work after hut removal")
 	worker.abort(false)
-	area.update((source.position+second.position)/2,Coord.length_to_sim(5))
+	AreaFixture.update(world.work_areas,area.id,(source.position+second.position)/2,Coord.length_to_sim(5))
 	# Resolver rejection proves continuing to later candidates; real WATER geometry is covered by test_clay_mining.
 	var three: Dictionary=world.debug_spawn.spawn_clay_deposit(Vector3(-17,0,22))
 	check(three.ok,"Additional approach candidate")
-	area.update(second.position,Coord.length_to_sim(10))
+	AreaFixture.update(world.work_areas,area.id,second.position,Coord.length_to_sim(10))
 	counted.rejected=second.id
 	check(worker.best_target().get("rock")==three.objects[0],"Unreachable first candidate is skipped for a later reachable clay source")
 	counted.rejected=&""

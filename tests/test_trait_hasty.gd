@@ -1,4 +1,5 @@
 extends "res://tests/test_work_efficiency.gd"
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Trait = preload("res://scripts/trait_type.gd").Type
 const Dynamics = preload("res://scripts/need_dynamics.gd")
 const Activity = preload("res://scripts/resident_activity.gd").Type
@@ -126,7 +127,7 @@ func extraction(working_trait: int = Trait.HASTY, multiplier: float = 1.15) -> v
 		var worker: Node=actor.get_node("Lumberjack" if kind==&"tree" else "Miner")
 		if kind==&"clay":check(world.debug_spawn.spawn_clay_deposit(Vector3(-17,0,16)).ok,"Real clay fixture")
 		var source=world.trees[0] if kind==&"tree" else worker.rocks.filter(func(rock):return rock.resource_type==(resources.STONE if kind==&"stone" else resources.CLAY))[0]
-		var area=world.work_areas.create(source.position,100.0);world.player_control.assign_work_area(actor.data.id,area.id)
+		var area=AreaFixture.create(world.work_areas, source.position,100.0);world.player_control.assign_work_area(actor.data.id,area.id)
 		check(worker.request_work(), "Actual extraction starts: "+kind);F.walk(world,actor)
 		source=worker.tree if kind==&"tree" else worker.rock
 		check(actor.is_actively_working(), "Extractor accepts active work")

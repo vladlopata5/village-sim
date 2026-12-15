@@ -1,4 +1,5 @@
 extends "res://tests/test_day_work_business_chat.gd"
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const ProfessionType = preload("res://scripts/resident_profession.gd").Type
 const Skills = preload("res://scripts/skill_type.gd").Type
 const Type = preload("res://scripts/building_type.gd").Type
@@ -52,7 +53,7 @@ func work_context() -> void:
 				world._show_building(site)
 				check(site.is_structural_work() and site.work_remaining()>0,"An open project provides a construction work context")
 		elif mode=="free_work_area":
-			var area: RefCounted = world.work_areas.create(Coordinates.to_sim(Vector3(-30,0,-8)),Coordinates.length_to_sim(18.0))
+			var area: RefCounted = AreaFixture.create(world.work_areas, Coordinates.to_sim(Vector3(-30,0,-8)),Coordinates.length_to_sim(18.0))
 			for person in [a,b]:
 				world.player_control.assign_profession(person.id,ProfessionType.LUMBERJACK)
 				check(world.player_control.assign_work_area(person.id,area.id),"Free foresters have a registered area without a workplace")

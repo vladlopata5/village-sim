@@ -16,6 +16,7 @@ var _windows: Dictionary = {}
 var _current_window: StringName = &""
 var _top_dialog: Control
 var _pointer_controls: Array[Control] = []
+var _dialog_pointer: Variant
 func _ready() -> void:
 	input_context.setup(self)
 	register_pointer_control(info_panel)
@@ -92,6 +93,17 @@ func open_top_dialog(dialog: Control) -> void:
 	register_pointer_control(dialog)
 	dialog.show()
 	blocking_ui_changed.emit()
+func open_pointer_dialog(dialog: Control, width: float) -> void:
+	var pointer: Vector2 = _dialog_pointer if _dialog_pointer != null else get_global_mouse_position()
+	open_top_dialog(dialog)
+	_fit_pointer_dialog(dialog,width,pointer)
+	_fit_pointer_dialog.call_deferred(dialog,width,pointer)
+
+func _fit_pointer_dialog(dialog: Control, width: float, pointer: Vector2) -> void:
+	if _top_dialog != dialog or not is_instance_valid(dialog) or not dialog.visible: return
+	dialog.size = Vector2(minf(width,size.x),dialog.get_combined_minimum_size().y)
+	dialog.global_position = (pointer + Vector2(4,4)).clamp(global_position, global_position + (size - dialog.size).max(Vector2.ZERO))
+
 func close_top_dialog(dialog: Control=null) -> void:
 	if dialog!=null and _top_dialog!=dialog: return
 	if is_instance_valid(_top_dialog): _top_dialog.hide()
@@ -109,12 +121,13 @@ func try_escape() -> bool:
 		context_menu.hide()
 		blocking_ui_changed.emit()
 		return true
-	if building_card.cancel_name_edit(): return true
+	if building_card.cancel_name_edit() or info_panel.area_details.cancel_name_edit(): return true
 	if _windows.has(_current_window) and _windows[_current_window].visible:
 		close_window()
 		return true
 	return cancel_world_tool.is_valid() and cancel_world_tool.call()
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse: _dialog_pointer = event.position
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if event.echo or try_escape(): get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:

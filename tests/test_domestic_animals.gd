@@ -1,4 +1,6 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
+const Region = preload("res://scripts/cell_region.gd")
 const A=preload("res://scripts/animal_data.gd")
 const E=preload("res://scripts/world_3d/animal_executor_3d.gd")
 const D=preload("res://scripts/building_definition.gd")
@@ -27,6 +29,7 @@ func fixture(number: int=3) -> Dictionary:
 	nav.add_blocker(hut.id,Rect2(-3,-2,6,4))
 	var uses=preload("res://scripts/world_3d/building_use_3d.gd").new();uses.navigation=nav;uses.register(hut,view)
 	var areas=preload("res://scripts/work_areas.gd").new()
+	areas.grid = preload("res://scripts/build_grid.gd").new(nav.bounds)
 	var actors: Array=[]
 	for index in number:
 		var actor=E.new();root.add_child(actor);actor.navigation=nav
@@ -86,13 +89,19 @@ func sleep_and_area() -> void:
 		var f=fixture();f.clock.set_speed(speed)
 		for actor in f.actors:check(actor.assign_home(f.hut,f.uses,f.areas),"Assign at x%d" % speed)
 		var actor=f.actors[0];var before: Vector3=actor.position
-		var area=f.areas.create(C.to_sim(Vector3(16,0,8)),C.length_to_sim(5));f.hut.work_area_override_id=area.id
+		var area=AreaFixture.create(f.areas,C.to_sim(Vector3(16,0,8)),C.length_to_sim(5));f.hut.work_area_override_id=area.id
 		check(actor.position==before,"Area assignment never teleports")
 		var offer: Dictionary=actor._wander_offer(actor.behavior.rng)
 		check(not offer.is_empty() and area.contains(C.to_sim(offer.target)),"New walk uses actual custom area, not wild disk")
-		check(f.areas.update_area(area.id,C.to_sim(Vector3(-10,0,8)),C.length_to_sim(4)),"Update custom boundaries")
+		check(AreaFixture.update(f.areas,area.id,C.to_sim(Vector3(-10,0,8)),C.length_to_sim(4)),"Update custom boundaries")
 		offer=actor._wander_offer(actor.behavior.rng)
 		check(not offer.is_empty() and area.contains(C.to_sim(offer.target)) and actor.position==before,"Moved area offers physical return without relocating actor")
+		var first := Vector2i(12,14)
+		var second := first + Vector2i(3,0)
+		var habitat := Region.new(f.areas.grid,[first,second])
+		check(f.areas.update_area(area.id,habitat),"A disjoint domestic area can be committed")
+		var segment := PackedVector3Array([habitat.grid.cell_to_world(first),habitat.grid.cell_to_world(second)])
+		check(not actor._habitat_path(segment),"A smoothed shortcut cannot cross the gap between occupied pasture cells")
 		f.hut.work_area_override_id=&""
 		f.clock.total_minutes=1259;actor.behavior._begin_graze(1259)
 		var ends: int=actor.data.behavior_ends_at;var generation: int=actor.behavior.token
@@ -166,7 +175,10 @@ func canonical() -> void:
 	world.resident_selection.select_building(hut);world.game_ui.info_panel.set_expanded(true)
 	await process_frame;await process_frame
 	var card=world.building_card_view();card._refresh()
-	check(card.animal_summary.visible and "1 / 8" in card.animal_summary.text and "0 / 20" in card.animal_summary.text,"Existing selected-building card shows animals and planned wool capacity")
+	var staff: Label = card.get_node("%StaffSummary")
+	var output = card.get_node("%Buffers")
+	var stock_text: String = preload("res://tests/residents_ui_fixture.gd").widget_text(output)
+	check(staff.visible and "Животные: 1 / 8" in staff.text and output.visible and "Шерсть" in stock_text and "0 / 20" in stock_text, "Current card shows animal occupancy and the actual wool buffer")
 	var marker=world.building_uses.acquire_animal(hut.id,actor.data.id,actor.position)
 	check(marker!=null and world.change_construction_direction(hut.id,true),"Canonical demolition starts with an owned inside marker")
 	check(hut.work_paused and world._building_cleanup_pending(hut),"D1 barrier prevents work until every inside marker is released")

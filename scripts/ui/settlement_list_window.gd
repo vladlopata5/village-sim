@@ -19,6 +19,12 @@ static func geometry_for(surface_size: Vector2) -> Rect2:
 	var extent := (surface_size-RESERVED_SPACE).max(MINIMUM_SIZE).min(available)
 	return Rect2(ORIGIN.min(surface_size*0.5),extent)
 
+static func draw_sort_triangle(marker: Control, descending: bool) -> void:
+	var x := marker.size.x - 7.0
+	var y := marker.size.y - 6.0 if descending else 5.0
+	var offset := -4.0 if descending else 4.0
+	marker.draw_colored_polygon(PackedVector2Array([Vector2(x, y), Vector2(x - 3, y + offset), Vector2(x + 3, y + offset)]), Color("#a6d9ef"))
+
 func _ready() -> void:
 	if has_theme_stylebox("panel","WindowPanel"): theme_type_variation=&"WindowPanel"
 	else:
@@ -35,7 +41,10 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.name="Column"
 	content.add_child(column)
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fit_column := func(): column.size = content.size
+	content.resized.connect(fit_column)
+	column.minimum_size_changed.connect(fit_column)
+	fit_column.call()
 	column.add_theme_constant_override("separation",4)
 	header=VBoxContainer.new()
 	header.add_theme_constant_override("separation",4)
@@ -66,6 +75,21 @@ func _ready() -> void:
 	footer.add_child(close_button)
 	hide()
 	if get_parent() is Control: mount_list_window(get_parent())
+
+func mount_table_headings(margin: MarginContainer) -> void:
+	# Header buttons can still have the old column widths immediately after a resize.
+	# Do not let their minimum widths hold the table and footer at the previous size.
+	var viewport := Control.new()
+	viewport.clip_contents = true
+	table.get_parent().add_child(viewport)
+	table.get_parent().move_child(viewport,table.get_index())
+	viewport.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.minimum_size_changed.connect(func():
+		viewport.custom_minimum_size.y = margin.get_combined_minimum_size().y)
+
+func table_content_width() -> float:
+	return size.x - get_theme_stylebox("panel").get_minimum_size().x - table.get_theme_stylebox("panel").get_minimum_size().x
 
 func configure_table(caption: String, table_name: String, headings: Array, ratios: Array) -> void:
 	title_label.text=caption

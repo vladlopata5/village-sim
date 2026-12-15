@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Stacks=preload("res://tests/ground_stack_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd").Type
 const R = preload("res://scripts/resource_type.gd").Type
@@ -87,7 +88,7 @@ func run() -> void:
 	walk(actor)
 	var partial = worker.rock
 	world.game_time.debug_skip_minutes(17)
-	var area = world.work_areas.create(C.to_sim(Vector3(-50,0,30)),C.length_to_sim(1))
+	var area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-50,0,30)),C.length_to_sim(1))
 	world.player_control.assign_work_area(actor.data.id,area.id)
 	world.game_time.debug_skip_minutes(43)
 	check(partial.stock==8 and worker.rock==null,"Captured BUILDING extraction finishes after FREE reassignment")

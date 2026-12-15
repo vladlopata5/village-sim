@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F = preload("res://tests/residents_ui_fixture.gd")
 const Data = preload("res://scripts/resident_data.gd")
 const Ops = preload("res://scripts/work_operation_skills.gd")
@@ -134,7 +135,7 @@ func extraction_cases(xp: int) -> void:
 		if kind == &"clay":
 			check(world.debug_spawn.spawn_clay_deposit(Vector3(-17, 0, 16)).ok, "Use existing debug fixture API for a real clay deposit")
 		var source: RefCounted = world.trees[0] if kind == &"tree" else first_work.rocks.filter(func(rock): return rock.resource_type == (resources.STONE if kind == &"stone" else resources.CLAY))[0]
-		var area: RefCounted = world.work_areas.create(source.position, 100.0)
+		var area: RefCounted = AreaFixture.create(world.work_areas, source.position, 100.0)
 		check(world.player_control.assign_work_area(first.data.id, area.id) and first_work.request_work(), "Actual free extraction starts: " + kind)
 		F.walk(world, first)
 		if kind == &"tree": source = first_work.tree

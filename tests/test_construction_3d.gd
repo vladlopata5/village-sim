@@ -147,7 +147,7 @@ func _run() -> void:
 		actor.builder._on_minute(scene.game_time.total_minutes)
 		check(is_equal_approx(site.construction_progress,expected), "Personal sixty minutes apply skill-scaled structural contribution")
 	check(site.is_built() and site.active_builder_ids.is_empty(), "Existing material/work completion transitions same instance to BUILT")
-	check(view == scene.world_locations.get_view(site.id) and view.caption.text == "Дом", "Completion reuses 3D view, updates lifecycle visual")
+	check(view == scene.world_locations.get_view(site.id) and not site.proper_name.is_empty() and view.caption.text == site.display_name, "Completion reuses 3D view and retains the full building name without a construction suffix")
 	check(not scene.build_grid.occupied_cells(site.id).is_empty() and not scene.navigation.is_world_walkable(Coordinates.to_world(site.position)), "Completion preserves footprint and obstacle")
 	check(not scene.cancel_construction(site.id), "Cancellation cannot demolish BUILT building")
 	check(scene.player_control.assign_home(actor.data.id,site.id), "Completed runtime house joins existing housing API")

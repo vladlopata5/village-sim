@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const F = preload("res://tests/residents_ui_fixture.gd")
 const C = preload("res://scripts/world_3d/world_coordinates.gd")
 const T = preload("res://scripts/building_type.gd").Type
@@ -49,8 +50,8 @@ func run() -> void:
 	var second = F.building(world,T.LUMBERJACK_HUT,Vector3(-14,0,-20))
 	var quarry = F.building(world,T.QUARRY,Vector3(26,0,-20))
 	var second_quarry = F.building(world,T.QUARRY,Vector3(36,0,-20))
-	var area = world.work_areas.create(C.to_sim(Vector3(36,0,20)),C.length_to_sim(8))
-	var other_area = world.work_areas.create(C.to_sim(Vector3(-40,0,25)),C.length_to_sim(5))
+	var area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(36,0,20)),C.length_to_sim(8))
+	var other_area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-40,0,25)),C.length_to_sim(5))
 	var actor = world.resident_runtimes[0]
 	var miner = world.resident_runtimes[1]
 	var other = world.resident_runtimes[2]
@@ -94,26 +95,26 @@ func run() -> void:
 	check(worker.chopping and mining.mining,"Both workers physically arrive at remote CUSTOM sources")
 	world.game_time.debug_skip_minutes(10)
 	show_worker(world,actor)
-	check(world.work_highlight.circle.position.is_equal_approx(C.to_world(area.center)+Vector3(0,0.02,0)) and is_equal_approx(world.work_highlight.circle.mesh.get_aabb().size.x,16) and world.world_locations.get_view(hut.id).indicator.visible,"W2 highlights the assigned hut and effective CUSTOM circle")
+	check(world.work_highlight.cells.visible and world.work_highlight.cells._region == area.region and world.world_locations.get_view(hut.id).indicator.visible,"W2 highlights the assigned hut and effective CUSTOM cell outline")
 	await capture(world,"01-custom-chop",area.center)
 	show_worker(world,miner)
 	await capture(world,"02-custom-mine",area.center)
 	await settle()
-	pc.edit_work_area(other_area.id,other_area.center+Vector2(10,0),other_area.radius)
+	AreaFixture.edit(pc, other_area.id,other_area.center+Vector2(10,0),other_area.get_meta("fixture_radius"))
 	check(world._work_updates.is_empty(),"Unrelated area edit does not schedule any workers")
 	var original_intents: Array = [actor.intents.current_intent,miner.intents.current_intent]
-	pc.edit_work_area(area.id,C.to_sim(Vector3(-5,0,25)),C.length_to_sim(4))
+	AreaFixture.edit(pc, area.id,C.to_sim(Vector3(-5,0,25)),C.length_to_sim(4))
 	check(world._work_updates.size()==4 and world._work_updates.has(other_miner.data.id),"Geometry edit targets only the four assigned building workers")
 	check(worker.best_target().is_empty() and mining.best_target().is_empty() and [actor.intents.current_intent,miner.intents.current_intent]==original_intents,"New searches use the edit while accepted CHOP/MINE retain their targets")
 	pc.assign_workplace(other_miner.data.id,second_quarry.id,P.PORTER)
 	await settle()
-	pc.edit_work_area(area.id,area.center+Vector2(10,0),area.radius)
+	AreaFixture.edit(pc, area.id,area.center+Vector2(10,0),area.get_meta("fixture_radius"))
 	check(not world._work_updates.has(other_miner.data.id),"A quarry porter does not receive mining-area decision notifications")
 	# A direct FREE user and all buildings are cleaned in the same deletion command.
 	pc.assign_work_area(other.data.id,area.id)
 	world._view_work_area(area.id)
 	world.work_area_dialog.open_delete(area.id)
-	check(hut.id in world.work_area_dialog.warning.text and quarry.id in world.work_area_dialog.warning.text and second.id in world.work_area_dialog.warning.text and other.data.resident_name in world.work_area_dialog.warning.text,"Deletion warning names actual building and resident users")
+	check(hut.display_name in world.work_area_dialog.warning.text and quarry.display_name in world.work_area_dialog.warning.text and second.display_name in world.work_area_dialog.warning.text and other.data.resident_name in world.work_area_dialog.warning.text,"Deletion warning names actual building and resident users")
 	check(pc.remove_work_area(area.id),"Shared area can be deleted")
 	for building in [hut,second,quarry,second_quarry]: check(building.work_area_override_id.is_empty(),"Deletion restores every building to DEFAULT")
 	check(other.data.work_area_id.is_empty() and other.data.profession==P.LUMBERJACK and actor.data.work_location_id==hut.id and miner.data.work_location_id==quarry.id,"Deletion clears FREE assignment, preserving building memberships and professions")
@@ -127,7 +128,7 @@ func run() -> void:
 	check(pc.assign_building_work_area(hut.id,other_area.id) and pc.reset_building_work_area(hut.id) and actor.data.work_location_id==hut.id and hut.resources.get_amount(R.LOG)==1,"Explicit reset preserves membership and inventory")
 	pc.assign_building_work_area(hut.id,other_area.id)
 	pc.assign_building_work_area(second.id,other_area.id)
-	var replacement = world.work_areas.create(Vector2.ZERO,C.length_to_sim(5))
+	var replacement = AreaFixture.create(world.work_areas, Vector2.ZERO,C.length_to_sim(5))
 	var callback := func(id):
 		if id==hut.id: pc.assign_building_work_area(second.id,replacement.id)
 	pc.building_work_area_changed.connect(callback)
@@ -151,7 +152,7 @@ func planting_checks() -> void:
 	counted.setup(world)
 	world.forestry_area = counted
 	pc.assign_workplace(actor.data.id,hut.id,P.LUMBERJACK)
-	var collect_area = world.work_areas.create(C.to_sim(Vector3(35,0,25)),C.length_to_sim(8))
+	var collect_area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(35,0,25)),C.length_to_sim(8))
 	pc.assign_building_work_area(hut.id,collect_area.id)
 	var drop = Stacks.create(world.ground_resources,R.LOG,1,collect_area.center)
 	check(worker.best_task().get("kind")==&"COLLECT" and worker.request_work(),"Remote CUSTOM admits ground COLLECT before CHOP/PLANT")
@@ -170,7 +171,7 @@ func planting_checks() -> void:
 	pc.remove_work_area(collect_area.id)
 	for remove in [false,true]:
 		world.game_time.total_minutes=420
-		var area = world.work_areas.create(C.to_sim(Vector3(-5,0,25)),C.length_to_sim(8))
+		var area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(-5,0,25)),C.length_to_sim(8))
 		pc.assign_building_work_area(hut.id,area.id)
 		pc.assign_building_work_area(second.id,area.id)
 		counted.probes=0
@@ -182,7 +183,7 @@ func planting_checks() -> void:
 		check(not counted.claim("other_hut_worker",second,spot),"Shared area prevents conflicting planting claims between huts")
 		var intent = actor.intents.current_intent
 		if remove: pc.remove_work_area(area.id)
-		else: pc.edit_work_area(area.id,C.to_sim(Vector3(35,0,25)),C.length_to_sim(3))
+		else: AreaFixture.edit(pc, area.id,C.to_sim(Vector3(35,0,25)),C.length_to_sim(3))
 		check(actor.intents.current_intent==intent and not counted.inside(hut,spot),"Accepted PLANT remains at the original spot after geometry changes")
 		F.walk(world,actor)
 		check(actor.data.activity==preload("res://scripts/resident_activity.gd").Type.WORKING,"Accepted planting physically arrives outside the new area")
@@ -193,11 +194,11 @@ func planting_checks() -> void:
 		check(world.trees.size()==before+1 and world.trees.back().position==spot and counted.claims.is_empty() and counted._claim_areas.is_empty(),"Snapshot allows exactly one completed sapling and releases both claim records")
 		if not remove: pc.remove_work_area(area.id)
 	# Accepted geometry must never waive physical obstruction checks at completion.
-	var safety_area = world.work_areas.create(C.to_sim(Vector3(35,0,25)),C.length_to_sim(8))
+	var safety_area = AreaFixture.create(world.work_areas, C.to_sim(Vector3(35,0,25)),C.length_to_sim(8))
 	pc.assign_building_work_area(hut.id,safety_area.id)
 	check(worker.has_work(),"CUSTOM produces a one-use planting offer before a same-frame geometry edit")
 	counted.searches=0
-	pc.edit_work_area(safety_area.id,C.to_sim(Vector3(35,0,30)),C.length_to_sim(4))
+	AreaFixture.edit(pc, safety_area.id,C.to_sim(Vector3(35,0,30)),C.length_to_sim(4))
 	check(worker.request_work() and counted.searches==1 and safety_area.contains(counted.claims[actor.data.id]),"Edited geometry invalidates the offer and searches the new area before claiming")
 	worker.abort(false)
 	check(counted.claims.is_empty() and counted._claim_areas.is_empty(),"Cancelled CUSTOM planting releases its geometry snapshot and claim")

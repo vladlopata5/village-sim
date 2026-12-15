@@ -1,6 +1,7 @@
 extends PanelContainer
 ## Captured identity and read-only admission. All writes go through PlayerControl.
 signal focus_requested(target: RefCounted)
+signal building_focus_requested(id: StringName)
 var view_button: Button
 var focus_button: Button
 var _context: WeakRef
@@ -23,6 +24,9 @@ var title_label: Label
 var feedback: Label
 var cancel_button: Button
 var _actions: VBoxContainer
+var _action_scroll: ScrollContainer
+var _inspect: BoxContainer
+var _separator: HSeparator
 var _connections: Array = []
 var _dismiss_button := 0
 var _poll_elapsed := 0.0
@@ -46,24 +50,26 @@ func _ready() -> void:
 	title_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	title_label.add_theme_font_size_override("font_size",14)
 	column.add_child(title_label)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.mouse_force_pass_scroll_events=false
-	column.add_child(scroll)
+	_separator = HSeparator.new()
+	column.add_child(_separator)
+	_action_scroll = ScrollContainer.new()
+	_action_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	_action_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	_action_scroll.mouse_force_pass_scroll_events=false
+	column.add_child(_action_scroll)
 	_actions=VBoxContainer.new()
 	_actions.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	scroll.add_child(_actions)
+	_action_scroll.add_child(_actions)
 	feedback=Label.new()
 	feedback.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	feedback.add_theme_font_size_override("font_size",13)
 	feedback.hide()
 	column.add_child(feedback)
-	var inspect := HBoxContainer.new()
-	column.add_child(inspect)
-	view_button=Button.new();inspect.add_child(view_button)
+	_inspect = BoxContainer.new()
+	column.add_child(_inspect)
+	view_button=Button.new();_inspect.add_child(view_button)
 	view_button.pressed.connect(_view_target)
-	focus_button=Button.new();focus_button.text="Показать на карте";inspect.add_child(focus_button)
+	focus_button=Button.new();focus_button.text="Показать на карте";_inspect.add_child(focus_button)
 	focus_button.pressed.connect(_focus_target)
 	cancel_button=Button.new()
 	cancel_button.text="Отмена"
@@ -121,20 +127,36 @@ func _open(resident: RefCounted, building: RefCounted, context: RefCounted, owne
 	close()
 	_capture_context(resident,building,context,owner_window,reverse,household)
 	view_button.text="Открыть карточку здания" if reverse else "Открыть карточку жителя"
+	_inspect.vertical = reverse
+	_separator.visible = reverse
+	view_button.flat = reverse
+	focus_button.flat = reverse
+	for button in [view_button, focus_button]: button.alignment = HORIZONTAL_ALIGNMENT_LEFT if reverse else HORIZONTAL_ALIGNMENT_CENTER
+	cancel_button.visible = not reverse
+	if reverse and _actions.get_parent() != _action_scroll.get_parent():
+		var column := _action_scroll.get_parent()
+		_actions.reparent(column)
+		column.move_child(_actions, _action_scroll.get_index())
+	elif not reverse and _actions.get_parent() != _action_scroll:
+		_actions.reparent(_action_scroll)
+	_action_scroll.visible = not reverse
 	feedback.hide()
 	for child in _actions.get_children():
 		_actions.remove_child(child);child.queue_free()
 	buttons.clear();reasons.clear()
 	for role in control.get_workplace_roles(building_id):
-		_add_action(role,"Назначить работать здесь" if role==resident.profession else "Назначить: "+Profession.display_name(role))
+		_add_action(role,"Назначить работать здесь" if not reverse and role==resident.profession else "Назначить: "+Profession.display_name(role))
 	# Housing in BuildingCard -> Residents already exists; do not add a new inverse relation.
 	if not reverse and control.has_housing_role(building_id):
 		_add_action(&"home","Поселить в хозяйство №%d" % household.local_index if household!=null else "Поселить в выбранный дом")
 		_add_action(&"clear_home","Выселить из выбранного дома")
-	if buttons.is_empty():
+	if buttons.is_empty() and not reverse:
 		feedback.text="У этого здания нет применимых рабочих назначений.";feedback.show()
-	coordinator.open_top_dialog(self)
-	size=Vector2(440,320);position=(get_parent().size-size)/2
+	if reverse:
+		coordinator.open_pointer_dialog(self, 300)
+	else:
+		coordinator.open_top_dialog(self)
+		size=Vector2(440,320);position=(get_parent().size-size)/2
 	_refresh()
 	return visible and _valid_context()
 func _view_target() -> void:
@@ -142,18 +164,28 @@ func _view_target() -> void:
 	var target = _building.get_ref() if _reverse else _resident.get_ref()
 	var reverse := _reverse
 	close()
-	if reverse: selection.select_building(target)
+	if reverse:
+		selection.select_building(target)
+		coordinator.info_panel.set_expanded(true)
 	else: selection.select(target)
 func _focus_target() -> void:
 	if not visible or not _valid_context(): return
-	var target = _building.get_ref() if _reverse else _resident.get_ref()
-	_view_target()
-	focus_requested.emit(target)
+	if _reverse:
+		var id := building_id
+		close()
+		building_focus_requested.emit(id)
+	else:
+		var target = _resident.get_ref()
+		_view_target()
+		focus_requested.emit(target)
 func _add_action(key: Variant, title: String) -> void:
 	var button := Button.new()
 	button.text=title
 	button.add_theme_font_size_override("font_size",14)
 	button.focus_mode=Control.FOCUS_NONE
+	button.flat = _reverse
+	button.clip_text = _reverse
+	if _reverse: button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.pressed.connect(_execute_offer.bind(key,_offer_generation))
 	_actions.add_child(button)
 	buttons[key]=button
@@ -193,14 +225,15 @@ func _refresh() -> void:
 	refresh_count += 1
 	var resident = control.get_resident(resident_id)
 	var building = control.get_building(building_id)
-	title_label.text="Назначение жителя «%s»\nЗдание: %s" % [resident.resident_name,building.display_name]
+	title_label.text=building.display_name if _reverse else "Назначение жителя «%s»\nЗдание: %s" % [resident.resident_name,building.display_name]
 	if _household!=null:title_label.text+="\nХозяйство №%d" % _household.get_ref().local_index
 	title_label.tooltip_text = title_label.text
 	for key in buttons:
 		var error := _error(key)
 		buttons[key].disabled=not error.is_empty()
+		buttons[key].tooltip_text=error
 		reasons[key].text=error
-		reasons[key].visible=not error.is_empty()
+		reasons[key].visible=not _reverse and not error.is_empty()
 func _execute_offer(key: Variant, generation: int) -> bool:
 	return execute(key) if generation==_offer_generation else false
 func execute(key: Variant) -> bool:

@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const P = preload("res://scripts/resident_profession.gd")
 const Fixture = preload("res://tests/forestry_fixture.gd")
 const C = preload("res://scripts/world_3d/world_coordinates.gd")
@@ -33,7 +34,7 @@ func run() -> void:
 	var a = scene.resident_runtimes[3]
 	var b = scene.resident_runtimes[2]
 	var hut = Fixture.hut(scene)
-	var area = scene.work_areas.create(hut.position,C.length_to_sim(15))
+	var area = AreaFixture.create(scene.work_areas, hut.position,C.length_to_sim(15))
 	for actor in [a,b]:
 		scene.player_control.assign_profession(actor.data.id,P.Type.LUMBERJACK)
 		scene.player_control.assign_work_area(actor.data.id,area.id)
@@ -55,7 +56,7 @@ func run() -> void:
 	check(scene.navigation._connectivity.builds==before+1,"Repeated negative queries never rebuild")
 	scene.player_control.assign_workplace(a.data.id,hut.id)
 	check(not a.get_node("Lumberjack").has_work(),"BUILDING unreachable forestry unchanged")
-	var other = scene.work_areas.create(C.to_sim(Vector3(-26,0,-8)),C.length_to_sim(15))
+	var other = AreaFixture.create(scene.work_areas, C.to_sim(Vector3(-26,0,-8)),C.length_to_sim(15))
 	scene.player_control.assign_work_area(b.data.id,other.id)
 	check(not b.get_node("Lumberjack").has_work(),"Different independent area shares same topology")
 	scene.navigation.set_traversal_modifier(&"test_road",Rect2(35,20,1,1),1.25)
@@ -74,7 +75,7 @@ func run() -> void:
 		actor.intents.abort_current(actor.intents.current_intent)
 	scene.navigation.add_blocker(&"test_wall",Rect2(-10,-40,1,80))
 	check(not a.get_node("Lumberjack").has_work() and not b.get_node("Lumberjack").has_work(),"Added wall immediately makes work unavailable")
-	other.update(C.to_sim(Vector3(40,0,25)),C.length_to_sim(15))
+	AreaFixture.update(scene.work_areas,other.id,C.to_sim(Vector3(40,0,25)),C.length_to_sim(15))
 	check(not b.get_node("Lumberjack").has_work(),"Same-frame WorkArea edit revalidates eligible trees")
 	if "--rendered" in OS.get_cmdline_user_args():
 		await process_frame

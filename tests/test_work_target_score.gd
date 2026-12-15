@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Score=preload("res://scripts/work_target_score.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const C=preload("res://scripts/world_3d/world_coordinates.gd")
@@ -41,7 +42,7 @@ func math() -> void:
 func natural(type: int, profession: int) -> void:
 	var world=F.create(self);var place=F.building(world,type,Vector3(-24,0,-16));var actor=world.resident_runtimes[0]
 	world.player_control.assign_workplace(actor.data.id,place.id,profession)
-	var area=world.work_areas.create(C.to_sim(Vector3(-10,0,-5)),C.length_to_sim(25))
+	var area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(-10,0,-5)),C.length_to_sim(25))
 	world.player_control.assign_building_work_area(place.id,area.id)
 	actor.view.global_position=Vector3(-12,0,-16)
 	var worker=actor.get_node("Lumberjack") if profession==P.LUMBERJACK else actor.get_node("Miner")
@@ -75,7 +76,7 @@ func farm() -> void:
 	var worker_cell: Vector2i=world.build_grid.world_to_cell(actor.view.global_position)
 	var cells: Array=[worker_cell+Vector2i(0,3),center+Vector2i(-10,10),center+Vector2i(-8,10),center+Vector2i(-6,10),center+Vector2i(-4,10),center+Vector2i(-2,10)]
 	var expected: Array=Score.ordered(cells,actor.view.get_sim_position(),place.position,actor.farmer._point,func(cell):return cell)
-	var area=world.work_areas.create(C.to_sim(Vector3(-16,0,22)),C.length_to_sim(15));world.player_control.assign_building_work_area(place.id,area.id)
+	var area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(-16,0,22)),C.length_to_sim(15));world.player_control.assign_building_work_area(place.id,area.id)
 	var first: Vector2i=actor.farmer.task().cells[0]
 	world.farm_fields.reserve([first],&"other",Fields.State.BARE)
 	check(actor.farmer.task().cells[0]!=first,"Plow selection skips a foreign claim")
@@ -107,7 +108,7 @@ func farm_rank_sow(world: Node, place: RefCounted, actor: Node, expected: Array)
 func gatherer() -> void:
 	var world=F.create(self);var hut=F.building(world,T.GATHERER_HUT,Vector3(-10,0,16));var actor=world.resident_runtimes[0]
 	world.player_control.assign_workplace(actor.data.id,hut.id,P.GATHERER)
-	var area=world.work_areas.create(C.to_sim(Vector3(-16,0,22)),C.length_to_sim(15));world.player_control.assign_building_work_area(hut.id,area.id)
+	var area=AreaFixture.create(world.work_areas, C.to_sim(Vector3(-16,0,22)),C.length_to_sim(15));world.player_control.assign_building_work_area(hut.id,area.id)
 	actor.view.global_position=Vector3(-22,0,16)
 	world.mycelium.clear_cells(world.mycelium.mushroom_cells())
 	var a: Vector2i=world.build_grid.world_to_cell(Vector3(-21.25,0,20.25))

@@ -3,7 +3,7 @@ const Step=preload("res://tests/handling_test_step.gd")
 func patch() -> Dictionary:
 	var env:=fixture();env.world.warehouse_data.resources.add(R.WHEAT,10);env.farm.set_stock_target(R.WHEAT,5)
 	var cell: Vector2i=env.world.build_grid.world_to_cell(Vector3(-10,0,22))
-	var area=env.world.work_areas.create(C.to_sim(env.world.build_grid.cell_to_world(cell)),C.length_to_sim(.76))
+	var area=AreaFixture.create(env.world.work_areas, C.to_sim(env.world.build_grid.cell_to_world(cell)),C.length_to_sim(.76))
 	env.world.player_control.assign_building_work_area(env.farm.id,area.id)
 	return env
 func finish_plow(world: Node,actor: Node) -> void:
@@ -79,7 +79,7 @@ func partial_and_porter() -> void:
 		env=patch();world=env.world;farm=env.farm;actor=env.actor
 		var center: Vector2i=world.build_grid.world_to_cell(Vector3(-10,0,22))
 		var area=world.work_areas.get_area(farm.work_area_override_id)
-		world.player_control.edit_work_area(area.id,area.center,C.length_to_sim(.51))
+		AreaFixture.edit(world.player_control, area.id,area.center,C.length_to_sim(.51))
 		var candidates: Array=[center,center+Vector2i.UP,center+Vector2i.DOWN,center+Vector2i.LEFT,center+Vector2i.RIGHT]
 		for cell in candidates.slice(count):world.ground_resources.try_place(R.LOG,1,cell)
 		farm.resources.add(R.WHEAT,1)

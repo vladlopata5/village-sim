@@ -1,4 +1,5 @@
 extends "res://tests/test_textile_production.gd"
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const Coord=preload("res://scripts/world_3d/world_coordinates.gd")
 const Clay=preload("res://scripts/clay_deposit_data.gd")
 const Rock=preload("res://scripts/rock_data.gd")
@@ -44,7 +45,7 @@ func mining_lifecycle() -> void:
 	actor.intents.abort_current(actor.intents.current_intent)
 	check(deposit.stock==previous_stock and deposit.reservation_owner_id.is_empty(),"Cancel before arrival releases source without yield")
 	check(miner.request_work(),"Reclaim after cancel")
-	var area=world.work_areas.create(Coord.to_sim(Vector3(-10,0,16)),Coord.length_to_sim(2))
+	var area=AreaFixture.create(world.work_areas, Coord.to_sim(Vector3(-10,0,16)),Coord.length_to_sim(2))
 	check(world.player_control.assign_building_work_area(hut.id,area.id),"Existing building CUSTOM assignment")
 	check(miner.rock==null and deposit.reservation_owner_id.is_empty() and miner.best_target().is_empty(),"Area change immediately cancels incompatible accepted mining")
 	check(world.player_control.reset_building_work_area(hut.id) and miner.request_work(),"DEFAULT area resumes discoverability")

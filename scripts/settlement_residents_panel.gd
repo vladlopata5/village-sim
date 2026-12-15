@@ -14,8 +14,8 @@ const Need = preload("res://scripts/need_type.gd").Type
 const Icon = preload("res://scripts/ui/resident_card_icon.gd")
 enum Column { NAME, SEX, AGE, MOOD, HUNGER, FATIGUE, SOCIAL, LEISURE, PROFESSION, WORKPLACE, HOME }
 const HEADINGS := ["Имя", "Пол", "Возраст", "☺", "🍎", "☼", "💬", "✿", "Профессия", "Рабочее место", "Дом"]
-const WIDTHS := [34, 42, 76, 34, 34, 34, 34, 34, 72, 84, 68]
-const EXTRA_WIDTH := [3, 0, 0, 0, 0, 0, 0, 0, 2, 3, 2]
+const WIDTHS := [27, 42, 76, 26, 26, 26, 26, 26, 58, 119, 94]
+const EXTRA_WIDTH_SHARE := [0.24, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.16, 0.36, 0.24]
 const LINK_COLOR := Color("#a6d9ef")
 const SELECTED_COLOR := Color(0.39, 0.68, 0.65, 0.22)
 
@@ -79,7 +79,7 @@ func _ready() -> void:
 	_row_highlight.draw.connect(_draw_highlight)
 	if _scrollbar != null:
 		_scrollbar.value_changed.connect(func(_value): _row_highlight.queue_redraw())
-	table.resized.connect(_layout_columns)
+	resized.connect(_layout_columns,CONNECT_DEFERRED)
 	table.column_title_clicked.connect(_sort_by_heading)
 	table.gui_input.connect(_table_input)
 	_make_icon_atlas()
@@ -111,8 +111,7 @@ func _ready() -> void:
 
 func _setup_headers() -> void:
 	_heading_margin = MarginContainer.new()
-	table.get_parent().add_child(_heading_margin)
-	table.get_parent().move_child(_heading_margin, table.get_index())
+	mount_table_headings(_heading_margin)
 	_heading_row = HBoxContainer.new()
 	_heading_row.add_theme_constant_override("separation", 0)
 	_heading_margin.add_child(_heading_row)
@@ -141,27 +140,35 @@ func _setup_headers() -> void:
 		marker.draw.connect(_draw_sort_marker.bind(marker))
 		_sort_markers.append(marker)
 	_update_headings()
+	# GameUI reparents this window before its headers inherit the game theme.
+	_compact_icon_headers.call_deferred()
+
+func _compact_icon_headers() -> void:
+	for state in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
+		var style := column_header_buttons[Column.MOOD].get_theme_stylebox(state).duplicate() as StyleBox
+		style.set_content_margin(SIDE_LEFT, 3.0)
+		style.set_content_margin(SIDE_RIGHT, 3.0)
+		for column in range(Column.MOOD, Column.LEISURE + 1):
+			column_header_buttons[column].add_theme_stylebox_override(state, style)
 
 func _layout_columns() -> void:
 	var style := table.get_theme_stylebox("panel")
 	_heading_margin.add_theme_constant_override("margin_left", ceili(style.get_margin(SIDE_LEFT)))
 	var gutter := (_scrollbar.get_combined_minimum_size().x if _scrollbar != null else 12.0) + 4.0
-	var usable := maxi(0, floori(table.size.x - style.get_minimum_size().x - gutter))
+	var usable := maxi(0, floori(table_content_width() - gutter))
 	var minimum := 0
 	for width in WIDTHS: minimum += width
 	var factor := minf(1.0, float(usable) / minimum)
 	var extra := maxi(0, usable - minimum)
 	for column in Column.size():
-		var width := maxi(24, floori(WIDTHS[column] * factor + extra * EXTRA_WIDTH[column] / 10.0))
+		var width := maxi(24, floori(WIDTHS[column] * factor + extra * EXTRA_WIDTH_SHARE[column]))
 		table.set_column_custom_minimum_width(column, width)
 		column_header_buttons[column].custom_minimum_size.x = width
+	table.update_minimum_size()
 	_row_highlight.queue_redraw()
 
 func _draw_sort_marker(marker: Control) -> void:
-	var x := marker.size.x - 7.0
-	var y := marker.size.y - 6.0 if descending else 5.0
-	var offset := -4.0 if descending else 4.0
-	marker.draw_colored_polygon(PackedVector2Array([Vector2(x, y), Vector2(x - 3, y + offset), Vector2(x + 3, y + offset)]), LINK_COLOR)
+	draw_sort_triangle(marker,descending)
 
 func _make_icon_atlas() -> void:
 	# One shared texture uses the same drawing as the resident card, with no row nodes.
@@ -308,6 +315,7 @@ func _queue_refresh() -> void:
 func _visibility_changed() -> void:
 	_pressed_resident = null
 	if is_visible_in_tree() and control != null:
+		_layout_columns()
 		_poll_visible()
 		_flush()
 

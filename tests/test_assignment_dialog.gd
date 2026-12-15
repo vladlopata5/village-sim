@@ -1,4 +1,5 @@
 extends SceneTree
+const AreaFixture = preload("res://tests/work_area_fixture.gd")
 const HH=preload("res://scripts/household_data.gd")
 const F=preload("res://tests/residents_ui_fixture.gd")
 const P=preload("res://scripts/resident_profession.gd").Type
@@ -78,7 +79,7 @@ func run() -> void:
 	check(dialog.buttons[P.SAWYER].disabled and dialog.reasons[P.SAWYER].visible and dialog.reasons[P.SAWYER].text.contains("уже"),"Already assigned disabled with visible reason")
 	dialog.close()
 	pc.assign_profession(b.id,P.LUMBERJACK)
-	var area=world.work_areas.create(Vector2(-700,-250),375)
+	var area=AreaFixture.create(world.work_areas, Vector2(-700,-250),375)
 	pc.assign_work_area(b.id,area.id)
 	dialog.open_for(b.id)
 	check(dialog.buttons[P.SAWYER].disabled and dialog.reasons[P.SAWYER].text.contains("профессию"),"A FREE lumberjack is not implicitly changed to Sawyer")

@@ -47,7 +47,7 @@ func setup_scene() -> Dictionary:
 	var scene=F.create(self)
 	var hut=F.building(scene,T.LUMBERJACK_HUT,Vector3(-24,0,-20))
 	var farm=F.building(scene,T.FARM,Vector3(-38,0,30))
-	var area=scene.work_areas.create(C.to_sim(Vector3(12,0,18)),C.length_to_sim(8))
+	var area=AreaFixture.create(scene.work_areas, C.to_sim(Vector3(12,0,18)),C.length_to_sim(8))
 	var actor=scene.resident_runtimes[0]
 	scene.player_control.assign_workplace(actor.data.id,hut.id,P.LUMBERJACK)
 	return {"scene":scene,"hut":hut,"farm":farm,"area":area,"actor":actor}
@@ -71,11 +71,11 @@ func run() -> void:
 			check(window.visible and window.close_button.text=="Закрыть" and not window.has_method("begin_assignment"),"%s/%s: same ordinary window without a special mode"%[direction,path])
 			check(clean_offer(scene),"Opening alone never captures a pair")
 			if direction in ["A","B"]: check(scene.work_areas_window.create_button.visible,"Creation remains available through every opening")
-			if direction=="C": check(scene.buildings_window.focus_button.visible,"Ordinary building focus remains present")
+			if direction=="C": check(scene.buildings_window.rows[farm.id].get_tooltip_text(scene.buildings_window.table.columns-1)=="Показать на карте","Building row offers a direct camera target")
 			var before_events: int=events.size()
 			await row(scene,direction,farm,actor.data,area)
 			check(scene.area_departure_dialog.visible and scene.resident_selection.selected_entity==source and events.size()==before_events,"Row offers the pair without selection or domain mutation")
-			if direction in ["B","D"]: check(hut.display_name in scene.area_departure_dialog.warning.text,"Personal area warns before leaving the current workplace")
+			if direction in ["B","D"]: check(hut.display_name in scene.area_departure_dialog.confirm_button.tooltip_text,"Personal area warns before leaving the current workplace")
 			if path=="green": await observe(scene,direction+"-offer")
 			await press(scene.area_departure_dialog.cancel_button)
 			check(clean_offer(scene) and window.visible and events.size()==before_events,"Cancel discards only the proposal and retains ordinary browsing")
@@ -124,6 +124,8 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 	for target in [scene.warehouse_data,site]:
 		scene._view_work_area(area.id);scene.game_ui.open_window(&"buildings")
 		await F.row_click(self,scene.buildings_window,str(target.id))
+		check(scene.area_departure_dialog.visible and scene.area_departure_dialog.confirm_button.disabled,"Unsupported building has a disabled action with an explanation")
+		await press(scene.area_departure_dialog.view_button)
 		check(selection.selected_building==target and clean_offer(scene),"Unsupported reverse building is inspectable")
 	for free_role in [P.MINER,P.FARMER]:
 		pc.assign_profession(scene.residents[1].id,free_role)
@@ -139,7 +141,9 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 		check(selection.selected_resident==scene.residents[2] and clean_offer(scene) and scene.residents[2].work_area_id.is_empty(),"Building-area profession only opens a card")
 		if role==P.GATHERER: await observe(scene,"unsupported-resident-card")
 		scene.game_ui.open_window(&"areas");await F.row_click(self,scene.work_areas_window,str(area.id))
-		check(selection.selected_work_area==area and clean_offer(scene),"Unsupported personal context only inspects the area")
+		check(scene.area_departure_dialog.visible and not scene.area_departure_dialog.confirm_button.visible,"Unsupported personal context has no assignment action")
+		await press(scene.area_departure_dialog.view_button)
+		check(selection.selected_work_area==area and clean_offer(scene),"Unsupported personal context can inspect the area")
 	# Selection is live until a row, regardless of the button used to open.
 	select_source(scene,"B",farm,actor.data,area);await open_list(scene,"B","card")
 	scene._view_registered_building(farm.id)
@@ -152,15 +156,14 @@ func ordinary_checks(scene: Node, actor: Node, hut: RefCounted, farm: RefCounted
 	await row(scene,"B",farm,actor.data,area)
 	check(scene.area_departure_dialog.visible and actor.data.work_location_id==hut.id,"Existing area choice cannot skip confirmation")
 	await press(scene.area_departure_dialog.cancel_button);scene.game_ui.close_window()
-	# Creation from the resident card remains independent and returns the same list.
+	# Creation from the resident card remains independent and opens the new area.
 	select_source(scene,"B",farm,actor.data,area);await open_list(scene,"B","card")
 	var count: int=scene.work_areas.all().size()
 	var old_area: StringName=actor.data.work_area_id
 	await press(scene.work_areas_window.create_button)
 	check(scene.work_area_tool.active() and scene.work_area_tool.resident_id.is_empty(),"Resident list creation starts an independent preview")
-	scene.handle_world_click(MOUSE_BUTTON_LEFT,{"position":Vector3(0,0,24)})
-	await press(scene.area_confirm);await settle()
-	check(scene.work_areas.all().size()==count+1 and scene.work_areas_window.visible and actor.data.work_area_id==old_area and clean_offer(scene),"Creating an area never autoassigns the selected resident")
+	await press(scene.game_ui.info_panel.area_details._save);await settle()
+	check(scene.work_areas.all().size()==count+1 and selection.selected_work_area==scene.work_areas.all()[-1] and actor.data.work_area_id==old_area and clean_offer(scene),"Creating an area never autoassigns the selected resident")
 	scene.game_ui.close_window()
 	# Ordinary workplace assignment remains independent of WorkArea.
 	select_source(scene,"B",farm,actor.data,area)
@@ -196,7 +199,7 @@ func stale_check(mutation: String) -> void:
 	elif mutation=="window_close": scene.game_ui.close_window()
 	elif mutation=="escape": F.key(self,KEY_ESCAPE)
 	elif mutation=="switch": scene.game_ui.open_window(&"areas")
-	elif mutation in ["geometry","building_geometry"]: pc.edit_work_area(area.id,area.center+Vector2(25,0),area.radius)
+	elif mutation in ["geometry","building_geometry"]: AreaFixture.edit(pc, area.id,area.center+Vector2(25,0),area.get_meta("fixture_radius"))
 	elif mutation=="source_remove": pc.remove_work_area(area.id)
 	elif mutation in ["target_remove","resident_source_remove"]: pc.unregister_resident(actor.data.id)
 	elif mutation in ["building_source_remove","building_target_remove"]: pc.unregister_building(f.farm.id)
@@ -207,7 +210,7 @@ func stale_check(mutation: String) -> void:
 	elif mutation=="resident_identity":
 		var replacement=Resident.new(actor.data.id,"Replacement",30);replacement.profession=P.LUMBERJACK
 		pc._residents[actor.data.id]=replacement
-	elif mutation=="area_identity": scene.work_areas._areas[area.id]=Area.new(area.id,area.center,area.radius)
+	elif mutation=="area_identity": scene.work_areas._areas[area.id]=Area.new(area.id,area.center,0.0,area.region)
 	elif mutation=="profession": pc.assign_profession(actor.data.id,P.COOK)
 	elif mutation=="workplace": pc.clear_work_assignment(actor.data.id)
 	elif mutation in ["close_callback","inspect_callback"]:
