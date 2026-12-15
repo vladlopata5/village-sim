@@ -138,7 +138,7 @@ func run() -> void:
 	await process_frame
 	await F.row_click(self,window,world.residents[0].id)
 	check(window.visible and world.resident_selection.selected_resident==world.residents[0],"Actual GUI row without building selects resident and keeps window")
-	check(window._highlighted_id == first.id, "Current resident card highlights the entire corresponding row")
+	check(window._highlighted_ids == [first.id], "Current resident card highlights the entire corresponding row")
 	world.resident_selection.select_building(saw)
 	await process_frame
 	await F.row_click(self,window,world.residents[0].id)

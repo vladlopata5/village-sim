@@ -86,6 +86,8 @@ func _ready() -> void:
 	player_control.setup(residents, buildings)
 	resident_card_view().bind_control(player_control)
 	building_card_view().bind_control(player_control)
+	resident_selection.find_resident = player_control.get_resident
+	player_control.resident_unregistered.connect(resident_selection.remove_resident)
 	resident_selection.selection_changed.connect(_update_selection)
 	for runtime in resident_runtimes: _bind_resident_control(runtime)
 	add_child(social_world)
@@ -445,7 +447,7 @@ func _event_resident_active(data: RefCounted) -> bool:
 func _update_selection() -> void:
 	if is_instance_valid(interaction_menu): interaction_menu.hide()
 	for runtime in resident_runtimes:
-		if is_instance_valid(runtime) and is_instance_valid(runtime.view): runtime.view.set_selected(runtime.data == resident_selection.selected_resident)
+		if is_instance_valid(runtime) and is_instance_valid(runtime.view): runtime.view.set_selected(resident_selection.contains_resident(runtime.data.id))
 	for building in buildings:
 		var view = world_locations.get_view(building.id)
 		if view != null: view.set_selected(building == resident_selection.selected_building)

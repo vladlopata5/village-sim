@@ -30,6 +30,7 @@ var rows: Dictionary = {}
 var visible_ids: Array[String] = []
 var search: LineEdit
 var reset_filters: Button
+var select_all: Button
 var profession_filter: OptionButton
 var eligibility_filter: OptionButton
 var employment_filter: OptionButton
@@ -47,7 +48,7 @@ var _connections: Array = []
 var _pressed_resident: Resident
 var _pressed_column := -1
 var _pressed_action := -1
-var _highlighted_id := ""
+var _highlighted_ids: Array = []
 var _poll_elapsed := 0.0
 var _display_snapshot: Dictionary = {}
 var _icons: Dictionary = {}
@@ -106,6 +107,11 @@ func _ready() -> void:
 	count_label = Label.new()
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_footer_action(count_label)
+	select_all = Button.new()
+	select_all.text = "Выбрать всех"
+	select_all.focus_mode = Control.FOCUS_NONE
+	select_all.gui_input.connect(_select_all_input)
+	add_footer_action(select_all)
 	visibility_changed.connect(_visibility_changed)
 	hide()
 
@@ -284,24 +290,33 @@ func _selection_changed() -> void:
 	var building = selection.selected_building
 	context_label.text = "Жители" if building == null else "Жители • выбранное здание: " + building.display_name
 	context_label.tooltip_text = building.display_name if building != null else ""
-	var person: Resident = selection.selected_resident
-	var id: String = person.id if person != null and control.get_resident(person.id) == person else ""
-	if id == _highlighted_id: return
-	_highlighted_id = id
+	var ids: Array = selection.resident_ids
+	if ids == _highlighted_ids: return
+	_highlighted_ids = ids
 	_row_highlight.queue_redraw()
 
 func _draw_highlight() -> void:
-	var item: TreeItem = rows.get(_highlighted_id)
-	if item == null or not item.visible: return
 	var style := table.get_theme_stylebox("panel")
 	var inset := Vector2(style.get_margin(SIDE_LEFT), style.get_margin(SIDE_TOP))
 	var clip := Rect2(inset, table.size - style.get_minimum_size())
-	var row := table.get_item_area_rect(item)
-	row.position.x = inset.x
-	row.size.x = _heading_row.get_child(column_header_buttons.size() - 1).position.x + column_header_buttons.back().size.x
-	if not clip.has_area() or not row.has_area(): return
-	var visible_row := row.intersection(clip)
-	if visible_row.has_area(): _row_highlight.draw_rect(visible_row, SELECTED_COLOR)
+	if not clip.has_area(): return
+	for id in _highlighted_ids:
+		var item: TreeItem = rows.get(id)
+		if item == null or not item.visible: continue
+		var row := table.get_item_area_rect(item)
+		if not row.has_area(): continue
+		row.position.x = inset.x
+		row.size.x = _heading_row.get_child(column_header_buttons.size() - 1).position.x + column_header_buttons.back().size.x
+		var visible_row := row.intersection(clip)
+		if visible_row.has_area(): _row_highlight.draw_rect(visible_row, SELECTED_COLOR)
+
+func _select_all_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		select_filtered(event.shift_pressed)
+
+func select_filtered(additive := false) -> void:
+	if _projection_dirty or _roster_dirty: _flush()
+	selection.set_residents(visible_ids,additive)
 
 func _projection_changed() -> void:
 	_projection_dirty = true
@@ -478,10 +493,11 @@ func preset_profession(role: int = -1) -> void:
 		if eligibility_filter.get_item_metadata(index) == role: eligibility_filter.select(index)
 	_set_sort(Column.NAME if role == -1 else Column.WORKPLACE, false)
 
-func activate_row(id: String) -> void:
+func activate_row(id: String, toggle := false) -> void:
 	var resident: Resident = control.get_resident(id)
 	if resident == null: return
-	if selection.selected_work_area != null: context_requested.emit(id)
+	if toggle: selection.toggle_resident(resident)
+	elif selection.selected_work_area != null: context_requested.emit(id)
 	elif selection.selected_building != null: assignment_requested.emit(id)
 	else: selection.select(resident)
 
@@ -518,7 +534,7 @@ func _table_input(event: InputEvent) -> void:
 		if home != null:
 			building_requested.emit(home.id)
 			return
-	activate_row(person.id)
+	activate_row(person.id,event.shift_pressed)
 
 func _exit_tree() -> void:
 	for connection in _connections:

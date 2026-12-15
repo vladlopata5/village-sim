@@ -2,6 +2,7 @@ extends "res://scripts/main.gd"
 ## Shares Main's simulation wiring; canonical Town Center starter; replaces presentation factories.
 const Coordinates = preload("res://scripts/world_3d/world_coordinates.gd")
 const Executor = preload("res://scripts/world_3d/resident_executor_3d.gd")
+const SELECTION_DRAG_THRESHOLD := 7.0
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const ResidentView = preload("res://scripts/world_3d/resident_view_3d.gd")
@@ -82,6 +83,8 @@ var animal_executors: Array[Node3D] = []
 var _clicks: Array[InputEventMouseButton] = []
 var _pointer_position := Vector2.ZERO
 var _tool_generation := 0
+var _selection_press: InputEventMouseButton
+var _selection_box := Panel.new()
 var _confirming_placement := false
 func _ready() -> void:
 	if procedural_map:
@@ -110,6 +113,16 @@ func _ready() -> void:
 	player_control.upgrade_cancel_command = cancel_building_upgrade
 	game_ui.cancel_world_tool = _cancel_active_world_tool
 	game_ui.bind_context_menu(interaction_menu)
+	_selection_box.name = "SelectionBox"
+	_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selection_box.z_index = 5
+	var selection_style := StyleBoxFlat.new()
+	selection_style.bg_color = Color(0.30,0.77,0.85,0.19)
+	selection_style.border_color = Color("#83e5ee")
+	selection_style.set_border_width_all(1)
+	_selection_box.add_theme_stylebox_override("panel",selection_style)
+	game_ui.add_child(_selection_box)
+	_selection_box.hide()
 	game_ui.blocking_ui_changed.connect(_clear_world_input)
 	$World/Camera3D.ui_input_context = game_ui.input_context
 	$World.add_child(work_area_tool)
@@ -118,6 +131,7 @@ func _ready() -> void:
 	work_area_tool.changed.connect(_area_editor_changed)
 	game_ui.info_panel.area_close_request = _request_close_work_area
 	resident_selection.change_guard = _guard_area_selection
+	resident_selection.group_change_guard = _guard_group_selection
 	$World.add_child(work_area_overview)
 	work_area_overview.setup(work_areas)
 	resident_selection.selection_changed.connect(_sync_area_editor)
@@ -535,7 +549,7 @@ func _selection_tool_changed() -> void:
 	if work_area_tool.active():
 		if resident_selection.selected_work_area != work_area_tool.edited_area: _cancel_work_area()
 		return
-	if resident_selection.selected_entity != null: _cancel_active_world_tool()
+	if resident_selection.selected_entity != null or resident_selection.has_group: _cancel_active_world_tool()
 func _cancel_building_placement() -> void:
 	# Also records cancellation while base confirm has cleared its definition.
 	_tool_generation+=1
@@ -845,6 +859,9 @@ func _on_movement_failed(intent: RefCounted, data: ResidentData) -> void:
 func _input(event: InputEvent) -> void:
 	# Observe pointer motion without consuming UI clicks; placement ray follows this viewport position.
 	if event is InputEventMouse: _pointer_position = event.position
+	if _selection_press != null and _advance_selection_gesture(event):
+		get_viewport().set_input_as_handled()
+		return
 	if work_area_tool.active() and event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and (event.keycode == KEY_Z or event.physical_keycode == KEY_Z):
 		if game_ui.info_panel.expanded and game_ui.info_panel.active_tab == &"edit" and not game_ui.input_context.text_editing() and not game_ui.info_panel.area_details.confirming_discard():
 			work_area_tool.undo_geometry()
@@ -917,11 +934,51 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if placement.is_active(): _cancel_building_placement()
+		elif _selection_press != null: _cancel_selection_gesture()
 		else: resident_selection.clear()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		_queue_world_click(event)
+		if event.button_index == MOUSE_BUTTON_LEFT and not placement.is_active():
+			_selection_press = event.duplicate()
+		else:
+			_cancel_selection_gesture()
+			_queue_world_click(event)
 		get_viewport().set_input_as_handled()
+
+func _advance_selection_gesture(event: InputEvent) -> bool:
+	if event is InputEventMouseMotion:
+		var box := Rect2(_selection_press.position,event.position - _selection_press.position).abs()
+		if _selection_box.visible or box.size.length() >= SELECTION_DRAG_THRESHOLD:
+			_selection_box.position = box.position
+			_selection_box.size = box.size
+			_selection_box.show()
+			return true
+		return false
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or event.pressed: return false
+	var press := _selection_press
+	var box := Rect2(press.position,event.position - press.position).abs()
+	var dragged := _selection_box.visible or box.size.length() >= SELECTION_DRAG_THRESHOLD
+	_cancel_selection_gesture()
+	if dragged: resident_selection.set_residents(_residents_in_selection_box(box),press.shift_pressed)
+	elif not game_ui.input_context.pointer_blocked(event.position): _queue_world_click(press)
+	return true
+
+func _residents_in_selection_box(box: Rect2) -> Array[String]:
+	var ids: Array[String] = []
+	var camera: Camera3D = $World/Camera3D
+	for runtime in resident_runtimes:
+		if not is_instance_valid(runtime) or not is_instance_valid(runtime.view) or runtime.data.is_visitor: continue
+		if not runtime.view.physical_building_id().is_empty(): continue
+		var point: Vector3 = runtime.view.get_world_position() + Vector3.UP * 0.55
+		if camera.is_position_behind(point): continue
+		var screen := camera.unproject_position(point)
+		if box.has_point(screen) and not game_ui.input_context.pointer_blocked(screen): ids.append(runtime.data.id)
+	return ids
+
+func _cancel_selection_gesture() -> void:
+	_selection_press = null
+	_selection_box.hide()
+
 func _physics_process(_delta: float) -> void:
 	if foundation != null and foundation.pending():
 		var clicks := _clicks.duplicate()
@@ -982,7 +1039,9 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 		return
 	var collider: Object = hit.get("collider")
 	if button == MOUSE_BUTTON_LEFT:
-		if collider is ResidentView: resident_selection.select(collider.resident_data)
+		if collider is ResidentView:
+			if serial: resident_selection.toggle_resident(collider.resident_data)
+			else: resident_selection.select(collider.resident_data)
 		elif collider is BuildingView: resident_selection.select_building(collider.building_data)
 		else: resident_selection.clear()
 	elif button == MOUSE_BUTTON_RIGHT and resident_selection.selected_resident != null:
@@ -1472,6 +1531,9 @@ func _sync_area_editor() -> void:
 	work_area_overview.set_active(selected.id if selected != null else &"")
 
 var _after_area_discard: Callable
+func _guard_group_selection(ids: Array) -> bool:
+	return _leave_work_area_editor(resident_selection.set_residents.bind(ids))
+
 func _guard_area_selection(target: RefCounted) -> bool:
 	if not work_area_tool.active(): return true
 	if work_area_tool.edited_area != null and work_areas.get_area(work_area_tool.edited_area.id) != work_area_tool.edited_area:
@@ -1706,6 +1768,7 @@ func _build_hud() -> void:
 	building_uses.slots_changed.connect(_ui_slots_changed)
 func _update_population() -> void: game_ui.update_population(residents.size())
 func _clear_world_input() -> void:
+	_cancel_selection_gesture()
 	_clicks.clear()
 	_road_events.clear()
 	_road_dragging = false
