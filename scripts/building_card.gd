@@ -682,7 +682,7 @@ func _add_staff_group(body: VBoxContainer, role: int, people: Array, capacity: i
 	vacancy.add_child(label)
 	var add := Style.action("+", "Назначить · " + title)
 	add.disabled = capacity > 0 and people.size() >= capacity
-	vacancy.visible = not add.disabled
+	if add.disabled: add.tooltip_text = "Нет свободных мест"
 	add.pressed.connect(staffing_requested.emit.bind(role))
 	vacancy.add_child(add)
 	staffing_buttons[role] = add

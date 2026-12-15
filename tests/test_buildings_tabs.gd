@@ -199,11 +199,12 @@ func run() -> void:
 
 	await pick(window, Buildings.Tab.ALL)
 	player.clear_work_assignment(sawyer.id)
+	player.assign_workplace(porter.id, mill.id, Role.PORTER)
 	selection.select(sawyer)
 	await F.row_click(self, window, str(mill.id))
 	await settle()
 	var menu = world.assignment_dialog
-	check(menu.visible and menu.title_label.text == mill.display_name and menu.buttons[Role.PORTER].disabled and "профессию" in menu.buttons[Role.PORTER].tooltip_text and not menu.buttons[Role.SAWYER].disabled, "Cursor menu explains disabled actions and keeps the existing profession")
+	check(menu.visible and menu.title_label.text == mill.display_name and menu.buttons[Role.PORTER].disabled and "заняты" in menu.buttons[Role.PORTER].tooltip_text and not menu.buttons[Role.SAWYER].disabled, "Cursor menu explains disabled actions and keeps the existing profession")
 	check(Rect2(Vector2.ZERO, ui.size).encloses(menu.get_global_rect()) and menu.get_global_rect().encloses(menu.focus_button.get_global_rect()), "Compact menu is contained by the viewport")
 	await shot("07-assignment-menu")
 	F.click(self, menu.focus_button)

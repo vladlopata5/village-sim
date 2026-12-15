@@ -215,10 +215,7 @@ func _error(key: Variant) -> String:
 	if key is StringName and key==&"clear_home":
 		var matches: bool=not household_id.is_empty() and resident.household_id==household_id
 		return "Житель не живёт в выбранном хозяйстве" if not matches else ""
-	if key not in control.get_workplace_roles(building_id): return "Роль недоступна"
-	var error: String=control.workplace_assignment_error(resident_id,building_id,key,true)
-	if error.is_empty() and resident.work_location_id==building_id and resident.profession==key: return "Житель уже работает здесь в этой роли"
-	return error
+	return control.workplace_assignment_error(resident_id,building_id,key)
 func _refresh() -> void:
 	if not is_visible_in_tree(): return
 	if not _valid_context(): close(); return
@@ -246,7 +243,7 @@ func execute(key: Variant) -> bool:
 	var accepted := false
 	if key is StringName and key==&"home": accepted=control.assign_household(resident_id,household_id)
 	elif key is StringName and key==&"clear_home": accepted=control.clear_household(resident_id)
-	else: accepted=control.assign_workplace(resident_id,building_id,key,true)
+	else: accepted=control.assign_workplace(resident_id,building_id,key)
 	if accepted:
 		close()
 		return true

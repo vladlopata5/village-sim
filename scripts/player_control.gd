@@ -6,6 +6,7 @@ const BuildingType = preload("res://scripts/building_type.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
 const Categories = preload("res://scripts/resource_category.gd")
 const BuildingArea = preload("res://scripts/building_work_area.gd")
+const ALREADY_ASSIGNED := "Уже назначен"
 var logger: EventLog
 signal building_unregistered(building_id: StringName)
 signal building_name_changed(building_id: StringName)
@@ -169,9 +170,11 @@ func move_to(resident_id: String, destination: Vector2) -> bool:
 	var controller: Node = _commands.get(resident_id)
 	return is_instance_valid(controller) and controller.move_to(destination)
 
-func assign_workplace(resident_id: String, location_id: StringName, profession: int = -1, keep_profession: bool = false) -> bool:
+func assign_workplace(resident_id: String, location_id: StringName, profession: int = -1) -> bool:
 	var role := _default_profession(get_building(location_id)) if profession == -1 else profession
-	if not can_assign_workplace(resident_id,location_id,role,keep_profession): return false
+	var error := workplace_assignment_error(resident_id,location_id,role)
+	if error == ALREADY_ASSIGNED: return true # Preserve idempotent domain calls; the UI disables the action.
+	if not error.is_empty(): return false
 	return _assign(resident_id,role,location_id)
 
 func register_intents(resident_id: String, controller: Node) -> void:
@@ -187,8 +190,10 @@ func assign_profession(resident_id: String, profession: Profession.Type) -> bool
 	if profession in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER,Profession.Type.FARMER] and resident.profession == profession and not resident.work_area_id.is_empty(): return true
 	# Preserve only the explicit current workplace if its new role remains valid.
 	var current: StringName = resident.work_location_id
-	if not current.is_empty() and can_assign_workplace(resident_id,current,profession):
-		return _assign(resident_id,profession,current)
+	if not current.is_empty():
+		var error := workplace_assignment_error(resident_id,current,profession)
+		if error.is_empty() or error == ALREADY_ASSIGNED:
+			return _assign(resident_id,profession,current)
 	return _assign(resident_id,profession,&"")
 
 func _assign(resident_id: String, profession: Profession.Type, location_id: StringName) -> bool:
@@ -225,6 +230,8 @@ func get_workplace_roles(building_id: StringName) -> Array[int]:
 	if building.definition.porter_capacity > 0: roles.append(Profession.Type.PORTER)
 	return roles # Applicability is known even while construction blocks admission.
 func profession_eligibility_error(resident_id: String, profession: int) -> String:
+	if _unregistering_residents.has(resident_id): return "Житель удаляется"
+	if _visitors.has(resident_id): return "Сначала пригласите посетителя в поселение"
 	if not _residents.has(resident_id): return "Житель не найден"
 	if profession not in Profession.Type.values(): return "Профессия недоступна"
 	return "" # No age/skill/building/vacancy requirement exists for eligibility.
@@ -336,27 +343,27 @@ func get_free_staff_places(location_id: StringName, profession: int) -> int:
 		if building != null and profession != Profession.Type.NONE and building.definition.worker_profession == profession: return -1 # Existing unlimited production capacity.
 	return maxi(0,capacity-workers.size())
 
-func workplace_assignment_error(resident_id: String, location_id: StringName, profession: int = -1, keep_profession: bool = false) -> String:
-	var resident = _residents.get(resident_id)
-	var building = get_building(location_id)
-	if resident == null: return "Житель не найден"
-	if building == null: return "Здание недоступно"
+func workplace_assignment_error(resident_id: String, location_id: StringName, profession: int = -1) -> String:
+	var building := get_building(location_id)
+	if building == null or _unregistering_buildings.has(location_id): return "Здание недоступно"
 	if not building.is_built(): return "Здание ещё строится"
 	var role := _default_profession(building) if profession == -1 else profession
-	if keep_profession and resident.profession != role: return "Сначала назначьте профессию: " + Profession.display_name(role)
+	var eligibility := profession_eligibility_error(resident_id,role)
+	if not eligibility.is_empty(): return eligibility
+	var resident = _residents[resident_id]
 	if role == Profession.Type.PORTER:
 		if building.definition.porter_capacity <= 0: return "Здание не поддерживает назначение носильщиков"
 	elif role == Profession.Type.NONE or role != building.definition.worker_profession:
 		return "Здание не поддерживает эту профессию"
-	if resident.work_location_id == location_id and resident.profession == role: return ""
+	if resident.work_location_id == location_id and resident.profession == role: return ALREADY_ASSIGNED
 	var capacity := get_staff_capacity(location_id,role)
 	var workers := get_porters(location_id) if role == Profession.Type.PORTER else get_production_workers(location_id)
 	if (role == Profession.Type.PORTER or capacity > 0) and workers.size() >= capacity:
 		return ("Места носильщиков заняты: %d/%d" if role == Profession.Type.PORTER else "Рабочие места заняты: %d/%d") % [workers.size(),capacity]
 	return ""
 
-func can_assign_workplace(resident_id: String, location_id: StringName, profession: int = -1, keep_profession: bool = false) -> bool:
-	return workplace_assignment_error(resident_id,location_id,profession,keep_profession).is_empty()
+func can_assign_workplace(resident_id: String, location_id: StringName, profession: int = -1) -> bool:
+	return workplace_assignment_error(resident_id,location_id,profession).is_empty()
 
 func normalize_porter_assignments() -> Array[String]:
 	# Admission of pre-existing data only. New assignment attempts never evict anyone.

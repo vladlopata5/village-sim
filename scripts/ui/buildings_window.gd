@@ -256,6 +256,9 @@ func setup(player: RefCounted, selected: Node, visits: Callable = Callable(), na
 	control.building_registered.connect(_registered)
 	control.building_unregistered.connect(_removed)
 	control.building_name_changed.connect(_display_changed)
+	control.work_assignment_changed.connect(_display_changed)
+	control.residents_changed.connect(_queue_refresh)
+	control.home_changed.connect(_home_changed)
 	selection.selection_changed.connect(_selection_changed)
 	for building in control.get_buildings(): observe(building)
 
@@ -285,6 +288,7 @@ func observe(building: RefCounted) -> void:
 	_queue_refresh()
 
 func _display_changed(_id: StringName) -> void: _queue_refresh()
+func _home_changed(_id: String, _previous: StringName, _current: StringName) -> void: _queue_refresh()
 
 func _removed(id: StringName) -> void:
 	_untrack(id)

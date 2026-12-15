@@ -81,10 +81,9 @@ func _for_resident(resident_id: String, target_id: StringName) -> Array:
 					options.append(Option.new(&"assign_home", "Назначить дом", Option.Kind.MANAGEMENT_ACTION, target_id, not full, "Дом заполнен" if full else ""))
 			&"employment", &"porter_employment":
 				var role: int = Profession.Type.PORTER if capability == &"porter_employment" else target.profession
-				var already: bool = data.profession == role and data.work_location_id == target_id
 				var error: String = control.workplace_assignment_error(resident_id,target_id,role)
 				var label := "Назначить носильщиком здесь" if role == Profession.Type.PORTER else "Работать: " + Profession.display_name(role)
-				options.append(Option.new(capability,label,Option.Kind.MANAGEMENT_ACTION,target_id,not already and error.is_empty(),"Уже работает здесь" if already else error))
+				options.append(Option.new(capability,label,Option.Kind.MANAGEMENT_ACTION,target_id,error.is_empty(),error))
 			&"ground_resource":
 				for action in [[&"pick_up", "Поднять"], [&"haul", "Отнести на склад"]]:
 					options.append(Option.new(action[0], action[1], Option.Kind.RESIDENT_ASSIGNMENT, target_id, false, "Поручения будут добавлены следующим этапом"))

@@ -25,7 +25,7 @@ func professions() -> void:
 	for role in [P.COOK,P.SAWYER,P.GATHERER,P.PORTER,P.LUMBERJACK,P.MINER,P.BUILDER,P.NONE]:
 		check(pc.assign_profession(a.id,role) and a.profession==role and a.work_location_id.is_empty(),"Profession without an automatic building: "+str(role))
 	pc.assign_profession(a.id,P.COOK)
-	check(pc.assign_workplace(a.id,cook.id,P.COOK,true),"Explicit current-profession assignment")
+	check(pc.assign_workplace(a.id,cook.id,P.COOK),"Explicit current-profession assignment")
 	var revision: int=a.work_assignment_revision
 	pc.assign_profession(a.id,P.COOK)
 	check(a.work_location_id==cook.id and a.work_assignment_revision==revision,"Compatible same role is unchanged")
@@ -33,8 +33,8 @@ func professions() -> void:
 	check(a.work_location_id==cook.id and pc.get_porters(cook.id)==[a] and pc.get_production_workers(cook.id).is_empty(),"Compatible role retains the exact current building")
 	pc.assign_profession(a.id,P.SAWYER)
 	check(a.work_location_id.is_empty() and pc.get_porters(cook.id).is_empty(),"Incompatible role releases membership without finding the available sawmill")
-	check(not pc.assign_workplace(a.id,cook.id,P.COOK,true) and a.profession==P.SAWYER,"UI admission cannot change profession")
-	check(pc.assign_workplace(a.id,saw.id,P.SAWYER,true),"Sawyer explicitly takes sawmill")
+	check(pc.assign_workplace(a.id,cook.id,P.COOK) and a.profession==P.COOK,"A compatible vacancy can change the resident profession")
+	check(pc.assign_workplace(a.id,saw.id,P.SAWYER),"New appointment changes profession and frees the previous building")
 	check(pc.assign_workplace(a.id,gather.id,P.GATHERER) and a.profession==P.GATHERER,"Explicit scenario bootstrap remains supported")
 	w.free()
 func contexts() -> void:
@@ -49,7 +49,7 @@ func contexts() -> void:
 	w.buildings_window.activate_row(kitchen.id)
 	var dialog=w.assignment_dialog
 	check(dialog.visible and selection.selected_resident==a and a.work_location_id.is_empty(),"Resident + Buildings captures two distinct objects without assignment")
-	check(not dialog.buttons[P.COOK].disabled and dialog.buttons[P.PORTER].disabled,"Only the matching role can be confirmed")
+	check(not dialog.buttons[P.COOK].disabled and not dialog.buttons[P.PORTER].disabled,"Both available roles can be chosen without a preliminary profession change")
 	var stale_action: Callable=dialog.buttons[P.COOK].pressed.get_connections()[0].callable
 	dialog.close();w.buildings_window.activate_row(other.id)
 	check(not stale_action.call() and a.work_location_id.is_empty(),"Old button callback cannot confirm a newly opened target")
@@ -66,8 +66,8 @@ func contexts() -> void:
 	check(not dialog.buttons[P.COOK].disabled and dialog.execute(P.COOK) and b.work_location_id==kitchen.id,"Forward direction assigns with the same API")
 	pc.assign_profession(a.id,P.MINER);selection.select(a);w.game_ui.open_window(&"buildings");await settle()
 	w.buildings_window.activate_row(other.id)
-	check(dialog.buttons[P.COOK].disabled and not dialog.execute(P.COOK) and a.profession==P.MINER,"Incompatible profession is never silently changed")
-	dialog.close();pc.assign_profession(a.id,P.COOK)
+	check(not dialog.buttons[P.COOK].disabled and dialog.execute(P.COOK) and a.profession==P.COOK and a.work_location_id==other.id,"A different eligible profession is assigned in one action")
+	pc.clear_work_assignment(a.id)
 	w.buildings_window.activate_row(other.id);selection.select(b)
 	check(not dialog.visible and not dialog.execute(P.COOK) and a.work_location_id.is_empty(),"Changing resident invalidates captured action")
 	selection.select(a);w.buildings_window.activate_row(other.id);w.game_ui.close_window()
