@@ -825,15 +825,15 @@ func _apply_stock_target() -> void:
 	if not _stock_dirty or _building == null or _control == null or _building.id != _stock_id:return
 	_stock_dirty = false
 	var value: Variant = Style.nonnegative_integer(farm_stock_editor.text)
-	var error := ""
+	var message := ""
 	if value != null:
 		var result: Dictionary = _control.set_production_stock_target(_stock_id, ResourceType.Type.WHEAT, value)
-		error = result.error
+		message = "Сохранено" if result.ok else result.error
 	elif not farm_stock_editor.text.strip_edges().is_empty():
-		error = "Введите целое число от 0 до 50."
+		message = "Введите целое число от 0 до %d." % _building.resources.get_capacity(ResourceType.Type.WHEAT)
 	farm_stock_editor.text = str(_building.get_stock_target(ResourceType.Type.WHEAT))
-	farm_stock_feedback.text = error
-	farm_stock_feedback.visible = not error.is_empty()
+	farm_stock_feedback.text = message
+	farm_stock_feedback.visible = not message.is_empty()
 
 var upgrade_section: VBoxContainer
 var upgrade_button: Button
