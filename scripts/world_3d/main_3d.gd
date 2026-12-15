@@ -45,6 +45,7 @@ var _road_events: Array[Dictionary] = []
 var _road_dragging := false
 var _spring_grass_color: Color
 var building_ghost: Node3D
+var placement_work_area: Node3D
 var work_areas = preload("res://scripts/work_areas.gd").new()
 var work_area_overview = preload("res://scripts/world_3d/work_area_overview_3d.gd").new()
 var work_highlight = preload("res://scripts/world_3d/resident_work_highlight_3d.gd").new()
@@ -421,7 +422,7 @@ func _create_building_presentation(building: BuildingInstance) -> Node:
 	building.construction_changed.connect(_building_work_changed.bind(building))
 	building_uses.register(building,view)
 	entrance_zones.register(building)
-	view.set_work_area_debug(navigation_debug.visible)
+	_set_building_area_debug(view,navigation_debug.visible,building)
 	var cells: Array = build_grid.footprint_cells(view.position, building.definition.footprint_cells, building.quarter_turns)
 	var registered: bool = build_grid.occupy(building.id, cells)
 	assert(registered, "Building registration must own a free footprint")
@@ -456,7 +457,11 @@ func _setup_construction() -> void:
 	building_ghost.name = "BuildingGhost3D"
 	$World.add_child(building_ghost)
 	building_ghost.setup(placement,game_ui,$World/Camera3D)
-	placement.changed.connect(building_ghost.refresh)
+	placement_work_area = preload("res://scripts/world_3d/placement_work_area_3d.gd").new()
+	placement_work_area.name = "PlacementWorkArea"
+	$World.add_child(placement_work_area)
+	placement_work_area.setup(trees,rocks,mycelium)
+	placement.changed.connect(_refresh_building_placement)
 	placement.changed.connect(_placement_ui_changed)
 func _setup_roads() -> void:
 	roads.allowed = _trampling_cell_allowed
@@ -580,7 +585,7 @@ func _confirm_building_placement(serial := false) -> BuildingInstance:
 			placement.select(definition)
 			placement.set_orientation(turns)
 			placement.update_world_position(point)
-		building_ghost.refresh()
+		_refresh_building_placement()
 	if not placement.is_active(): game_ui.info_panel.clear_type_preview()
 	_sync_catalogue()
 	if building!=null:
@@ -609,7 +614,7 @@ func _process(_delta: float) -> void:
 	var hit := ground_pick(_pointer_position)
 	placement.has_ground_position = not hit.is_empty()
 	if hit.has("position"): placement.update_world_position(hit.position)
-	building_ghost.refresh()
+	_refresh_building_placement()
 func ground_pick(screen_position: Vector2) -> Dictionary:
 	var camera: Camera3D = $World/Camera3D
 	var origin := camera.project_ray_origin(screen_position)
@@ -970,7 +975,7 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 			placement.has_ground_position = hit.has("position")
 			if hit.has("position"): placement.update_world_position(hit.position)
 			_confirm_building_placement(serial)
-		building_ghost.refresh()
+		_refresh_building_placement()
 		return
 	var collider: Object = hit.get("collider")
 	if button == MOUSE_BUTTON_LEFT:
@@ -1081,6 +1086,10 @@ func _setup_forest() -> void:
 			var tree = preload("res://scripts/tree_data.gd").new(StringName("tree_%02d" % (row*4+column+1)),Coordinates.to_sim(point))
 			_register_tree(tree)
 	for runtime in resident_runtimes: _bind_lumberjack(runtime)
+func _refresh_building_placement() -> void:
+	building_ghost.refresh()
+	placement_work_area.refresh(placement)
+
 func _tree_world_position(tree: RefCounted) -> Vector3: return Coordinates.to_world(tree.position)
 func tree_footprint(tree: RefCounted) -> Rect2:
 	var point := Coordinates.world_plane(_tree_world_position(tree))
@@ -1092,6 +1101,7 @@ func _deplete_tree(tree: RefCounted) -> Dictionary:
 	var view: Node = tree_views[tree.id]
 	view.queue_free()
 	tree_views.erase(tree.id)
+	placement_work_area.trees_changed()
 	return place_ground_resources(tree.yield_resource_type,tree.yield_amount,tree.position)
 func _work_available(runtime: ResidentRuntime) -> bool:
 	if runtime.data.profession in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER]:
@@ -1114,6 +1124,7 @@ func _show_ground_resource(drop) -> void:
 
 func _register_tree(tree: RefCounted) -> void:
 	trees.append(tree)
+	if placement_work_area != null: placement_work_area.trees_changed()
 	var view = preload("res://scripts/world_3d/tree_view_3d.gd").new()
 	$World.add_child(view)
 	view.setup(tree)
@@ -1136,11 +1147,22 @@ func _grow_trees(now: int) -> void:
 	_last_growth_minute = now
 	for tree in trees:
 		if tree.grow(minutes):
+			placement_work_area.trees_changed()
 			_refresh_tree_blocker(tree)
 			game_logger.info(GameLogger.PRODUCTION,"Саженец вырос — %s" % tree.id)
 
 func _set_work_area_debug(enabled: bool) -> void:
-	for view in $World/BuildingViews.get_children(): view.set_work_area_debug(enabled)
+	for view in $World/BuildingViews.get_children():
+		var building = player_control.get_building(StringName(view.name))
+		if building != null: _set_building_area_debug(view,enabled,building)
+
+func _set_building_area_debug(view: Node3D, enabled: bool, building: BuildingInstance) -> void:
+	var region: RefCounted
+	if enabled:
+		var area_size := preload("res://scripts/building_work_area.gd").square_size(building.type)
+		if area_size != Vector2i.ZERO:
+			region = preload("res://scripts/building_work_area.gd").square_region(build_grid,view.position,area_size)
+	view.set_work_area_debug(enabled,region)
 
 func _resource_route_available(start: Vector2, target: Vector2) -> bool:
 	var from_world := Coordinates.to_world(start)
@@ -1556,6 +1578,7 @@ func _rock_world_position(rock: RefCounted) -> Vector3:
 	return Coordinates.to_world(rock.position)
 func _register_rock(rock: RefCounted) -> void:
 	rocks.append(rock)
+	if placement_work_area != null: placement_work_area.rocks_changed()
 	var view = preload("res://scripts/world_3d/rock_view_3d.gd").new()
 	$World.add_child(view)
 	view.setup(rock)
@@ -1573,6 +1596,7 @@ func _complete_rock_cycle(rock: RefCounted, receipt: int, worker_position: Vecto
 	var result:=place_ground_resources(rock.resource_type,1,worker_position)
 	if rock.stock > 0: return result
 	rocks.erase(rock)
+	placement_work_area.rocks_changed()
 	var view: Node = rock_views.get(rock.id)
 	rock_views.erase(rock.id)
 	if is_instance_valid(view):

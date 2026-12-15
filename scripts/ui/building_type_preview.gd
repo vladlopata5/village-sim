@@ -3,6 +3,7 @@ extends VBoxContainer
 const Style = preload("res://scripts/ui/building_card_style.gd")
 const Readout = preload("res://scripts/ui/building_readout.gd")
 const Profession = preload("res://scripts/resident_profession.gd")
+const BuildingArea = preload("res://scripts/building_work_area.gd")
 const Grid = preload("res://scripts/build_grid.gd")
 const Balance = preload("res://scripts/balance_config.gd")
 
@@ -60,7 +61,10 @@ func show_definition(definition: RefCounted, description: String = "") -> void:
 		_add_fact(_details,"Посетительские места",str(definition.visitor_capacity))
 	if definition.animal_capacity > 0:
 		_add_fact(_details,"Места для животных",str(definition.animal_capacity))
-	if definition.work_radius > 0.0:
+	var area_size := BuildingArea.square_size(definition.type)
+	if area_size != Vector2i.ZERO:
+		_details.add_child(Style.label("Рабочая область: " + format_dimensions(Vector2(area_size) * Grid.CELL_SIZE)))
+	elif definition.work_radius > 0.0:
 		_details.add_child(Style.label("Рабочая область: радиус %s м" % format_metres(definition.work_radius)))
 
 func apply_presentation(expanded: bool) -> void:

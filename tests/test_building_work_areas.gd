@@ -58,7 +58,7 @@ func run() -> void:
 	var other_miner = world.resident_runtimes[3]
 	var worker = actor.get_node("Lumberjack")
 	var mining = miner.get_node("Miner")
-	check(pc.get_building_work_area(hut.id).center==hut.position and pc.get_building_work_area(hut.id).radius==C.length_to_sim(hut.definition.work_radius),"DEFAULT preserves definition radius and building center")
+	check(pc.get_building_work_area(hut.id).center==hut.position and pc.get_building_work_area(hut.id).region.bounds.size==Vector2i(60,60),"DEFAULT uses the 60-cell square centered on the building")
 	check(pc.get_building_work_area(&"absent")==null and not pc.assign_building_work_area(&"absent",area.id) and not pc.assign_building_work_area(world.warehouse_data.id,area.id),"Unknown and unsupported buildings reject CUSTOM")
 	check(not pc.assign_building_work_area(hut.id,&"") and not pc.assign_building_work_area(hut.id,&"absent"),"Unknown/empty custom IDs are rejected")
 	var pending = Building.new(&"pending",hut.definition,Vector2.ZERO,Building.State.UNDER_CONSTRUCTION)
@@ -124,7 +124,7 @@ func run() -> void:
 	check(accepted_tree.state==TreeData.State.DEPLETED and rock.stock==stock-1 and worker.kind.is_empty() and mining.rock==null,"Accepted real CHOP/MINE finish after edit and deletion")
 	check(Stacks.total(world.ground_resources,R.LOG)==logs+3 and accepted_tree.reservation_owner_id.is_empty() and rock.reservation_owner_id.is_empty(),"Accepted extraction yields once and releases source claims")
 	show_worker(world,actor)
-	check(world.work_highlight.circle.position.is_equal_approx(C.to_world(hut.position)+Vector3(0,0.02,0)),"Deletion restores the DEFAULT resident highlight")
+	check(world.work_highlight.cells._region == pc.get_building_work_area(hut.id).region,"Deletion restores the DEFAULT resident highlight")
 	check(pc.assign_building_work_area(hut.id,other_area.id) and pc.reset_building_work_area(hut.id) and actor.data.work_location_id==hut.id and hut.resources.get_amount(R.LOG)==1,"Explicit reset preserves membership and inventory")
 	pc.assign_building_work_area(hut.id,other_area.id)
 	pc.assign_building_work_area(second.id,other_area.id)

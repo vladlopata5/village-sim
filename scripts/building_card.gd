@@ -382,7 +382,14 @@ func _refresh_work_area() -> void:
 	if not work_area_section.visible: return
 	var area: RefCounted = _control.work_areas.get_area(_building.work_area_override_id) if _control.work_areas != null else null
 	reset_area_button.visible = area != null
-	work_area_label.text = "Рабочая область: Пользовательская\n%s · %s м²\nID: %s" % [area.display_name, AreaDetails.format_area(area.region.cells.size()), area.id] if area != null else "Рабочая область: Стандартная\nРадиус: %.1f мировых единиц" % _building.definition.work_radius
+	var standard: RefCounted = _control.get_building_work_area(_building.id)
+	var dimensions := ""
+	if area == null and standard.region != null:
+		var size: Vector2 = Vector2(standard.region.bounds.size) * preload("res://scripts/build_grid.gd").CELL_SIZE
+		dimensions = preload("res://scripts/ui/building_type_preview.gd").format_dimensions(size)
+	elif area == null:
+		dimensions = "Радиус: %s м" % String.num(_building.definition.work_radius, 2)
+	work_area_label.text = "Рабочая область: Пользовательская\n%s · %s м²\nID: %s" % [area.display_name, AreaDetails.format_area(area.region.cells.size()), area.id] if area != null else "Рабочая область: Стандартная\n" + dimensions
 func _disconnect_work_area() -> void:
 	if _control == null: return
 	if _control.building_work_area_changed.is_connected(_building_area_changed): _control.building_work_area_changed.disconnect(_building_area_changed)

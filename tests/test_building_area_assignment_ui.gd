@@ -61,7 +61,7 @@ func run() -> void:
 	world._view_registered_building(hut.id)
 	panel.select_tab(&"info")
 	await settle()
-	check(card.work_area_section.visible and "Стандартная" in card.work_area_label.text and "15.0" in card.work_area_label.text and not card.reset_area_button.visible,"Built hut exposes DEFAULT radius and assignment control")
+	check(card.work_area_section.visible and "Стандартная" in card.work_area_label.text and "30 × 30 м" in card.work_area_label.text and not card.reset_area_button.visible,"Built hut exposes DEFAULT square and assignment control")
 	var requests: int = world.decision_dispatcher.requests
 	var decisions: Array = world.resident_runtimes.map(func(runtime):return runtime.decision.decision_count)
 	var routes: Array = []
@@ -146,7 +146,7 @@ func run() -> void:
 	await capture("05-building-default")
 	selection.select(actor.data)
 	panel.set_expanded(true);panel.select_tab(&"work")
-	check(world.work_highlight.circle.position.is_equal_approx(C.to_world(hut.position)+Vector3(0,0.02,0)),"W2 returns to the standard building circle")
+	check(world.work_highlight.cells._region == pc.get_building_work_area(hut.id).region,"W2 returns to the standard building square")
 	# Cancellation via button, Esc and normal selection/quick-window changes.
 	world._view_registered_building(hut.id)
 	await press(card.assign_area_button)

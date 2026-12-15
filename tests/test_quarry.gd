@@ -58,7 +58,7 @@ func run() -> void:
 	var controller = miner.get_node("Miner")
 	var definition = Definition.for_type(BT.QUARRY)
 	check(definition.construction_requirements=={R.LOG:2,R.STONE:3,R.STRAW:4} and definition.construction_work_required==180 and definition.max_builders==2,"Quarry approved mixed recipe/work/builders")
-	check(definition.worker_capacity==1 and definition.work_radius==15 and definition.local_resource_capacity==12,"Quarry worker/radius/buffer")
+	check(definition.worker_capacity==1 and preload("res://scripts/building_work_area.gd").square_size(definition.type)==Vector2i(60,60) and definition.local_resource_capacity==12,"Quarry worker/area/buffer")
 	check(definition.footprint_cells==Vector2i(8,6) and definition.allows_internal_import(R.STONE) and not definition.allows_external_import(R.STONE) and definition.allows_external_export(R.STONE),"Footprint and separate policies")
 	var layout = preload("res://scripts/world_3d/building_layouts_3d.gd").create(definition)
 	check(preload("res://scripts/world_3d/building_layouts_3d.gd").validate(layout,definition),"Authored worker/courier/entrance/construction slots valid")

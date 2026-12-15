@@ -23,6 +23,7 @@ func _ready() -> void:
 	circle.material_override = material
 	add_child(circle)
 	add_child(cells)
+	cells.hide()
 	cells.set_outline_color(Color("#ffd56b"))
 
 func setup(panel: Control, control: RefCounted, areas: RefCounted, locations: RefCounted) -> void:
@@ -93,7 +94,7 @@ func refresh() -> void:
 			color = area.color
 	if not center.is_finite() or not is_finite(radius) or radius <= 0: radius = 0.0
 	var identity := [resident.get_instance_id(),resident.work_assignment_revision,presentation.get_instance_id() if presentation != null else 0,center,radius] + area_identity
-	_show(presentation,center,radius,identity + [color],region,color)
+	_show(presentation,center,radius,identity + [region,color],region,color)
 
 func _show(presentation: Node, center: Vector2, radius: float, identity: Array, region: RefCounted = null, color := Color("#74e6ff")) -> void:
 	if identity == _signature: return

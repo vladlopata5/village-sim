@@ -42,7 +42,7 @@ func run() -> void:
 	check(not actor.decision._has_work() and not worker.has_work(),"Lumberjack without workplace has no WORK")
 	var def = Definition.for_type(Types.LUMBERJACK_HUT)
 	check(def.footprint_cells==Vector2i(8,6) and def.worker_capacity==1,"Ordinary definition footprint and capacity")
-	check(def.work_radius==15 and def.target_tree_count==12 and def.local_resource_capacity==12,"Data-driven area/count/buffer")
+	check(preload("res://scripts/building_work_area.gd").square_size(def.type)==Vector2i(60,60) and def.target_tree_count==12 and def.local_resource_capacity==12,"Data-driven area/count/buffer")
 	scene.placement.select(def)
 	scene.placement.update_world_position(Vector3(-20,0,-8))
 	scene.placement.rotate()

@@ -50,7 +50,7 @@ func run() -> void:
 	check(hut.resources.get_capacity(R.MUSHROOM)==5 and hut.definition.worker_capacity==2,"Hut retains 5 units and 2 workers")
 	check(not world.player_control.can_assign_work_area(actor.data.id),"Gatherer never receives a personal FREE area")
 	world._view_registered_building(hut.id);world.game_ui.info_panel.select_tab(&"info")
-	check(world.building_card_view().work_area_section.visible and world.building_card_view().work_area_label.text.contains("15.0"),"Gatherer building card exposes the shared standard-area controls")
+	check(world.building_card_view().work_area_section.visible and world.building_card_view().work_area_label.text.contains("30 × 30 м"),"Gatherer building card exposes the shared standard-area controls")
 	world.resident_selection.select(actor.data);world.game_ui.info_panel.select_tab(&"work")
 	var card = world.resident_card_view()
 	card.workplace_menu.show_popup()

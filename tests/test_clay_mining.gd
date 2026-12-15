@@ -30,7 +30,7 @@ func mining_lifecycle() -> void:
 	var world=F.create(self)
 	var hut=F.building(world,T.CLAY_HUT,Vector3(-10,0,16))
 	var actor=world.resident_runtimes[0];var rival=world.resident_runtimes[1];var miner=actor.get_node("Miner")
-	check(hut.resources.get_capacity(R.CLAY)==12 and hut.definition.worker_capacity==1 and hut.definition.porter_capacity==1 and hut.definition.work_radius==15,"Hut repeats quarry slots/buffer/world radius")
+	check(hut.resources.get_capacity(R.CLAY)==12 and hut.definition.worker_capacity==1 and hut.definition.porter_capacity==1 and preload("res://scripts/building_work_area.gd").square_size(hut.definition.type)==Vector2i(60,60),"Hut repeats quarry slots/buffer/standard square")
 	check(world.player_control.assign_workplace(actor.data.id,hut.id) and actor.data.profession==P.CLAY_DIGGER and not world.player_control.assign_workplace(rival.data.id,hut.id,P.CLAY_DIGGER),"Default clay role and capacity")
 	var result: Dictionary=world.debug_spawn.spawn_clay_deposit(Vector3(-17,0,16));check(result.ok,"Debug creates normal finite source")
 	if not result.ok:world.free();return

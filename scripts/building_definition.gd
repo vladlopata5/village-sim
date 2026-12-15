@@ -274,7 +274,6 @@ static func for_type(category: BuildingType.Type, label: String = ""):
 	if category == BuildingType.Type.GATHERER_HUT:
 		result.resource_capacities = {ResourceType.Type.MUSHROOM:Balance.GATHERER_OUTPUT_CAPACITY}
 		result.internal_resources = [ResourceType.Type.MUSHROOM]
-		result.work_radius = Balance.LUMBERJACK_WORK_RADIUS
 	result.allows_eating = category in [BuildingType.Type.GAZEBO,BuildingType.Type.DINING_HALL,BuildingType.Type.BENCH]
 	result.allows_leisure = category in [BuildingType.Type.GAZEBO,BuildingType.Type.BENCH]
 	result.leisure_bonus = 1200.0 if category==BuildingType.Type.GAZEBO else 1000.0 if category==BuildingType.Type.BENCH else 0.0
@@ -304,18 +303,15 @@ static func for_type(category: BuildingType.Type, label: String = ""):
 		result.size = Vector2(200,150)
 	if category == BuildingType.Type.LUMBERJACK_HUT:
 		result.worker_capacity = Balance.LUMBERJACK_WORKER_CAPACITY
-		result.work_radius = Balance.LUMBERJACK_WORK_RADIUS
 		result.target_tree_count = Balance.LUMBERJACK_TARGET_TREE_COUNT
 		result.local_resource_capacity = Balance.LUMBERJACK_LOG_CAPACITY
 	if category == BuildingType.Type.QUARRY:
 		result.worker_capacity = Balance.QUARRY_WORKER_CAPACITY
-		result.work_radius = Balance.QUARRY_WORK_RADIUS
 		result.local_resource_capacity = Balance.QUARRY_STONE_CAPACITY
 		result.internal_resources = [ResourceType.Type.STONE]
 	if category == BuildingType.Type.CLAY_HUT:
 		result.worker_profession = Profession.Type.CLAY_DIGGER
 		result.worker_capacity = Balance.CLAY_HUT_WORKER_CAPACITY
-		result.work_radius = Balance.CLAY_HUT_WORK_RADIUS
 		result.local_resource_capacity = Balance.CLAY_HUT_CAPACITY
 		result.internal_resources = [ResourceType.Type.CLAY]
 	if category == BuildingType.Type.STONEMASON_WORKSHOP:

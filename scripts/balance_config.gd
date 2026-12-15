@@ -1,4 +1,11 @@
 extends RefCounted
+# Default extraction zones in build-grid cells.
+const EXTRACTION_WORK_AREA_SIZE := {
+	preload("res://scripts/building_type.gd").Type.LUMBERJACK_HUT: Vector2i(60,60),
+	preload("res://scripts/building_type.gd").Type.GATHERER_HUT: Vector2i(60,60),
+	preload("res://scripts/building_type.gd").Type.CLAY_HUT: Vector2i(60,60),
+	preload("res://scripts/building_type.gd").Type.QUARRY: Vector2i(60,60),
+}
 ## Natural vegetation; resource presence is independent from the GRASS surface.
 const GRASS_CHUNK_SIZE := 16
 const GRASS_DENSITY := 0.12
@@ -303,7 +310,6 @@ const STORAGE_STONE_CAPACITY := 100
 
 # Quarry prototype balance; extraction time/yield remain the rock model.
 const QUARRY_WORKER_CAPACITY := 1
-const QUARRY_WORK_RADIUS := 15.0
 const QUARRY_STONE_CAPACITY := 12
 
 # Ground stack core. Gameplay opts in separately in E1.2.
@@ -342,7 +348,6 @@ const WATER_COLLECTION_MINUTES := 10
 
 # CL1: finite clay mining follows the current quarry balance.
 const CLAY_HUT_WORKER_CAPACITY := QUARRY_WORKER_CAPACITY
-const CLAY_HUT_WORK_RADIUS := QUARRY_WORK_RADIUS
 const CLAY_HUT_CAPACITY := QUARRY_STONE_CAPACITY
 const STONEMASON_INPUT_CAPACITY := 10
 const STONEMASON_OUTPUT_CAPACITY := 10

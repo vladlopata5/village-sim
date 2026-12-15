@@ -34,7 +34,9 @@ func ensure_households() -> void:
 		if get_household(Household.id_for(id,index))==null: _households.append(Household.new(id,index))
 var definition: Definition
 var position: Vector2
-var work_area_override_id: StringName = &"" # Per-instance reference; empty uses definition radius.
+var work_area_override_id: StringName = &"" # Per-instance reference; empty uses standard geometry.
+var _standard_area: RefCounted
+var _standard_area_key: Array = []
 # Orientation is fixed on placement; only quarter turns are supported.
 var quarter_turns: int = 0:
 	set(value): quarter_turns = posmod(value, 4)

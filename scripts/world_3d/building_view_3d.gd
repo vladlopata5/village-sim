@@ -10,7 +10,7 @@ var _opaque_body: MeshInstance3D
 var _transparent_body: MeshInstance3D
 var _opaque_material := StandardMaterial3D.new()
 var _transparent_material := StandardMaterial3D.new()
-var work_area: MeshInstance3D
+var work_area: Node3D
 var layout: Node3D
 var _indexed_layout_id := 0
 var _marker_groups: Dictionary = {} # Script -> ordered node references, never occupancy.
@@ -220,10 +220,17 @@ static func make_work_area_mesh(radius: float) -> ImmediateMesh:
 
 func _create_work_area(radius: float) -> void:
 	work_area = MeshInstance3D.new()
-	work_area.mesh = make_work_area_mesh(radius)
+	(work_area as MeshInstance3D).mesh = make_work_area_mesh(radius)
 	work_area.visible = false
 	add_child(work_area)
-func set_work_area_debug(enabled: bool) -> void:
+func set_work_area_debug(enabled: bool, region: RefCounted = null) -> void:
+	if enabled and region != null:
+		if work_area == null:
+			work_area = preload("res://scripts/world_3d/cell_region_view_3d.gd").new()
+			work_area.top_level = true
+			add_child(work_area)
+			work_area.global_transform = Transform3D.IDENTITY
+		work_area.show_region(region)
 	if work_area != null: work_area.visible = enabled
 
 func set_inside_count(count: int) -> void:
