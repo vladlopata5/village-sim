@@ -14,13 +14,15 @@ func run() -> void:
 	root.size=Vector2i(1600,900)
 	var world=F.create(self)
 	F.unlock_for_scenario(world,T.POTTERY_WORKSHOP)
-	var entries: Array=CatalogData.categories()[0].entries
-	for type in [T.CLAY_HUT,T.POTTERY_WORKSHOP]:check(entries.any(func(entry):return entry.definition.type==type),"Both CL1 types present in existing production catalog")
+	var categories := {T.CLAY_HUT:&"extraction",T.POTTERY_WORKSHOP:&"production"}
+	for type in categories:
+		var entry: Dictionary = CatalogData.categories().filter(func(category): return category.id==categories[type]).front()
+		check(entry.entries.any(func(building): return building.definition.type==type),"Clay buildings appear in their assigned categories")
 	check(preload("res://scripts/resident_profession.gd").display_name(P.CLAY_DIGGER)=="Глинокоп" and preload("res://scripts/resident_profession.gd").display_name(P.POTTER)=="Гончар","New roles have explicit localized names")
 	world.construction_panel.set_collapsed(false)
 	var catalog=world.construction_panel.catalogue
-	catalog.select_category(&"production")
-	for type in [T.CLAY_HUT,T.POTTERY_WORKSHOP]:
+	for type in categories:
+		catalog.select_category(categories[type])
 		await process_frame;await process_frame
 		var tile: Button=catalog.tile_for_type(type)
 		catalog._scroll.ensure_control_visible(tile)

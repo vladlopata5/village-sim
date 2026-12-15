@@ -56,7 +56,10 @@ func run() -> void:
 	check(not placement.can_place() and placement.confirm()==null,"Domain placement cannot bypass lock")
 	var catalog=preload("res://scripts/ui/construction_catalog.gd").new()
 	root.add_child(catalog);catalog.bind_unlocks(u);catalog.select_category(&"production")
-	check(not catalog.tile_for_type(T.SAWMILL).visible and catalog.tile_for_type(T.FARM).visible,"Filtered category")
+	check(not catalog.tile_for_type(T.SAWMILL).visible and not catalog.tile_for_type(T.FARM).visible,"Production hides locked sawmill and keeps farm in agriculture")
+	catalog.select_category(&"agriculture")
+	check(catalog.tile_for_type(T.FARM).visible,"Unlocked farm appears in agriculture")
+	catalog.select_category(&"production")
 	u.observe("log","ui",a,10,362)
 	check(catalog.tile_for_type(T.SAWMILL).visible,"Gameplay notification refreshes UI without narrative")
 	placement.unlocks=u

@@ -45,7 +45,8 @@ func _run() -> void:
 	preload("res://tests/canonical_ui_fixture.gd").click(self,screen_point)
 	await physics_frame
 	await physics_frame
-	check(world.buildings.size()==count+1 and world.placement.is_active(),"One click one site; canonical repeats")
+	check(world.buildings.size()==count+1 and not world.placement.is_active(),"A plain world click places one site and exits")
+	world._select_building_definition(definition)
 	world._cancel_building_placement()
 	check(not world.placement.is_active() and not world.building_ghost.visible,"Cancel removes ghost")
 	world.free()

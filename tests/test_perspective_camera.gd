@@ -25,10 +25,19 @@ func capture(label: String) -> void:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(OUT+label+".png")==OK,"Capture "+label)
 	records.append(item)
-func click_world(point: Vector3) -> void:
+func click_world(point: Vector3, serial := false) -> void:
 	var screen:=camera.unproject_position(point)
 	check(not world.game_ui.pointer_blocked(screen),"Projected world point outside UI")
-	F.click_at(self,screen)
+	var motion := InputEventMouseMotion.new()
+	motion.position = screen
+	root.push_input(motion,true)
+	for down in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position = screen
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.shift_pressed = serial
+		root.push_input(event,true)
 	world._physics_process(0)
 func run() -> void:
 	baseline="--baseline" in OS.get_cmdline_user_args()
@@ -116,11 +125,11 @@ func run() -> void:
 		world.building_ghost.refresh()
 		await capture(label+"ghost")
 		var count: int=world.buildings.size()
-		click_world(point)
-		check(world.buildings.size()==count+1 and world.placement.is_active() and world.placement.quarter_turns==1,"One perspective click registers site and rearms rotated tool")
+		click_world(point,true)
+		check(world.buildings.size()==count+1 and world.placement.is_active() and world.placement.quarter_turns==1,"Shift-click in perspective registers site and rearms the rotated tool")
 		var site=world.buildings[-1]
 		click_world(Vector3(-10,0,-2))
-		check(world.buildings.size()==count+2 and world.buildings[-1].quarter_turns==1,"Separate second click creates exactly second site")
+		check(world.buildings.size()==count+2 and world.buildings[-1].quarter_turns==1 and not world.placement.is_active(),"The second click places one more rotated site and exits")
 		await capture(label+"two_sites")
 		world._cancel_active_world_tool()
 		world.construction_panel.set_collapsed(true)
