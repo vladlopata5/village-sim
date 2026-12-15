@@ -31,6 +31,22 @@ func pointer_blocked(point: Vector2) -> bool:
 	for control in _pointer_controls:
 		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(point): return true
 	return false
+func placement_hint_position(anchor: Vector2, extent: Vector2) -> Variant:
+	var frame := Rect2(Vector2(6,6),size - Vector2(12,12))
+	var offsets := [Vector2(24,-extent.y),Vector2(-extent.x-24,-extent.y),
+		Vector2(28,12),Vector2(-extent.x-28,12),Vector2(-extent.x*0.5,-extent.y-58),
+		Vector2(-extent.x*0.5,50),Vector2(-extent.x*0.5,-extent.y-118)]
+	for offset in offsets:
+		var point: Vector2 = (anchor + offset).clamp(frame.position,(frame.end - extent).max(frame.position))
+		var bounds := Rect2(point,extent)
+		var covered := false
+		for control in _pointer_controls:
+			if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().intersects(bounds):
+				covered = true
+				break
+		if not covered: return point
+	return null
+
 func mount_messages(feed: Control) -> void:
 	feed.reparent($MessagesAnchor)
 	feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)

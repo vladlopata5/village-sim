@@ -73,6 +73,19 @@ static func resource_row(resource: int, copy: String, compact: bool = false) -> 
 	row.get_child(0).tooltip_text = caption.tooltip_text
 	return row
 
+static func construction_cost(parent: Container, materials: Dictionary, icon_size: int = 13) -> void:
+	for resource in materials:
+		var group := HBoxContainer.new()
+		group.add_theme_constant_override("separation", 2)
+		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(group)
+		var icon := image(resource_texture(resource), icon_size)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		group.add_child(icon)
+		var amount := label(str(materials[resource]), 12)
+		amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		group.add_child(amount)
+
 static func bar() -> ProgressBar:
 	var meter := ProgressBar.new()
 	meter.custom_minimum_size.y = 7

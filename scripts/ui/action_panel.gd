@@ -11,7 +11,7 @@ var collapsed := true
 var active_tab: StringName = &""
 var collapse_button: Button
 var catalogue: VBoxContainer
-const CATALOG_SIZE = Vector2(720,156)
+const CATALOG_SIZE = Vector2(736,156)
 const STRIP_HEIGHT = 64.0
 const CATALOG_GAP = 8.0
 var strip: PanelContainer

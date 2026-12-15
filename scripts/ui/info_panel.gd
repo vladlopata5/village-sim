@@ -2,6 +2,7 @@ extends PanelContainer
 ## Owns only presentation state. Selection and simulation objects remain external.
 signal preview_close_requested
 signal presentation_changed # Read-only map overlays; never an action request.
+const BuildingReadout = preload("res://scripts/ui/building_readout.gd")
 const TITLES = {&"bio":"Био",&"work":"Работа",&"inventory":"Инвентарь",&"info":"Инфо",&"edit":"Редактирование",&"production":"Производство",&"storage":"Склад"}
 var tab_rebuild_count := 0
 var selection: Node
@@ -118,13 +119,15 @@ func _apply() -> void:
 	building_details.visible = building
 	area_details.visible = area
 	$Column/Body/PreviewScroll.visible = is_preview
+	$Column/Header/PreviewTitle.visible = is_preview
+	$Column/PreviewControls.visible = is_preview
 	day_summary.visible = not resident and not building and not area and not is_preview
 	$Column/Header.visible = not day_summary.visible and not building
 	$Column/Tabs.visible = not resident and not building and expanded and not _tabs.is_empty()
 	$Column/Header/Expand.visible = not _new_area_draft()
 	$Column/Header/Expand.text = "▼" if expanded else "▲"
 	$Column/Header.move_child($Column/Header/Expand, $Column/Header/Close.get_index() - 1 if area else 1)
-	$Column/Header/Spacer.visible = not area
+	$Column/Header/Spacer.visible = not area and not is_preview
 	building_details.get_node("%Expand").text = $Column/Header/Expand.text
 	for button in _tabs_container().get_children(): button.set_pressed_no_signal(button.get_meta("tab_id")==active_tab)
 	resident_details.apply_presentation(expanded,active_tab)
@@ -156,6 +159,8 @@ func show_type_preview(definition: RefCounted, description: String = "", expansi
 	if selection == null or selection.selected_entity != null or definition == null: return false
 	_preview_definition = definition
 	preview.show_definition(definition,description)
+	$Column/Header/PreviewTitle/Icon.texture = BuildingReadout.building_icon(definition.type)
+	$Column/Header/PreviewTitle/Name.text = definition.display_name
 	if expansion != null: expanded = bool(expansion)
 	preview.apply_presentation(expanded)
 	_apply()

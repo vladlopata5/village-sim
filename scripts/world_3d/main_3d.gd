@@ -455,7 +455,7 @@ func _setup_construction() -> void:
 	building_ghost = preload("res://scripts/world_3d/building_ghost_3d.gd").new()
 	building_ghost.name = "BuildingGhost3D"
 	$World.add_child(building_ghost)
-	building_ghost.setup(placement)
+	building_ghost.setup(placement,game_ui,$World/Camera3D)
 	placement.changed.connect(building_ghost.refresh)
 	placement.changed.connect(_placement_ui_changed)
 func _setup_roads() -> void:
@@ -565,7 +565,7 @@ func _select_building_definition(definition: BuildingDefinition) -> void:
 	resident_selection.clear()
 	placement.select(definition)
 	game_ui.info_panel.show_type_preview(definition,construction_panel.catalogue.description(definition),expansion)
-func _confirm_building_placement() -> BuildingInstance:
+func _confirm_building_placement(serial := false) -> BuildingInstance:
 	var definition: BuildingDefinition=placement.selected_definition
 	var turns: int=placement.quarter_turns
 	var point: Vector3=placement.world_position
@@ -576,9 +576,10 @@ func _confirm_building_placement() -> BuildingInstance:
 	if building!=null and generation==_tool_generation and not placement.is_active():
 		_tool_generation+=1
 		_clear_world_input()
-		placement.select(definition)
-		placement.set_orientation(turns)
-		placement.update_world_position(point)
+		if serial:
+			placement.select(definition)
+			placement.set_orientation(turns)
+			placement.update_world_position(point)
 		building_ghost.refresh()
 	if not placement.is_active(): game_ui.info_panel.clear_type_preview()
 	_sync_catalogue()
@@ -938,7 +939,7 @@ func _physics_process(_delta: float) -> void:
 	for event in pending:
 		if event.get_meta("tool_generation",-1)!=_tool_generation: continue
 		if not game_ui.input_context.pointer_blocked(event.position):
-			handle_world_click(event.button_index, ground_pick(event.position) if placement.is_active() or (developer_panel!=null and developer_panel.active()) else pick(event.position), event.position)
+			handle_world_click(event.button_index, ground_pick(event.position) if placement.is_active() or (developer_panel!=null and developer_panel.active()) else pick(event.position), event.position, event.shift_pressed)
 func _queue_world_click(event: InputEventMouseButton) -> void:
 	var queued: InputEventMouseButton=event.duplicate()
 	queued.set_meta("tool_generation",_tool_generation)
@@ -953,7 +954,7 @@ func pick(screen_position: Vector2) -> Dictionary:
 		var hit: Dictionary = $World.get_world_3d().direct_space_state.intersect_ray(query)
 		if not hit.is_empty(): return hit
 	return {}
-func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.ZERO) -> void:
+func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.ZERO, serial := false) -> void:
 	if developer_panel!=null and developer_panel.active():
 		if button==MOUSE_BUTTON_RIGHT: developer_panel.cancel_placement()
 		elif button==MOUSE_BUTTON_LEFT:
@@ -968,7 +969,7 @@ func handle_world_click(button: int, hit: Dictionary, screen: Vector2 = Vector2.
 		elif button == MOUSE_BUTTON_LEFT:
 			placement.has_ground_position = hit.has("position")
 			if hit.has("position"): placement.update_world_position(hit.position)
-			_confirm_building_placement()
+			_confirm_building_placement(serial)
 		building_ghost.refresh()
 		return
 	var collider: Object = hit.get("collider")

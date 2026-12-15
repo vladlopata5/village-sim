@@ -34,7 +34,7 @@ func footprint_cells(point: Vector3, size: Vector2i, quarter_turns: int = 0) -> 
 func occupant(cell: Vector2i) -> StringName: return _owners.get(cell, &"")
 func occupied_cells(id: StringName) -> Array: return _buildings.get(id, []).duplicate()
 func validation_reason(cells: Array) -> String:
-	if cells.is_empty(): return "Некорректная позиция или footprint"
+	if cells.is_empty(): return "Участок для строительства не выбран"
 	var region := Rect2i(Vector2i.ZERO, grid_size())
 	for cell in cells:
 		if not region.has_point(cell): return "За пределами карты"

@@ -27,8 +27,8 @@ func key(code: Key) -> void:
 	root.push_input(event,true)
 func choose(type: int) -> void:
 	world._select_building_definition(world.construction_panel.catalogue.entries[StringName("building_%d" % type)].definition)
-func place(point: Vector3):
-	world.handle_world_click(MOUSE_BUTTON_LEFT,{"position":point})
+func place(point: Vector3, serial := true):
+	world.handle_world_click(MOUSE_BUTTON_LEFT,{"position":point},Vector2.ZERO,serial)
 	return world.buildings[-1]
 func run() -> void:
 	world=load("res://scenes/main_3d.tscn").instantiate()
@@ -50,19 +50,21 @@ func run() -> void:
 	var camera: Camera3D=world.get_node("World/Camera3D")
 	var before: Transform3D=camera.global_transform
 	var zoom: float=camera.get_zoom_distance()
+	check(not catalog.tile_for_type(T.HOME).get_node("New").visible,"Initial unlocks have no badge")
 	check(panel.collapsed and panel.sections.map(func(section): return section.id)==[&"construction",&"residents",&"areas",&"buildings",&"chronicle"],"Construction TAB, Residents, Areas and Buildings QUICK_WINDOW; initial collapsed")
 	check(panel.sections[0].kind==panel.Kind.TAB and panel.sections[1].kind==panel.Kind.QUICK_WINDOW and panel.sections[2].kind==panel.Kind.QUICK_WINDOW and panel.sections[3].kind==panel.Kind.QUICK_WINDOW,"Distinct registered action kinds")
 	var names:=[]
 	for category in catalog.categories: names.append(category.title)
-	check(names==["Производство","Логистика","Поселение","Социальные","Декор"],"Five ordered building categories; no free road brush")
-	var expected:=[[T.LUMBERJACK_HUT,T.QUARRY,T.GATHERER_HUT,T.SAWMILL,T.SHEPHERD_HUT,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP,T.WINDMILL,T.FARM,T.CLAY_HUT,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP],[T.STORAGE,T.WELL],[T.HOME,T.DINING_HALL,T.FOOD],[T.GAZEBO,T.BENCH],[T.FLOWERBED]]
-	for index in range(5):
+	check(names==["Добыча","Производство","Сельское хозяйство","Логистика","Поселение","Общественные","Декор"],"Seven ordered building categories")
+	var expected:=[[T.LUMBERJACK_HUT,T.GATHERER_HUT,T.CLAY_HUT,T.QUARRY],[T.FOOD,T.SAWMILL,T.WEAVER_WORKSHOP,T.TAILOR_WORKSHOP,T.WINDMILL,T.POTTERY_WORKSHOP,T.STONEMASON_WORKSHOP],[T.FARM,T.SHEPHERD_HUT],[T.STORAGE,T.WELL],[T.HOME],[T.DINING_HALL,T.BENCH,T.GAZEBO],[T.FLOWERBED]]
+	for index in expected.size():
 		var category: Dictionary=catalog.categories[index]
 		var types:=[]
 		for entry in category.entries:
 			if entry.action==&"building": types.append(entry.definition.type)
 			var tile: Button=catalog.tiles[entry.id]
 			check(not tile.get_node("Content/Title").text.is_empty() and tile.get_node("Content/Icon").texture!=null,"Permanent title and real icon: "+entry.name)
+			check(tile.get_node("Content/Cost").get_child_count()==entry.definition.construction_requirements.size() and tile.tooltip_text.is_empty(), "Actual cost without tooltip: "+entry.name)
 		check(types==expected[index],"Correct category contents "+category.title)
 	check(catalog.tiles.size()==20 and catalog.tile_for_type(T.TOWN_CENTER)==null,"Twenty buildings including social/decorative types; no manual road or Town Center")
 	check(not catalog.entries.has(&"dirt_road"),"No free manual road in ordinary catalogue")
@@ -99,6 +101,10 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	check(not world.placement.is_active() and ui.info_panel.day_summary.visible,"Next Esc cancels building preview")
 	dialog.queue_free()
+	choose(T.HOME)
+	var standalone=place(Vector3(-28,0,24),false)
+	count+=1
+	check(world.buildings.size()==count and not world.placement.is_active() and not standalone.proper_name.is_empty(),"Plain click places one named building and exits")
 	for turns in range(4):
 		choose(T.HOME)
 		world.placement.set_orientation(turns)
@@ -116,7 +122,10 @@ func run() -> void:
 		check(world.buildings.size()==count and second.id!=first.id and second.quarter_turns==turns,"Separate second click creates distinct site")
 		world._cancel_active_world_tool()
 	world.building_unlocks.observe("log","ui prerequisite",world.residents[0],10,world.game_time.total_minutes)
-	choose(T.SAWMILL)
+	var sawmill_tile: Button=catalog.tile_for_type(T.SAWMILL)
+	check(sawmill_tile.get_node("New").visible and catalog.category_buttons[&"production"].text.ends_with("•"),"Unlock marks tile and category")
+	catalog._activate(StringName("building_%d" % T.SAWMILL))
+	check(not sawmill_tile.get_node("New").visible and not catalog.category_buttons[&"production"].text.ends_with("•"),"First use clears last badge")
 	var cancel_callback:=func(_site): world._cancel_active_world_tool()
 	world.placement.placed.connect(cancel_callback,CONNECT_ONE_SHOT)
 	place(Vector3(-40,0,26))
@@ -148,7 +157,7 @@ func run() -> void:
 	choose(T.HOME)
 	var screen: Vector2=camera.unproject_position(Vector3(-15,0,-2))
 	var duplicate_click:=InputEventMouseButton.new()
-	duplicate_click.position=screen;duplicate_click.pressed=true;duplicate_click.button_index=MOUSE_BUTTON_LEFT
+	duplicate_click.shift_pressed=true;duplicate_click.position=screen;duplicate_click.pressed=true;duplicate_click.button_index=MOUSE_BUTTON_LEFT
 	world._queue_world_click(duplicate_click)
 	world._queue_world_click(duplicate_click)
 	count=world.buildings.size()
