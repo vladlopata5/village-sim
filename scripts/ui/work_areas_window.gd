@@ -207,7 +207,7 @@ func _selection_changed() -> void:
 
 func activate_row(id: StringName) -> void:
 	if areas.get_area(id) == null: return
-	if selection.selected_resident!=null or selection.selected_building!=null: context_requested.emit(id)
+	if selection.has_group or selection.selected_resident!=null or selection.selected_building!=null: context_requested.emit(id)
 	else: area_selected.emit(id)
 	_selection_changed()
 

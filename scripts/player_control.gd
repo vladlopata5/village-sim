@@ -555,10 +555,39 @@ func can_assign_work_area(resident_id: String) -> bool:
 func assign_work_area(resident_id: String, area_id: StringName) -> bool:
 	var resident: RefCounted = get_resident(resident_id)
 	if not can_assign_work_area(resident_id) or work_areas.get_area(area_id) == null: return false
-	resident.work_location_id = &""
-	resident.work_area_id = area_id
+	_set_direct_work_area(resident,area_id)
 	work_assignment_changed.emit(resident_id)
 	return true
+
+func group_work_area_error(ids: Array, area_id: StringName) -> String:
+	if ids.size() < 2 or _has_duplicate_members(ids): return "Состав группы недействителен"
+	if work_areas == null or work_areas.get_area(area_id) == null: return "Рабочая область недоступна"
+	for id: String in ids:
+		var resident: RefCounted = get_resident(id)
+		if not is_resident_active(resident) or resident.is_visitor: return "Один из жителей недоступен"
+		if not can_assign_work_area(id):
+			return "%s — профессия не допускает прямого назначения области" % resident.resident_name
+		if not resident.work_location_id.is_empty() and get_building(resident.work_location_id) == null:
+			return "%s — рабочее место недоступно" % resident.resident_name
+	return ""
+
+func assign_group_work_area(ids: Array, area_id: StringName) -> bool:
+	if not group_work_area_error(ids,area_id).is_empty(): return false
+	var changed: Array[RefCounted] = []
+	for id: String in ids:
+		var resident: RefCounted = get_resident(id)
+		if resident.work_location_id.is_empty() and resident.work_area_id == area_id: continue
+		_set_direct_work_area(resident,area_id)
+		changed.append(resident)
+	for resident in changed:
+		if is_resident_active(resident) and resident.work_area_id == area_id:
+			work_assignment_changed.emit(resident.id)
+	return true
+
+func _set_direct_work_area(resident: RefCounted, area_id: StringName) -> void:
+	resident.work_location_id = &""
+	resident.work_area_id = area_id
+
 func clear_work_assignment(resident_id: String) -> bool:
 	var resident: RefCounted = get_resident(resident_id)
 	if resident == null: return false

@@ -1270,6 +1270,7 @@ enum AreaAssignment { BUILDING, AREA_BUILDING, RESIDENT, AREA_RESIDENT }
 var _area_assignment_kind := AreaAssignment.BUILDING
 var area_departure_dialog: PanelContainer
 var _resident_area_offer: Dictionary = {}
+var _group_area_offer: Dictionary = {}
 var _building_area_offer: Dictionary = {}
 func _area_assignment_window(kind: int) -> Control:
 	if kind==AreaAssignment.AREA_BUILDING: return buildings_window
@@ -1299,6 +1300,10 @@ func _area_context_current(source: RefCounted, kind: int) -> bool:
 	if kind==AreaAssignment.RESIDENT: return player_control.get_resident(source.id)==source
 	return work_areas.get_area(source.id)==source
 func _validate_area_assignment() -> bool:
+	if not _group_area_offer.is_empty():
+		if _group_area_current(_group_area_offer): return true
+		area_departure_dialog.close()
+		return false
 	if _area_assignment_source==null: return false
 	if not _area_context_current(_area_assignment_source,_area_assignment_kind):
 		_end_area_assignment()
@@ -1310,6 +1315,7 @@ func _validate_area_assignment() -> bool:
 func _clear_area_offer() -> void:
 	_area_assignment_source=null
 	_resident_area_offer.clear();_building_area_offer.clear()
+	_group_area_offer.clear()
 func _end_area_assignment() -> void:
 	var window: Control = _area_assignment_window(_area_assignment_kind)
 	_clear_area_offer()
@@ -1335,6 +1341,11 @@ func _resident_offer_current(offer: Dictionary) -> bool:
 	return player_control.get_resident(resident.id)==resident and player_control.can_assign_work_area(resident.id) and work_areas.get_area(area.id)==area and area.revision==offer.area_revision and resident.work_assignment_revision==offer.revision and player_control.get_building(resident.work_location_id)==offer.building
 func _confirm_resident_area() -> void:
 	if not area_departure_dialog.visible or area_departure_dialog.confirm_button.disabled or not _validate_area_assignment(): return
+	if not _group_area_offer.is_empty():
+		var group := _group_area_offer.duplicate()
+		area_departure_dialog.close()
+		if _group_area_current(group): player_control.assign_group_work_area(group.ids,group.area.id)
+		return
 	var source := _area_assignment_source
 	var kind := _area_assignment_kind
 	var building_offer := not _building_area_offer.is_empty()
@@ -1362,6 +1373,9 @@ func _context_area_selected(id: StringName) -> void:
 	if area_departure_dialog.visible: return
 	var area=work_areas.get_area(id)
 	if area==null: return
+	if resident_selection.has_group:
+		_offer_group_area(area)
+		return
 	var source = resident_selection.selected_entity
 	if source is ResidentData:
 		_area_assignment_source = source
@@ -1377,6 +1391,44 @@ func _context_area_selected(id: StringName) -> void:
 	if not area_departure_dialog.visible:
 		area_departure_dialog.open(area.display_name)
 		area_departure_dialog.inspect_with(_inspect_area_target.bind(area),_inspect_area_target.bind(area,true))
+func _offer_group_area(area: RefCounted) -> void:
+	var ids: Array = resident_selection.resident_ids
+	var members := {}
+	var leaves_building := false
+	var includes_clay_digger := false
+	for id: String in ids:
+		var resident: RefCounted = player_control.get_resident(id)
+		if resident == null: continue
+		members[id] = [resident,resident.work_assignment_revision]
+		if not resident.work_location_id.is_empty():
+			leaves_building = true
+			includes_clay_digger = includes_clay_digger or resident.profession == Profession.Type.CLAY_DIGGER
+	_group_area_offer = {"ids":ids,"members":members,"area":area,"revision":area.revision}
+	var error: String = player_control.group_work_area_error(ids,area.id)
+	var message := error
+	if message.is_empty() and leaves_building:
+		message = "Рабочие места будут сняты."
+		if includes_clay_digger: message += " Несовместимая добыча глины прекратится."
+	area_departure_dialog.open(area.display_name,"Назначить область группе",message,error)
+	area_departure_dialog.inspect_with(_inspect_group_area.bind(area),_inspect_group_area.bind(area,true))
+
+func _group_area_current(offer: Dictionary) -> bool:
+	var area: RefCounted = offer.area
+	if not work_areas_window.visible or resident_selection.resident_ids != offer.ids: return false
+	if work_areas.get_area(area.id) != area or area.revision != offer.revision: return false
+	for id: String in offer.members:
+		var resident: RefCounted = player_control.get_resident(id)
+		var captured: Array = offer.members[id]
+		if resident != captured[0] or resident.work_assignment_revision != captured[1]: return false
+	return true
+
+func _inspect_group_area(area: RefCounted, focus := false) -> void:
+	if _group_area_offer.is_empty() or not _group_area_current(_group_area_offer): return
+	area_departure_dialog.close()
+	game_ui.close_window()
+	_view_work_area(area.id)
+	if focus: _focus_work_area(area.center,false)
+
 func _context_building_selected(id: StringName) -> void:
 	if area_departure_dialog.visible: return
 	var area=resident_selection.selected_work_area
