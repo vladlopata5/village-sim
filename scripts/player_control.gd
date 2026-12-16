@@ -8,6 +8,9 @@ const Categories = preload("res://scripts/resource_category.gd")
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 const GroupRouteBudget = preload("res://scripts/world_3d/group_route_budget.gd")
 const ALREADY_ASSIGNED := "Уже назначен"
+const DIRECT_AREA_PROFESSIONS := [
+	Profession.Type.LUMBERJACK, Profession.Type.MINER, Profession.Type.CLAY_DIGGER, Profession.Type.FARMER
+]
 var logger: EventLog
 signal building_unregistered(building_id: StringName)
 signal building_name_changed(building_id: StringName)
@@ -246,17 +249,39 @@ func current_intent(resident_id: String):
 	var controller: Node = _intents.get(resident_id)
 	return controller.current_intent if is_instance_valid(controller) else null
 
+func group_profession_error(ids: Array, profession: Profession.Type) -> String:
+	if ids.size() < 2 or _has_duplicate_members(ids): return "Состав группы недействителен"
+	for id: String in ids:
+		var error := profession_eligibility_error(id,profession)
+		if error.is_empty(): continue
+		var resident: RefCounted = get_resident(id)
+		return "%s — %s" % [resident.resident_name,error] if resident != null else error
+	return ""
+
+func assign_group_profession(ids: Array, profession: Profession.Type) -> bool:
+	if not group_profession_error(ids,profession).is_empty(): return false
+	var changed: Array[RefCounted] = []
+	for id: String in ids:
+		var resident: RefCounted = _residents[id]
+		if resident.profession == profession: continue
+		_stage_workplace(resident,profession,_profession_workplace(resident,profession))
+		changed.append(resident)
+	for resident in changed:
+		if is_resident_active(resident): _publish_workplace(resident)
+	return true
+
 func assign_profession(resident_id: String, profession: Profession.Type) -> bool:
-	var resident: RefCounted = _residents.get(resident_id)
 	if not profession_eligibility_error(resident_id,profession).is_empty(): return false
-	if profession in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER,Profession.Type.FARMER] and resident.profession == profession and not resident.work_area_id.is_empty(): return true
-	# Preserve only the explicit current workplace if its new role remains valid.
-	var current: StringName = resident.work_location_id
-	if not current.is_empty():
-		var error := workplace_assignment_error(resident_id,current,profession)
-		if error.is_empty() or error == ALREADY_ASSIGNED:
-			return _assign(resident_id,profession,current)
-	return _assign(resident_id,profession,&"")
+	var resident: RefCounted = _residents[resident_id]
+	if resident.profession == profession and profession in DIRECT_AREA_PROFESSIONS and not resident.work_area_id.is_empty(): return true
+	return _assign(resident_id,profession,_profession_workplace(resident,profession))
+
+func _profession_workplace(resident: RefCounted, profession: Profession.Type) -> StringName:
+	# Keep an existing workplace only if the new role can be held there.
+	if not resident.work_location_id.is_empty():
+		var error := workplace_assignment_error(resident.id,resident.work_location_id,profession)
+		if error.is_empty() or error == ALREADY_ASSIGNED: return resident.work_location_id
+	return &""
 
 func _assign(resident_id: String, profession: Profession.Type, location_id: StringName) -> bool:
 	var resident: RefCounted = _residents.get(resident_id)
@@ -556,7 +581,7 @@ func _publish_removed_opinions(removed: Array) -> void:
 
 func can_assign_work_area(resident_id: String) -> bool:
 	var resident: RefCounted = get_resident(resident_id)
-	return resident != null and resident.profession in [Profession.Type.LUMBERJACK,Profession.Type.MINER,Profession.Type.CLAY_DIGGER,Profession.Type.FARMER] and work_areas != null
+	return resident != null and resident.profession in DIRECT_AREA_PROFESSIONS and work_areas != null
 func assign_work_area(resident_id: String, area_id: StringName) -> bool:
 	var resident: RefCounted = get_resident(resident_id)
 	if not can_assign_work_area(resident_id) or work_areas.get_area(area_id) == null: return false

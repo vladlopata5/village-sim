@@ -2,7 +2,7 @@ extends PanelContainer
 ## Owns only presentation state. Selection and simulation objects remain external.
 signal preview_close_requested
 signal presentation_changed # Read-only map overlays; never an action request.
-const Profession = preload("res://scripts/resident_profession.gd")
+const GroupDetails = preload("res://scripts/ui/resident_group_details.gd")
 const BuildingReadout = preload("res://scripts/ui/building_readout.gd")
 const TITLES = {&"bio":"Био",&"work":"Работа",&"inventory":"Инвентарь",&"info":"Инфо",&"edit":"Редактирование",&"production":"Производство",&"storage":"Склад"}
 var tab_rebuild_count := 0
@@ -16,8 +16,7 @@ var _preview_definition: RefCounted
 var area_close_request: Callable
 var _last_day := -1
 var _group_title := Label.new()
-var group_list := ItemList.new()
-var _group_ids: Array = []
+var group_details := GroupDetails.new()
 @onready var resident_details: PanelContainer = $Column/Body/ResidentDetails
 @onready var building_details: PanelContainer = $Column/Body/BuildingDetails
 @onready var area_details: VBoxContainer = $Column/Body/WorkAreaDetails
@@ -28,10 +27,9 @@ func _ready() -> void:
 	_group_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	$Column/Header.add_child(_group_title)
 	$Column/Header.move_child(_group_title,0)
-	group_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	group_list.gui_input.connect(_group_input)
-	$Column/Body.add_child(group_list)
-	group_list.hide()
+	group_details.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	$Column/Body.add_child(group_details)
+	group_details.hide()
 	_group_title.hide()
 	$Column/Tabs.add_theme_constant_override("separation",2)
 	$Column/Header/Expand.pressed.connect(func(): set_expanded(not expanded))
@@ -50,6 +48,7 @@ func setup(time: Node, selected: Node, player: RefCounted, job_provider: Callabl
 	building_details.visitors_provider = visitors_provider
 	building_details.natural_progress_provider = natural_progress
 	area_details.setup(selection,control)
+	group_details.setup(selection,control)
 	clock.minute_changed.connect(_minute)
 	selection.selection_changed.connect(_selection_changed)
 	control.resident_unregistered.connect(_resident_removed)
@@ -62,7 +61,8 @@ func setup(time: Node, selected: Node, player: RefCounted, job_provider: Callabl
 func _selection_changed() -> void:
 	_preview_definition = null
 	if selection.selected_entity == null and not selection.has_group and not area_details.editing: expanded = false
-	_refresh_group()
+	_group_title.text = "Выбрано жителей: %d" % selection.resident_ids.size()
+	group_details.refresh_group()
 	_sync_tabs()
 	_apply()
 func _sync_tabs() -> void:
@@ -130,7 +130,7 @@ func _apply() -> void:
 	var is_preview := _preview_definition != null
 	var group: bool = selection != null and selection.has_group and not area_details.editing
 	_group_title.visible = group
-	group_list.visible = group and expanded
+	group_details.visible = group and expanded
 	resident_details.visible = resident
 	building_details.visible = building
 	area_details.visible = area
@@ -221,10 +221,7 @@ func _resident_removed(id: String) -> void:
 func _building_removed(id: StringName) -> void:
 	if selection.selected_building != null and selection.selected_building.id == id: selection.clear()
 func _profession_changed(id: String) -> void:
-	var index := _group_ids.find(id)
-	if index >= 0:
-		var person: RefCounted = control.get_resident(id)
-		if person != null: group_list.set_item_text(index,_group_name(person))
+	group_details.resident_updated(id)
 	if selection.selected_resident != null and selection.selected_resident.id == id:
 		resident_details._refresh_work_place()
 		resident_details._refresh()
@@ -234,31 +231,6 @@ func _work_changed(id: String) -> void:
 func _staff_changed() -> void:
 	if selection.selected_building != null: building_details._refresh()
 	elif selection.selected_resident != null and _tabs.is_empty() and not selection.selected_resident.is_visitor: _sync_tabs()
-func _refresh_group() -> void:
-	var ids: Array = selection.resident_ids if selection.has_group else []
-	if ids == _group_ids: return
-	_group_ids = ids
-	_group_title.text = "Выбрано жителей: %d" % ids.size()
-	group_list.clear()
-	for id: String in ids:
-		var person: RefCounted = control.get_resident(id)
-		if person == null: continue
-		var index := group_list.add_item(_group_name(person))
-		group_list.set_item_metadata(index,id)
-
-func _group_name(person: RefCounted) -> String:
-	return "%s  ·  %s" % [person.resident_name,Profession.display_name(person.profession)]
-
-func _group_input(event: InputEvent) -> void:
-	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or event.pressed: return
-	var index := group_list.get_item_at_position(event.position,true)
-	if index < 0: return
-	group_list.deselect_all()
-	var person: RefCounted = control.get_resident(group_list.get_item_metadata(index))
-	if person == null: return
-	if event.shift_pressed: selection.toggle_resident(person)
-	else: selection.select(person)
-
 func _exit_tree() -> void:
 	if clock != null and clock.minute_changed.is_connected(_minute): clock.minute_changed.disconnect(_minute)
 	if selection != null and selection.selection_changed.is_connected(_selection_changed): selection.selection_changed.disconnect(_selection_changed)
