@@ -61,7 +61,7 @@ func open(caption: String, action: String = "", caution: String = "", disabled_r
 	confirm_button.visible = not action.is_empty()
 	_caution.text = caution
 	_caution.tooltip_text = caution
-	_caution.visible = not caution.is_empty()
+	_caution.visible = disabled_reason.is_empty() and not caution.is_empty()
 	view_button.show()
 	focus_button.show()
 	coordinator.open_pointer_dialog(self, 290.0)

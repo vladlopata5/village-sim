@@ -68,7 +68,7 @@ func run() -> void:
 	world._confirm_resident_area()
 	check(a.work_location_id==hut.id and b.work_area_id==old.id and c.work_area_id.is_empty(),"Stale click does not change any earlier assignments")
 	await click_area(world,common.id)
-	check(dialog.visible and dialog.confirm_button.disabled and c.resident_name in dialog._caution.text,"Ineligible member blocks the entire action with a readable reason")
+	check(dialog.visible and dialog.confirm_button.disabled and not dialog._caution.visible and c.resident_name in dialog.confirm_button.tooltip_text,"Ineligible member blocks the entire action with a readable reason")
 	check(not pc.assign_group_work_area(ids,common.id) and a.work_location_id==hut.id and b.work_area_id==old.id,"Direct batch API refuses partially eligible groups before changing anyone")
 	dialog.close()
 	pc.assign_profession(c.id,P.FARMER)

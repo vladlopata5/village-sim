@@ -24,8 +24,8 @@ func open_for(ids: Array, target_id: StringName, screen_position: Vector2) -> vo
 		return
 	for option in options:
 		var button := Button.new()
-		button.text = option.label if option.enabled else option.label + "
-Недоступно: " + option.disabled_reason
+		button.text = option.label
+		if not option.enabled: button.tooltip_text = option.disabled_reason
 		button.disabled = not option.enabled
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_choose.bind(option))
