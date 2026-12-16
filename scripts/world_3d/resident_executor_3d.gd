@@ -38,11 +38,11 @@ func get_exit_world_position() -> Vector3:
 	return _entry_position if _marker.purpose != Slot.Purpose.CONSTRUCTION else get_world_position()
 func set_selected(value: bool) -> void: view.set_selected(value)
 func set_time_speed(multiplier: int) -> void: _time_speed = multiplier
-func move_to(target: Vector2, prepared: Dictionary = {}) -> void:
+func move_to(target: Vector2, prepared: Dictionary = {}, initial_route_budget: RefCounted = null) -> void:
 	_interrupt_escort()
 	_exit_building()
 	_active = null
-	movement.set_target(Coordinates.to_world(target),prepared)
+	movement.set_target(Coordinates.to_world(target),prepared,initial_route_budget)
 func apply_intent(intent: Intent) -> void:
 	_interrupt_escort()
 	if intent.courier_outside and is_instance_valid(_marker) and _marker.purpose == Slot.Purpose.COURIER and _building == intent.building_id:
@@ -56,7 +56,8 @@ func apply_intent(intent: Intent) -> void:
 		movement.stop()
 		if not _reporting_arrival or intent.reason_id==&"night_outdoor": _exit_building()
 		return
-	move_to(intent.target_position,intent.prepared_path)
+	move_to(intent.target_position,intent.prepared_path,intent.initial_route_budget)
+	intent.initial_route_budget = null
 	intent.prepared_path = {}
 	_active = intent
 func _physics_process(delta: float) -> void:

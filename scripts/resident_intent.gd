@@ -10,6 +10,7 @@ var sleep_household_id: StringName = &"" # Committed sleep target, not permanent
 var courier_outside := false # Ground surplus unload: keep the acquired source slot at its exterior.
 # Optional one-use Builder route hint. Geometry only; no resource ownership.
 var prepared_path: Dictionary = {}
+var initial_route_budget: RefCounted
 var resource_handling: StringName = &"" # Committed stationary resource operation.
 var overtime_work := false # Permission belongs to this accepted action, never to the resident's day.
 var type: Type

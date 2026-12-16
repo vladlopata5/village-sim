@@ -22,6 +22,7 @@ var _segments: Array[Dictionary] = []
 var _spent := 0.0
 var _revision := -1
 var _prepared_path: Dictionary = {}
+var _initial_route_budget: RefCounted
 var _generation := 0
 var _tracked := false
 var _last_cell := Vector2i.ZERO
@@ -31,10 +32,11 @@ func reset_physical_origin() -> void:
 	_last_cell = navigation.world_to_cell(body.global_position)
 	_last_position = body.global_position
 	_tracked = true
-func set_target(world_position: Vector3, prepared: Dictionary = {}) -> void:
+func set_target(world_position: Vector3, prepared: Dictionary = {}, initial_route_budget: RefCounted = null) -> void:
 	_external = false
 	_generation += 1
 	_prepared_path = prepared
+	_initial_route_budget = initial_route_budget
 	_target = world_position
 	_moving = true
 	_pending = true # Plan on advance, after intent ownership is established.
@@ -44,6 +46,7 @@ func set_target(world_position: Vector3, prepared: Dictionary = {}) -> void:
 	_spent = 0.0
 	path_changed.emit(_path)
 func stop() -> void:
+	_initial_route_budget = null
 	_external = false
 	_generation += 1
 	_prepared_path = {}
@@ -89,6 +92,24 @@ func append_polyline(points: PackedVector3Array) -> bool:
 	_path = PackedVector3Array([body.global_position])
 	for segment in _segments: _path.append(segment.end)
 	return true
+func _build_path() -> void:
+	var hint := _prepared_path
+	var prepared_raw: PackedVector3Array = hint.get("raw",PackedVector3Array())
+	_prepared_path = {} # Consume once; replans always use the current world.
+	if hint.get("navigation_id",-1) == navigation.get_instance_id() and hint.get("revision",-1) == navigation.revision and hint.get("start") == body.global_position and hint.get("target") == _target and not prepared_raw.is_empty() and prepared_raw[0] == body.global_position and prepared_raw[-1] == _target:
+		raw_path = prepared_raw
+	else:
+		raw_path = navigation.find_raw_path(body.global_position,_target)
+	_path = navigation.smooth_path(raw_path)
+	_pending = false
+	_revision = navigation.revision
+	_index = 0
+	_spent = 0.0
+	_segments.clear()
+	if not _path.is_empty():
+		for index in range(1,_path.size()):
+			_segments.append_array(navigation.traversal_segments(_path[index-1],_path[index]))
+
 func advance(delta: float, distance_budget: float = INF) -> void:
 	if not _moving or paused: return
 	if not is_instance_valid(body) or navigation == null or not _target.is_finite():
@@ -102,24 +123,15 @@ func advance(delta: float, distance_budget: float = INF) -> void:
 		_fail() # The external geometry's owner must validate/recover, never chase a stale endpoint.
 		return
 	if _pending or _revision != navigation.revision:
-		var hint := _prepared_path
-		var prepared_raw: PackedVector3Array = hint.get("raw",PackedVector3Array())
-		_prepared_path = {} # Consume once; replans always use the current world.
-		if hint.get("navigation_id",-1) == navigation.get_instance_id() and hint.get("revision",-1) == navigation.revision and hint.get("start") == body.global_position and hint.get("target") == _target and not prepared_raw.is_empty() and prepared_raw[0] == body.global_position and prepared_raw[-1] == _target:
-			raw_path = prepared_raw
-		else:
-			raw_path = navigation.find_raw_path(body.global_position,_target)
-		_path = navigation.smooth_path(raw_path)
-		_pending = false
-		_revision = navigation.revision
-		_index = 0
-		_spent = 0.0
-		_segments.clear()
+		var budget := _initial_route_budget
+		if budget != null and not budget.can_start(Engine.get_process_frames()): return
+		_initial_route_budget = null
+		var started := Time.get_ticks_usec() if budget != null else 0
+		_build_path()
+		if budget != null: budget.record_elapsed(Time.get_ticks_usec() - started)
 		if _path.is_empty():
 			_fail()
 			return
-		for index in range(1,_path.size()):
-			_segments.append_array(navigation.traversal_segments(_path[index-1],_path[index]))
 		path_changed.emit(_path)
 		if generation != _generation: return
 	var remaining := maxf(delta,0.0) * maxf(speed,0.0)

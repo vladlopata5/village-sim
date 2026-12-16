@@ -18,12 +18,13 @@ func move_to(destination: Vector2) -> bool:
 	if not destination.is_finite(): return false
 	return publish_move(stage_move(destination))
 
-func stage_move(destination: Vector2) -> Dictionary:
+func stage_move(destination: Vector2, initial_route_budget: RefCounted = null) -> Dictionary:
 	var replaced := active_command != null
 	if replaced: active_command.state = Command.State.CANCELLED
 	active_command = Command.new(StringName("%s_command_%d" % [_data.id, _next_id]), _data.id, destination)
 	_next_id += 1
 	_intent = Intent.new(Intent.Type.MOVE_TO, &"player_move", destination, 0, true)
+	_intent.initial_route_budget = initial_route_budget
 	return {"intent":_intent,"previous":_intents.stage_player_intent(_intent),"replaced":replaced}
 
 func publish_move(order: Dictionary) -> bool:

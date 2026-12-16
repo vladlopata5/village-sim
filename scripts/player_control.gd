@@ -6,6 +6,7 @@ const BuildingType = preload("res://scripts/building_type.gd")
 const EventLog = preload("res://scripts/game_logger.gd")
 const Categories = preload("res://scripts/resource_category.gd")
 const BuildingArea = preload("res://scripts/building_work_area.gd")
+const GroupRouteBudget = preload("res://scripts/world_3d/group_route_budget.gd")
 const ALREADY_ASSIGNED := "Уже назначен"
 var logger: EventLog
 signal building_unregistered(building_id: StringName)
@@ -26,6 +27,7 @@ var social_links := preload("res://scripts/social_link_store.gd").new()
 var family := preload("res://scripts/resident_family.gd").new(self)
 var _intents: Dictionary = {}
 var _commands: Dictionary = {}
+var _group_route_budget := GroupRouteBudget.new()
 var _assignments: Dictionary = {}
 var _unregistering_buildings: Dictionary = {}
 var _unregistering_residents: Dictionary = {}
@@ -197,10 +199,11 @@ func move_group(destinations: Dictionary) -> bool:
 	if destinations.is_empty(): return false
 	for id: String in destinations:
 		if not can_stage_move(id) or not destinations[id].is_finite(): return false
+	var budget: RefCounted = _group_route_budget if destinations.size() > GroupRouteBudget.IMMEDIATE_GROUP_SIZE else null
 	var orders: Array = []
 	for id: String in destinations:
 		var controller: Node = _commands[id]
-		orders.append([controller,controller.stage_move(destinations[id])])
+		orders.append([controller,controller.stage_move(destinations[id],budget)])
 	for entry in orders:
 		if is_instance_valid(entry[0]): entry[0].publish_move(entry[1])
 	return true
@@ -515,6 +518,8 @@ func unregister_resident(resident_id: String, permanent: bool = false) -> void:
 		if permanent: _publish_removed_opinions(_forget_relationship_identity(resident_id))
 		return
 	_unregistering_residents[resident_id]=true
+	var command: Node = _commands.get(resident_id)
+	if is_instance_valid(command): command.cancel_current()
 	clear_household(resident_id)
 	clear_work_assignment(resident_id)
 	resident.household_changed.disconnect(_on_resident_household_changed.bind(resident_id))
