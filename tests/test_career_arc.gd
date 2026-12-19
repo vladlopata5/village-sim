@@ -63,6 +63,8 @@ func casting() -> void:
 	hero.add_skill_xp(Skills.COOKING,1)
 	idle.add_skill_xp(Skills.COOKING,1)
 	experienced.add_skill_xp(Skills.COOKING,400)
+	# The finite nightly attempts can miss the only eligible resident with a random seed.
+	world.story_director.rng.seed = 1
 	var result := advance_night(world,1,func(person): return person in [hero,experienced])
 	var story := story_of(world,hero,"insecurity")
 	check(result.started.size() == 1 and not story.is_empty() and story.state.career_skill == Skills.COOKING
