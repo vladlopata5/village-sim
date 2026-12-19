@@ -102,11 +102,11 @@ func world_contract() -> void:
 	var box: AABB=boxes[0]
 	for item in boxes.slice(1):box=box.merge(item)
 	check(absf(box.position.y)<.00001 and is_equal_approx(box.end.y,1.44) and absf(box.get_center().x)<.00001 and absf(box.get_center().z)<.00001,"Imported pivot compensated; lowest mesh rests on ground and artwork is centered")
-	check(view.name_label.position.y>box.end.y and view.name_label.text==actor.data.resident_name,"Original resident name remains above frog head")
+	check(view.map_label_anchor().y-view.global_position.y>box.end.y and view.resident_data==actor.data,"Original resident name remains above frog head")
 	var transform: Transform3D=actor.view.transform;var collision: Transform3D=collider.transform
 	var requests: int=world.decision_dispatcher.requests
 	view.model.visual_scale=1.5
-	check(is_equal_approx(view.model.height(),2.16) and view.name_label.position.y>2.16,"Single visual scale knob keeps proportions and updates name clearance")
+	check(is_equal_approx(view.model.height(),2.16) and view.map_label_anchor().y-view.global_position.y>2.16,"Single visual scale knob keeps proportions and updates name clearance")
 	check(actor.view.transform==transform and collider.transform==collision and is_equal_approx(collider.shape.radius,.4) and world.decision_dispatcher.requests==requests,"Artwork rescale does not change position, collision or AI")
 	view.model.visual_scale=1
 	check(world.debug_spawn.spawn_residents(Vector3(12,0,22),2,P.NONE).created==2,"Existing spawn creates new residents normally")

@@ -117,7 +117,7 @@ func interface() -> void:
 	check(row.get_text(column) == saw.display_name and row.get_tooltip_text(column).contains(long_name) and roster.context_label.tooltip_text == saw.display_name, "Open roster updates the workplace cell and selected building title")
 	check(card.name_label.tooltip_text == saw.display_name and card.name_label.clip_text and row.get_text_overrun_behavior(column) == TextServer.OVERRUN_TRIM_ELLIPSIS, "Full tooltips and ellipsis for long names")
 	check(panel.get_global_rect() == before_card and roster.get_global_rect() == before_roster and roster.table.get_column_width(column) == before_width, "Long names preserve expanded card and table geometry")
-	check(world.world_locations.get_location(saw.id).display_name == saw.display_name and world.world_locations.get_view(saw.id).caption.text == saw.display_name, "World location and visible building caption update")
+	check(world.world_locations.get_location(saw.id).display_name == saw.display_name and world.world_locations.get_view(saw.id).map_label_text == saw.display_name, "World location and map label text update")
 	panel.set_expanded(false)
 	await settle()
 	var compact_long: Rect2 = panel.get_global_rect()

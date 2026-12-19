@@ -21,7 +21,8 @@ var well_visual: Node3D
 var well_placeholder: Node3D
 var bread_visual: Node3D
 var inside_count := 0
-var caption: Label3D
+var construction_caption: Label3D
+var map_label_text := ""
 func setup(data: RefCounted) -> void:
 	building_data = data
 	collision_layer = 4
@@ -97,11 +98,11 @@ func setup(data: RefCounted) -> void:
 	indicator.position.y = 0.02
 	indicator.visible = false
 	add_child(indicator)
-	caption = Label3D.new()
-	caption.pixel_size = 0.018
-	caption.position.y = (6.5 if data.type==preload("res://scripts/building_type.gd").Type.WINDMILL else height + 0.36) + (0.9 if data.definition.animal_capacity>0 or data.type==preload("res://scripts/building_type.gd").Type.FARM else 0.0)
-	caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(caption)
+	construction_caption = Label3D.new()
+	construction_caption.pixel_size = 0.018
+	construction_caption.position.y = (6.5 if data.type==preload("res://scripts/building_type.gd").Type.WINDMILL else height + 0.36) + (0.9 if data.definition.animal_capacity>0 or data.type==preload("res://scripts/building_type.gd").Type.FARM else 0.0)
+	construction_caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(construction_caption)
 	if data.definition.work_radius > 0:
 		_create_work_area(data.definition.work_radius)
 	layout = preload("res://scripts/world_3d/building_layouts_3d.gd").create(data.definition)
@@ -143,7 +144,7 @@ func _refresh() -> void:
 		if building_data.type==preload("res://scripts/building_type.gd").Type.HOME:
 			band.size=Vector3(size.x,1.8,size.y)
 			level_visual.position.y=Geometry.building_height(building_data)+.9
-			caption.position.y=Geometry.building_height(building_data)+2.16
+			construction_caption.position.y=Geometry.building_height(building_data)+2.16
 		var tint:=StandardMaterial3D.new();tint.albedo_color=Color("557b86");level_visual.material_override=tint
 		add_child(level_visual)
 	if level_visual!=null:level_visual.visible=not staged
@@ -152,7 +153,12 @@ func _refresh() -> void:
 	_refresh_caption()
 
 func _refresh_caption() -> void:
-	caption.text = building_data.display_name + (" — улучшение II" if building_data.is_upgrading() else "" if building_data.is_built() else " — " + building_data.work_status().to_lower())
+	map_label_text = building_data.display_name
+	construction_caption.text = "Улучшение II" if building_data.is_upgrading() else ("" if building_data.is_built() else building_data.work_status())
+	construction_caption.visible = not construction_caption.text.is_empty()
+
+func map_label_anchor() -> Vector3:
+	return construction_caption.global_position + Vector3.UP * (0.65 if construction_caption.visible else 0.0)
 func set_selected(value: bool) -> void:
 	_selected = value
 	indicator.visible = _selected or _workplace_highlighted

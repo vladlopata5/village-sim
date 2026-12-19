@@ -7,6 +7,7 @@ const GroupMovePositions = preload("res://scripts/world_3d/group_move_positions.
 const BuildingArea = preload("res://scripts/building_work_area.gd")
 const BuildingView = preload("res://scripts/world_3d/building_view_3d.gd")
 const ResidentView = preload("res://scripts/world_3d/resident_view_3d.gd")
+const MapLabels = preload("res://scripts/world_3d/map_labels.gd")
 const Geometry = preload("res://scripts/world_3d/world_geometry.gd")
 const MapProfile = preload("res://scripts/map_generation_profile.gd")
 const Map = preload("res://scripts/generated_map.gd")
@@ -86,6 +87,7 @@ var _pointer_position := Vector2.ZERO
 var _tool_generation := 0
 var _selection_press: InputEventMouseButton
 var _selection_box := Panel.new()
+var map_labels: MapLabels
 var _confirming_placement := false
 func _ready() -> void:
 	if procedural_map:
@@ -107,7 +109,13 @@ func _ready() -> void:
 	world_locations.uses = building_uses
 	work_areas.grid = build_grid
 	player_control.work_areas = work_areas
+	map_labels = MapLabels.new()
+	map_labels.name = "MapLabels"
+	$HUD.add_child(map_labels)
+	map_labels.setup($World/Camera3D,game_ui,resident_selection)
+	map_labels.alt_changed.connect(_sync_animal_debug_labels)
 	super._ready()
+	player_control.resident_unregistered.connect(map_labels.remove_resident)
 	social_venues.setup(self)
 	player_control.construction_command = change_construction_direction
 	player_control.upgrade_command = start_building_upgrade
@@ -261,6 +269,7 @@ func _ready() -> void:
 		developer_panel=preload("res://scripts/debug_panel.gd").new()
 		$HUD.add_child(developer_panel)
 		developer_panel.setup(debug_spawn)
+		developer_panel.visibility_changed.connect(_sync_animal_debug_labels)
 		developer_panel.add_navigation_toggle(_set_navigation_debug,navigation_debug.visible)
 		developer_panel.z_index=3
 		developer_panel.escape_handler = game_ui.try_escape
@@ -382,11 +391,18 @@ func _add_wild_sheep(center: Vector3, point: Vector3) -> void:
 	executor.setup(animal,game_time)
 	animals.append(animal)
 	animal_executors.append(executor)
+	executor.view.set_debug_label(_animal_debug_labels_enabled())
 	interactions.register_target(animal.id,"Овца",animal,executor.get_sim_position,[&"animal"])
 	executor.tree_exiting.connect(interactions.remove_target.bind(animal.id))
 	var registered: bool = runtime_placement_blockers.register_circle(animal.id,executor.get_world_position,Balance.SHEEP_NAV_RADIUS)
 	assert(registered,"Each sheep owns one placement blocker, never a navigation blocker")
 	executor.tree_exiting.connect(runtime_placement_blockers.unregister.bind(animal.id))
+func _animal_debug_labels_enabled() -> bool:
+	return is_instance_valid(developer_panel) and developer_panel.visible and not map_labels.alt_held
+func _sync_animal_debug_labels() -> void:
+	var enabled := _animal_debug_labels_enabled()
+	for executor in animal_executors:
+		if is_instance_valid(executor): executor.view.set_debug_label(enabled)
 func get_animal_executor(id: StringName) -> Node3D:
 	for body in animal_executors:
 		if is_instance_valid(body) and body.data.id==id: return body
@@ -422,6 +438,7 @@ func _create_resident_presentation(data: ResidentData, start: Vector2) -> Node:
 	executor.position = Coordinates.to_world(start)
 	executor.navigation = navigation
 	executor.setup(data)
+	map_labels.register(executor.view,StringName(data.id),true)
 	var registered: bool = runtime_placement_blockers.register_circle(StringName(data.id), executor.get_world_position, Geometry.RESIDENT_RADIUS)
 	assert(registered, "Each resident has one runtime placement blocker")
 	executor.tree_exiting.connect(runtime_placement_blockers.unregister.bind(StringName(data.id)))
@@ -438,6 +455,7 @@ func _create_building_presentation(building: BuildingInstance) -> Node:
 	view.position = Coordinates.to_world(building.position)
 	assert(view.position.is_equal_approx(build_grid.snap(view.position, building.definition.footprint_cells, building.quarter_turns)), "Building source center must already be footprint-aligned")
 	view.setup(building)
+	map_labels.register(view,building.id,false)
 	building.construction_changed.connect(_building_work_changed.bind(building))
 	building_uses.register(building,view)
 	entrance_zones.register(building)
@@ -861,6 +879,7 @@ func _on_movement_failed(intent: RefCounted, data: ResidentData) -> void:
 func _input(event: InputEvent) -> void:
 	# Observe pointer motion without consuming UI clicks; placement ray follows this viewport position.
 	if event is InputEventMouse: _pointer_position = event.position
+	if event is InputEventKey and map_labels != null: map_labels.observe_key(event)
 	if _selection_press != null and _advance_selection_gesture(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1001,12 +1020,20 @@ func _physics_process(_delta: float) -> void:
 			if hit.has("position"): road_tool.paint(hit.position,event.erase)
 			else: road_tool.end_stroke()
 	_road_events.clear()
+	_update_label_hover()
 	var pending := _clicks.duplicate()
 	_clicks.clear()
 	for event in pending:
 		if event.get_meta("tool_generation",-1)!=_tool_generation: continue
 		if not game_ui.input_context.pointer_blocked(event.position):
 			handle_world_click(event.button_index, ground_pick(event.position) if placement.is_active() or (developer_panel!=null and developer_panel.active()) else pick(event.position), event.position, event.shift_pressed)
+func _update_label_hover() -> void:
+	if not ready_for_play: return
+	if placement.is_active() or work_area_tool.active() or road_tool.active or _selection_press != null or (developer_panel != null and developer_panel.active()) or not get_viewport().get_visible_rect().has_point(_pointer_position) or game_ui.input_context.pointer_blocked(_pointer_position):
+		map_labels.set_hover(null)
+		return
+	if Engine.get_physics_frames() % 3 == 0:
+		map_labels.set_hover(pick(_pointer_position).get("collider"))
 func _queue_world_click(event: InputEventMouseButton) -> void:
 	var queued: InputEventMouseButton=event.duplicate()
 	queued.set_meta("tool_generation",_tool_generation)

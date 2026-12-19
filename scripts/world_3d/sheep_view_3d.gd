@@ -39,6 +39,7 @@ func setup(animal: Animal) -> void:
 	label.position.y = 0.95
 	label.pixel_size = 0.007
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.hide()
 	add_child(label)
 	data.changed.connect(_refresh)
 	_refresh()
@@ -47,6 +48,13 @@ func _refresh() -> void:
 	body.position.y = -0.15 if sleeping else 0.0
 	head.rotation.x = 0.7 if data.behavior == Animal.Behavior.GRAZE else 0.0
 	head.position.y = 0.31 if data.behavior == Animal.Behavior.GRAZE else 0.45
+	if label.visible: _refresh_debug_label()
+
+func set_debug_label(value: bool) -> void:
+	label.visible = value
+	if value: _refresh_debug_label()
+
+func _refresh_debug_label() -> void:
 	label.text = "%s · %s · %d/15" % [data.id,Animal.Behavior.keys()[data.behavior],data.wool_growth]
 func face_movement(direction: Vector3) -> void:
 	if Vector2(direction.x,direction.z).length_squared()>0.0000001: rotation.y = atan2(-direction.x,-direction.z)

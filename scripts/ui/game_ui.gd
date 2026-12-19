@@ -17,6 +17,7 @@ var _current_window: StringName = &""
 var _top_dialog: Control
 var _pointer_controls: Array[Control] = []
 var _dialog_pointer: Variant
+var _message_feed: Control
 func _ready() -> void:
 	input_context.setup(self)
 	register_pointer_control(info_panel)
@@ -31,6 +32,12 @@ func pointer_blocked(point: Vector2) -> bool:
 	for control in _pointer_controls:
 		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(point): return true
 	return false
+func map_label_obstacles() -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	for control in _pointer_controls:
+		if is_instance_valid(control) and control.is_visible_in_tree(): bounds.append(control.get_global_rect())
+	if is_instance_valid(_message_feed) and _message_feed.is_visible_in_tree(): bounds.append(_message_feed.get_global_rect())
+	return bounds
 func placement_hint_position(anchor: Vector2, extent: Vector2) -> Variant:
 	var frame := Rect2(Vector2(6,6),size - Vector2(12,12))
 	var offsets := [Vector2(24,-extent.y),Vector2(-extent.x-24,-extent.y),
@@ -48,6 +55,7 @@ func placement_hint_position(anchor: Vector2, extent: Vector2) -> Variant:
 	return null
 
 func mount_messages(feed: Control) -> void:
+	_message_feed = feed
 	feed.reparent($MessagesAnchor)
 	feed.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	feed.position = Vector2.ZERO
