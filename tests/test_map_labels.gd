@@ -45,29 +45,6 @@ func set_selection(ids: Array) -> void:
 	world.resident_selection.set_residents(ids)
 	labels._process(0.0)
 
-func zoom_boundaries() -> void:
-	zoom(95.0)
-	check(labels.mode==MapLabels.ZoomMode.FAR,"95 m uses the far mode")
-	zoom(75.0)
-	check(labels.mode==MapLabels.ZoomMode.FAR,"Inward movement retains the far mode in its dead band")
-	zoom(73.0)
-	check(labels.mode==MapLabels.ZoomMode.MIDDLE,"Below 74 m enters middle")
-	zoom(77.0)
-	check(labels.mode==MapLabels.ZoomMode.MIDDLE,"Outward movement retains middle in the same dead band")
-	zoom(79.0)
-	check(labels.mode==MapLabels.ZoomMode.FAR,"Above 78 m enters far")
-	zoom(31.0)
-	check(labels.mode==MapLabels.ZoomMode.MIDDLE,"Near boundary has its own dead band")
-	zoom(29.0)
-	check(labels.mode==MapLabels.ZoomMode.NEAR,"Below 30 m enters near")
-	zoom(33.0)
-	check(labels.mode==MapLabels.ZoomMode.NEAR,"Small outward movement retains near")
-	zoom(35.0)
-	check(labels.mode==MapLabels.ZoomMode.MIDDLE,"Above 34 m enters middle")
-	zoom(90.0)
-	zoom(24.0)
-	check(labels.mode==MapLabels.ZoomMode.NEAR,"A direct jump can cross both thresholds")
-
 func run() -> void:
 	root.size = Vector2i(1600,900)
 	world = F.create(self)
@@ -86,59 +63,85 @@ func run() -> void:
 	var home = F.building(world,T.HOME,Vector3(10,0,2))
 	var building: Node3D = world.world_locations.get_view(home.id)
 	for i in 4: await process_frame
-	zoom_boundaries()
 
-	zoom(110.0)
 	await wait_hover(Vector2.ZERO)
-	set_selection([first.data.id])
-	check(not shown(a) and a.indicator.visible,"Far selection preserves the ring without revealing a name")
-	await wait_hover(camera.unproject_position(a.global_position+Vector3.UP*0.62))
-	check(shown(a),"Real pointer ray reveals a resident in far mode")
-	await wait_hover(Vector2.ZERO)
+	for distance in [25.0,46.0,110.0]:
+		zoom(distance)
+		check(labels._visible.is_empty(),"Ordinary play hides all names at zoom %.0f" % distance)
+		set_selection([first.data.id])
+		check(shown(a) and labels._visible.size()==1 and a.indicator.visible,"Single selection shows a name and ring at zoom %.0f" % distance)
+		set_selection([])
+
 	zoom(46.0)
-	check(shown(a) and not shown(b) and not shown(building),"Middle shows only the selected resident by default")
-	set_selection([first.data.id,second.data.id])
-	check(shown(a) and shown(b) and a.indicator.visible and b.indicator.visible,"Middle shows separated group members and existing rings")
-	set_selection([])
-	check(not shown(a) and not shown(b),"Middle without selection or hover hides residents")
-	zoom(25.0)
-	check(shown(a) and shown(b) and not shown(c) and not shown(building),"Near shows visible residents and skips offscreen residents and ordinary building names")
-
-	second.view.global_position = first.view.global_position
-	labels._process(0.0)
-	check(shown(a) and not shown(b),"Equal-priority overlap is resolved in stable registration order")
+	await wait_hover(camera.unproject_position(a.global_position+Vector3.UP*0.62))
+	check(shown(a) and labels._visible.size()==1,"Real pointer ray reveals one resident")
 	set_selection([second.data.id])
-	check(shown(b) and not shown(a),"Selected resident outranks a regular resident")
-	labels.set_hover(a)
-	labels._process(0.0)
-	check(shown(a) and not shown(b),"Hovered resident outranks the selected resident")
-	labels.set_hover(null)
-	set_selection([second.data.id,first.data.id])
-	var winner := shown(a)
-	set_selection([first.data.id,second.data.id])
-	check(shown(a)==winner and shown(a)!=shown(b),"Group ordering does not affect an overlapping selected pair")
-	second.view.global_position = Vector3(-4,0,12)
-	labels._process(0.0)
-	check(shown(a) and shown(b),"The hidden label returns when its screen space is clear")
-
+	check(shown(a) and shown(b) and labels._visible.size()==2,"Hover and a different single selection show both names")
+	set_selection([first.data.id])
+	check(shown(a) and labels._visible.size()==1,"A hovered and selected resident appears once")
+	await wait_hover(Vector2.ZERO)
+	check(shown(a) and not shown(b),"Hover loss keeps the selected resident's name")
+	await wait_hover(camera.unproject_position(b.global_position+Vector3.UP*0.62))
 	set_selection([])
-	camera.global_position = building.global_position + camera.global_basis.z * 36.0
+	check(not shown(a) and shown(b),"Clearing selection keeps the hovered resident's name")
+	await wait_hover(Vector2.ZERO)
+	check(labels._visible.is_empty(),"Leaving the resident hides the hover name")
+
+	set_selection([first.data.id,second.data.id])
+	check(labels._visible.is_empty() and a.indicator.visible and b.indicator.visible,"Group selection keeps both rings without raising names")
+	await wait_hover(camera.unproject_position(b.global_position+Vector3.UP*0.62))
+	check(not shown(a) and shown(b),"Hover shows only the pointed member of a group")
+	await wait_hover(Vector2.ZERO)
+	world.resident_selection.toggle_resident(second.data)
+	labels._process(0.0)
+	check(shown(a) and not shown(b),"Removing the other group member reveals the remaining selected resident's name")
+
+	camera.global_position = a.global_position.lerp(building.global_position,0.5) + camera.global_basis.z * 50.0
 	await wait_hover(camera.unproject_position(building.global_position+Vector3.UP*0.9))
-	check(shown(building),"Hover shows the building's full name with the canonical collider")
+	check(shown(building) and shown(a) and labels._by_view[building].text==home.display_name,"Hover reveals the full building name alongside the selected resident")
 	await wait_hover(Vector2.ZERO)
 	world.resident_selection.select_building(home)
 	labels._process(0.0)
-	check(shown(building),"Selected building remains labelled without hover")
+	check(labels._visible.is_empty(),"Selecting a building does not reveal its name")
+	await wait_hover(camera.unproject_position(building.global_position+Vector3.UP*0.9))
+	check(shown(building),"A selected building is still revealed by hover")
+	await wait_hover(Vector2.ZERO)
+	check(not shown(building),"Leaving a selected building hides the name")
 	world.resident_selection.clear()
+
 	camera.global_position = Vector3(0,0,6) + camera.global_basis.z * 105.0
 	alt(true)
-	check(labels.alt_held and shown(building) and shown(a),"Alt ignores the zoom rules for residents and buildings")
+	check(labels.alt_held and shown(building) and shown(a) and shown(b),"Alt reveals multiple residents and full building names from far away")
+	zoom(52.0)
+	check(shown(building) and shown(a) and shown(b),"Alt reveal is independent of zoom")
+	camera.global_position = Vector3(-7,0,8) + camera.global_basis.z * 25.0
+	second.view.global_position = first.view.global_position
+	labels._process(0.0)
+	var left: MapLabels.Entry = labels._by_view[a]
+	var right: MapLabels.Entry = labels._by_view[b]
+	check(shown(a) and shown(b) and not shown(c),"Alt keeps both overlapping names and skips the offscreen resident")
+	if shown(a) and shown(b):
+		var rect_a := Rect2(labels._visible[left],left.size)
+		var rect_b := Rect2(labels._visible[right],right.size)
+		check(rect_a.intersects(rect_b),"Overlapping names remain over their original anchors")
+	second.view.global_position = Vector3(-4,0,12)
+	set_selection([first.data.id])
 	alt(false)
-	check(not labels.alt_held and not shown(building) and not shown(a),"Alt release restores the defaults")
+	check(not labels.alt_held and shown(a) and labels._visible.size()==1,"Alt release restores the selected name without keeping other names")
+	set_selection([])
 	alt(true)
 	root.focus_exited.emit()
 	labels._process(0.0)
-	check(not labels.alt_held and not shown(building),"Window focus loss clears the Alt state without a key release")
+	check(not labels.alt_held and labels._visible.is_empty(),"Window focus loss clears Alt without a key release")
+	alt(true)
+	var chord := InputEventKey.new()
+	chord.keycode = KEY_TAB
+	chord.alt_pressed = true
+	chord.pressed = true
+	root.push_input(chord,true)
+	labels._process(0.0)
+	check(not labels.alt_held and labels._visible.is_empty(),"Alt key chords leave reveal mode")
+	alt(false)
 	world.game_ui.open_window(&"residents")
 	world.settlement_panel.search.grab_focus()
 	alt(true)
@@ -161,7 +164,7 @@ func run() -> void:
 	check(not sheep.label.visible,"Closing the developer panel hides technical captions")
 
 	camera.global_position = Vector3(-7,0,8) + camera.global_basis.z * 26.0
-	labels._process(0.0)
+	set_selection([first.data.id])
 	var a_entry: MapLabels.Entry = labels._by_view[a]
 	var before: TextLine = a_entry.line
 	labels._process(0.0)
@@ -170,14 +173,16 @@ func run() -> void:
 	labels._process(0.0)
 	check(a_entry.text==first.data.resident_name and a_entry.line!=before,"A resident rename invalidates the cached text")
 	camera.global_position = building.global_position + camera.global_basis.z * 36.0
-	world.resident_selection.select_building(home)
+	world.resident_selection.clear()
+	alt(true)
 	check(world.player_control.rename_building(home.id,"Пруд у камышей"),"Production API accepts the new building name")
 	labels._process(0.0)
-	check(labels._by_view[building].text==home.display_name,"Building rename retains type, level and proper name")
+	check(shown(building) and labels._by_view[building].text==home.display_name,"Building rename retains type, level and proper name")
 	world.game_ui.open_window(&"areas")
 	labels._process(0.0)
 	check(not shown(building),"The already visible building name is kept clear of the open list and cards")
 	world.game_ui.close_window()
+	alt(false)
 	camera.global_position = Vector3(-7,0,8) + camera.global_basis.z * 26.0
 
 	world._select_building_definition(D.for_type(T.HOME))
